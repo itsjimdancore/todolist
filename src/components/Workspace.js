@@ -487,10 +487,11 @@ function WorkspaceInner({ user }) {
     : PAGE_NAMES[backFrom] || (backFrom === 'list' ? 'Back' : 'My List');
   const back = { label: backLabel, onClick: goBack };
   const dialogList = dialog && lists?.find((l) => l.id === dialog.id);
-  // My own drag order once I've set one (new lists go after it), else favourites first; most recently changed breaks ties
+  // My own drag order once I've set one, with lists that aren't in it yet first (a new list of mine or my partner's
+  // shows at the top straight away, newest first), else favourites first; most recently changed breaks ties
   const arrange = (arr) =>
     order.length
-      ? [...arr].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) || 0)
+      ? [...arr].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1) || 0)
       : [...arr].sort((a, b) => favorites.has(b.id) - favorites.has(a.id));
   // Love letters live on their own page; every to-do view (My List, Calendar, the sidebar) leaves them out
   // Unplaced (tasks added from the Calendar without a list) is a list of its own behind the scenes: it shows as its
