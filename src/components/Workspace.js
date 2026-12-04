@@ -461,7 +461,12 @@ function WorkspaceInner({ user }) {
       const letter = creating === 'letter';
       const id = await (letter ? createLetter : createList)(user, title);
       pick(id);
-      toast(letter ? `“${title}” started. Write from the heart.` : `“${title}” created. Add your first task.`);
+      // linked to a partner (I added them): they already have it, no sharing needed, so say so
+      const sharedTo = partnerApi.added;
+      const sharedName = sharedTo ? nickOf(sharedTo) || (partner?.email === sharedTo && partner.name) || sharedTo.split('@')[0] : '';
+      toast(sharedTo
+        ? { title: `“${title}” ${letter ? 'started' : 'created'}`, description: `Shared with ${sharedName} automatically, as your partner.` }
+        : letter ? `“${title}” started. Write from the heart.` : `“${title}” created. Add your first task.`);
       return null;
     } catch (err) {
       return friendlyError(err);

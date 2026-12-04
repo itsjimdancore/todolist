@@ -231,6 +231,13 @@ export async function createList(user, title, kind = 'list') {
   });
   logSelf(b, user, 'list-create', { list: { id: ref.id, title, kind } });
   await b.commit();
+  // my partner sees it straight away (they see everything I own): tell them it's there, with a device notification.
+  // Separate from the list's own batch, since the rules check the saved list; a failure never undoes the list.
+  if (myPartner) {
+    const n = writeBatch(db());
+    notify(n, { id: ref.id, title, kind, ownerId: user.uid, ownerEmail: emailOf(user), roles: {} }, user, 'list-create', { log: false });
+    send(n).catch(() => {});
+  }
   return ref.id;
 }
 

@@ -721,7 +721,7 @@ service cloud.firestore {
         return (kind in ['comment', 'comment-edit', 'comment-delete'] && canComment(role))
           || (kind in ['task-add', 'task-edit', 'task-done', 'task-undone', 'task-due', 'task-notes', 'task-archive',
                        'task-restore', 'task-delete', 'task-link', 'task-unlink', 'letter-edit'] && canWrite(role))
-          || (kind in ['list-rename', 'list-archive', 'list-unarchive', 'list-delete',
+          || (kind in ['list-create', 'list-rename', 'list-archive', 'list-unarchive', 'list-delete',
                        'member-added', 'member-removed', 'access-changed', 'access-removed'] && role == 'owner')
           || (kind == 'member-left' && role != null && !(role in ['owner', 'partner']));
       }

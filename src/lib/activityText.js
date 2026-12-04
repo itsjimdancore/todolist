@@ -103,6 +103,10 @@ export function notifyCopy(n) {
   if (kind === 'share') {
     title = n.letter ? `${name} sent you a love letter` : `${name} shared a list with you`;
     body = n.role ? `${list} · ${roleLabel(n.role)}` : list;
+  } else if (kind === 'list-create') {
+    // to my partner: they can already see it, nobody had to share it
+    title = n.letter ? `${name} started a love letter` : `${name} made a new list`;
+    body = `${list} · shared with you automatically`;
   } else if (kind === 'access-changed') {
     title = 'Your access changed';
     body = `${list} · ${roleLabel(n.detail)}`;

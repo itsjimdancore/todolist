@@ -1016,6 +1016,19 @@ describe('partners', () => {
     await assertSucceeds(getDocs(collection(as('stranger'), 'users', 'owner', 'log')));
     await assertFails(updateDoc(doc(as('stranger'), 'users', 'owner', 'log', 'l1'), { seen: true }));
   });
+  test('a new list tells my partner it was shared with them automatically (nobody else)', async () => {
+    const created = (to) => addDoc(collection(as('owner'), 'activity'), {
+      to: people[to].email, listId: LIST, listTitle: 'Moving house', kind: 'list-create', text: '', detail: '',
+      fromName: 'owner', fromEmail: 'owner@test.com', seen: false, createdAt: serverTimestamp(),
+    });
+    await assertFails(created('stranger')); // not my partner yet
+    await add('owner', 'stranger');
+    await assertSucceeds(created('stranger'));
+    await assertFails(addDoc(collection(as('writer'), 'activity'), {
+      to: 'stranger@test.com', listId: LIST, listTitle: 'Moving house', kind: 'list-create', text: '', detail: '',
+      fromName: 'writer', fromEmail: 'writer@test.com', seen: false, createdAt: serverTimestamp(),
+    })); // only the owner says they made it
+  });
   test('adding someone does not open their things to me, until they add me back', async () => {
     await seedTheirs();
     await add('owner', 'stranger');
