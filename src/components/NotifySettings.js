@@ -4,6 +4,8 @@ import { NOTIFY_GROUPS } from '@/lib/activityText';
 import { saveNotifyPref, watchNotifyPrefs } from '@/lib/data';
 import { friendlyError } from '@/lib/firebase';
 import { sendTestPush } from '@/lib/push';
+import { setAlarmSound, useAlarmSound } from '@/lib/useAlarms';
+import { useTone } from './CallScreen';
 import { BLOCKED_HELP, usePush } from './DevicePush';
 import { useToast } from './Toast';
 
@@ -58,6 +60,10 @@ export default function NotifySettings({ user, onClose }) {
   const [whileOpen, setWhileOpen] = useState(true);
   const [testing, setTesting] = useState(false);
   const box = useRef(null);
+  const alarmSound = useAlarmSound();
+  // "Try it": the alarm sound, until Stop (or the window closes)
+  const [trying, setTrying] = useState(false);
+  useTone(trying && alarmSound, 'alarm');
 
   useEffect(() => watchNotifyPrefs(user.uid, setPrefs), [user.uid]);
   useEffect(() => { readWhileOpen().then(setWhileOpen); }, []);
@@ -110,6 +116,15 @@ export default function NotifySettings({ user, onClose }) {
                 <span>Notifications come from other people&apos;s changes, never your own, so this is the way to try it yourself.</span>
               </div>
             )}
+            <Row title="Alarm sound"
+              hint="Task alarms ring with an alarm-clock sound and vibration until you snooze or stop them. Off: they still pop up, silently.">
+              {alarmSound && (
+                <button type="button" className="btn ns-try" onClick={() => setTrying((v) => !v)} aria-pressed={trying}>
+                  {trying ? 'Stop' : 'Try it'}
+                </button>
+              )}
+              <Switch on={alarmSound} label="Alarm sound on this device" onChange={(v) => { setAlarmSound(v); if (!v) setTrying(false); }} />
+            </Row>
             <Row title="Also while I'm using the app" hint="On: they show every time, even while you're looking at the app. Off: just a pop-up inside the app while it's open.">
               <Switch on={whileOpen} disabled={!deviceOn} label="Also while I'm using the app"
                 onChange={(v) => { setWhileOpen(v); saveWhileOpen(v); }} />

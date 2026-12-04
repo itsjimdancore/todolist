@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { dueLabel, fromMin, minLabel, time12, toMin } from '@/lib/dates';
 import { ringWhen } from '@/lib/alarms';
+import { useAlarmSound } from '@/lib/useAlarms';
 import { colorFor } from '@/lib/people';
 import { useTone } from './CallScreen';
 import { useToast } from './Toast';
@@ -58,7 +59,8 @@ const SNOOZES = [5, 10, 15, 30, 60];
 export function AlarmScreen({ api }) {
   const item = api.ringing;
   const toast = useToast();
-  useTone(!!item, 'alarm');
+  const sound = useAlarmSound();
+  useTone(!!item && sound, 'alarm');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const [picking, setPicking] = useState(false);
@@ -91,6 +93,7 @@ export function AlarmScreen({ api }) {
           {item.a.stopped === item.when ? ' · snoozed' : ` · ${time12(item.when.slice(11))}`}
         </p>
         {api.more > 0 && <p className="alarm-more">+{api.more} more ringing</p>}
+        {!sound && <p className="alarm-more">Sound off on this device (Notification settings)</p>}
       </div>
 
       <div className="alarm-acts">

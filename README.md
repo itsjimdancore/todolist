@@ -332,6 +332,9 @@ means its alarm is on.
   background and device notifications allowed, a notification with **Snooze 10 min** and **Stop** stays up
   until you answer it. Once the app is closed (or the phone has paused it), nothing rings. An alarm missed by
   more than 5 minutes stays quiet.
+- **Alarm sound** (Notifications → **Settings** → This device) turns the ringing sound and vibration on or off
+  for that phone or computer. **Try it** plays the sound. Off, alarms still pop up, silently. It's on until you
+  turn it off.
 - Sound plays only after you've tapped the page once since opening it (a browser rule), so it can be silent
   right after a fresh start. The notification and vibration still come.
 

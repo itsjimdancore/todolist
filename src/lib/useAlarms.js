@@ -8,6 +8,26 @@ import { time12 } from './dates';
 
 export const SNOOZE_MINS = 10; // the notification's Snooze button
 
+// "Alarm sound" (Notification settings → This device): on, an alarm rings with an alarm-clock sound and vibration;
+// off, it still shows (the full-screen alarm and its notification), silently. Per device, on unless turned off.
+const SOUND_KEY = 'todo-alarm-sound';
+export const alarmSoundOn = () => { try { return localStorage.getItem(SOUND_KEY) !== '0'; } catch { return true; } };
+export function setAlarmSound(on) {
+  try { localStorage.setItem(SOUND_KEY, on ? '1' : '0'); } catch {}
+  window.dispatchEvent(new Event('alarm-sound'));
+}
+export function useAlarmSound() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const read = () => setOn(alarmSoundOn());
+    read();
+    window.addEventListener('alarm-sound', read);
+    window.addEventListener('storage', read); // changed in another tab
+    return () => { window.removeEventListener('alarm-sound', read); window.removeEventListener('storage', read); };
+  }, []);
+  return on;
+}
+
 const swReg = () => (typeof navigator !== 'undefined' && navigator.serviceWorker ? navigator.serviceWorker.getRegistration('/') : Promise.resolve(null));
 const canNotify = () => typeof Notification !== 'undefined' && Notification.permission === 'granted';
 
@@ -70,8 +90,9 @@ export function useAlarms(user, entries) {
         tag: `alarm-${i.key}`,
         renotify: true,
         requireInteraction: true,
-        silent: false,
-        vibrate: [800, 400, 800, 400, 800, 400, 800],
+        // with Alarm sound off: no sound or vibration, just the notification
+        silent: !alarmSoundOn(),
+        ...(alarmSoundOn() ? { vibrate: [800, 400, 800, 400, 800, 400, 800] } : {}),
         actions: [{ action: 'snooze', title: `Snooze ${SNOOZE_MINS} min` }, { action: 'stop', title: 'Stop' }],
         data: { type: 'alarm', key: i.key, link: `/?alarm=${encodeURIComponent(i.key)}` },
       })).catch(() => {});
