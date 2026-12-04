@@ -48,6 +48,7 @@ beforeEach(async () => {
       title: 'Moving house', ownerId: 'owner', ownerEmail: 'owner@test.com', ownerName: 'Owner',
       roles: { 'reader@test.com': 'read', 'commenter@test.com': 'comment', 'writer@test.com': 'write', 'rw@test.com': 'readwrite' },
       memberEmails: ['reader@test.com', 'commenter@test.com', 'writer@test.com', 'rw@test.com'],
+      partnerOff: false,
       createdAt: new Date(), updatedAt: new Date(),
     });
     await setDoc(doc(db, 'lists', LIST, 'tasks', 't1'), { ...task('owner'), createdAt: new Date(), updatedAt: new Date() });
@@ -954,13 +955,13 @@ describe('partners', () => {
   const add = (who, partner) => setDoc(doc(as(who), 'partners', me(who).uid), name(who, partner));
   const seedLetter = () => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'lists', LETTER), {
     title: 'To you', kind: 'letter', body: 'Dear', ownerId: 'owner', ownerEmail: 'owner@test.com', ownerName: 'Owner',
-    roles: {}, memberEmails: [], createdAt: new Date(), updatedAt: new Date(),
+    roles: {}, memberEmails: [], partnerOff: false, createdAt: new Date(), updatedAt: new Date(),
   }));
   const seedTheirs = () => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'lists', 'theirs'), {
     title: 'Garden', ownerId: 'stranger', ownerEmail: 'stranger@test.com', ownerName: 'S',
-    roles: {}, memberEmails: [], createdAt: new Date(), updatedAt: new Date(),
+    roles: {}, memberEmails: [], partnerOff: false, createdAt: new Date(), updatedAt: new Date(),
   }));
-  const ownersLists = (who) => getDocs(query(collection(as(who), 'lists'), where('ownerId', '==', 'owner')));
+  const ownersLists = (who) => getDocs(query(collection(as(who), 'lists'), where('ownerId', '==', 'owner'), where('partnerOff', '==', false)));
 
   test('before being added, nothing is shared', async () => {
     await assertFails(ownersLists('stranger'));
@@ -1035,6 +1036,26 @@ describe('partners', () => {
     await assertFails(getDoc(doc(as('owner'), 'lists', 'theirs')));
     await assertSucceeds(add('stranger', 'owner'));
     await assertSucceeds(getDoc(doc(as('owner'), 'lists', 'theirs')));
+  });
+  test('taking my partner off one list hides just that one, and adding them back returns it', async () => {
+    await seedLetter();
+    await add('owner', 'stranger');
+    await assertSucceeds(updateDoc(doc(as('owner'), 'lists', LIST), { partnerOff: true }));
+    const s = await assertSucceeds(ownersLists('stranger'));
+    assert.deepEqual(s.docs.map((d) => d.id), [LETTER]); // the letter is still theirs to see
+    await assertFails(getDoc(doc(as('stranger'), 'lists', LIST)));
+    await assertFails(getDocs(collection(as('stranger'), 'lists', LIST, 'tasks')));
+    await assertFails(addDoc(collection(as('stranger'), 'lists', LIST, 'tasks'), task('stranger')));
+    await assertFails(updateDoc(doc(as('stranger'), 'lists', LIST), { partnerOff: false })); // only the owner
+    // the owner tells them, and can still reach them about this list
+    await assertSucceeds(addDoc(collection(as('owner'), 'activity'), {
+      to: 'stranger@test.com', listId: LIST, listTitle: 'Moving house', kind: 'access-removed', text: '', detail: 'partner',
+      fromName: 'owner', fromEmail: 'owner@test.com', seen: false, createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(as('owner'), 'lists', LIST), { partnerOff: false }));
+    assert.equal((await assertSucceeds(ownersLists('stranger'))).size, 2);
+    await assertSucceeds(getDocs(collection(as('stranger'), 'lists', LIST, 'tasks')));
+    await assertFails(updateDoc(doc(as('owner'), 'lists', LIST), { partnerOff: 'no' }));
   });
   test('removing a partner stops it straight away', async () => {
     await add('owner', 'stranger');

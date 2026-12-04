@@ -199,8 +199,9 @@ export function watchOwnedLists(uid, onData, onError) {
 }
 
 // Every list and letter my partner owns (live; firestore.rules lets me once we're linked)
+// (not the ones they took me off: partnerOff, see setPartnerOnList)
 export function watchPartnerLists(partnerUid, onData, onError) {
-  return onSnapshot(query(collection(db(), 'lists'), where('ownerId', '==', partnerUid)), (s) => onData(withId(s)), onError);
+  return onSnapshot(query(collection(db(), 'lists'), where('ownerId', '==', partnerUid), where('partnerOff', '==', false)), (s) => onData(withId(s)), onError);
 }
 
 // Lists shared with my email (live)
@@ -226,6 +227,7 @@ export async function createList(user, title, kind = 'list') {
     roles: {},
     memberEmails: [],
     leftEmails: [],
+    partnerOff: false, // my partner sees it (see setPartnerOnList)
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -263,6 +265,7 @@ export async function ensureUnplaced(user, exists) {
     roles: {},
     memberEmails: [],
     leftEmails: [],
+    partnerOff: false, // my partner sees it (see setPartnerOnList)
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -355,6 +358,21 @@ export function removeAccess(list, user, email) {
   b.delete(inviteRef(list.id, email));
   notify(b, list, user, 'access-removed', { only: [email], log: false });
   notify(b, list, user, 'member-removed', { detail: email, skip: [email] });
+  return send(b);
+}
+
+// My partner on one of my lists: off takes them off just this list (they keep all my others), along with any
+// access I'd also given them here directly; on gives it back (edit and comment, like my other lists). They're told.
+export function setPartnerOnList(list, user, partnerEmail, on) {
+  const b = writeBatch(db());
+  if (on) {
+    b.update(listRef(list.id), { partnerOff: false });
+  } else {
+    const direct = list.roles?.[partnerEmail] ? [roleField(partnerEmail), deleteField(), 'memberEmails', arrayRemove(partnerEmail)] : [];
+    b.update(listRef(list.id), 'partnerOff', true, ...direct);
+    if (direct.length) b.delete(inviteRef(list.id, partnerEmail));
+  }
+  notify(b, list, user, on ? 'access-back' : 'access-removed', { detail: 'partner', only: [partnerEmail], log: false });
   return send(b);
 }
 
@@ -521,11 +539,12 @@ export const watchCalendarLists = (ownerUid, onData, onError) =>
   onSnapshot(query(collection(db(), 'lists'), where('ownerId', '==', ownerUid), where('kind', '==', 'list')), (s) => onData(withId(s)), onError);
 
 // Lists made before love letters existed have no kind; a shared calendar only finds lists marked 'list'
+// Likewise partnerOff: my partner only finds lists that have it (false), so older lists get it once too.
 export function markListKinds(owned) {
-  const old = owned.filter((l) => !l.kind);
+  const old = owned.filter((l) => !l.kind || typeof l.partnerOff !== 'boolean');
   if (!old.length) return Promise.resolve();
   const b = writeBatch(db());
-  old.forEach((l) => b.update(listRef(l.id), { kind: 'list' }));
+  old.forEach((l) => b.update(listRef(l.id), { ...(l.kind ? {} : { kind: 'list' }), ...(typeof l.partnerOff === 'boolean' ? {} : { partnerOff: false }) }));
   return b.commit();
 }
 
@@ -841,6 +860,7 @@ const canSeeComments = (permission) => permission === 'comment' || permission ==
 // My partner's email while we're linked (lib/partner.js keeps it current): changes to my lists tell them too
 let myPartner = null;
 export const setPartnerForNotify = (email) => { myPartner = email; };
+export const myPartnerEmail = () => myPartner;
 
 // text: what it's about (a task, a comment); detail: the extra bit (old name, a date, someone's email)
 // only: just these people; skip: everyone except these
@@ -850,7 +870,7 @@ function notify(batch, list, user, kind, { text = '', detail = '', only = null, 
   if (log) logSelf(batch, user, kind, { text, detail, target: (only || []).join(', '), list });
   const roles = list.roles || {};
   const members = kind.startsWith('comment') ? Object.keys(roles).filter((e) => canSeeComments(roles[e])) : Object.keys(roles);
-  const partner = myPartner && list.ownerId === user.uid ? [myPartner] : [];
+  const partner = myPartner && list.ownerId === user.uid && !list.partnerOff ? [myPartner] : [];
   const to = (only || [list.ownerEmail, ...members, ...partner]).filter((e) => e && e !== me && !skip.includes(e));
   for (const email of new Set(to)) {
     const ref = doc(collection(db(), 'activity'));

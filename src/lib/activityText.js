@@ -48,6 +48,8 @@ export const ACT = {
     mine: (n) => `changed ${n.target}'s access to ${roleLabel(n.detail).toLowerCase()} on`,
   },
   'access-removed': { label: 'Access removed', gone: true, did: () => 'removed you from' },
+  // my partner put me back on one of their lists they'd taken me off
+  'access-back': { label: 'Added back', did: () => 'added you back to' },
   'member-left': { label: 'Member left', did: () => 'left' },
   'music-add': { label: 'Song added', group: 'music', noList: true, did: (n) => `added ${quote(n.text)} to ${n.partner ? 'their music' : 'My music'}` },
   'music-remove': { label: 'Song removed', group: 'music', noList: true, did: (n) => `removed ${quote(n.text)} from ${n.partner ? 'their music' : 'My music'}` },
@@ -112,7 +114,11 @@ export function notifyCopy(n) {
     body = `${list} · ${roleLabel(n.detail)}`;
   } else if (kind === 'access-removed') {
     title = 'Access removed';
-    body = `You no longer have access to ${list}`;
+    // my partner took me off just this one list
+    body = n.detail === 'partner' ? `${name} took you off ${list}. You still see their other lists.` : `You no longer have access to ${list}`;
+  } else if (kind === 'access-back') {
+    title = 'Added back';
+    body = `${name} added you back to ${list}`;
   } else if ((kind === 'comment' || kind === 'comment-edit') && n.text) {
     title = `Comment on ${list}`;
     body = `${name}: ${n.text}`;

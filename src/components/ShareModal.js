@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { friendlyError, inviteEmailsEnabled } from '@/lib/firebase';
-import { changeAccess, clearLeft, emailOf, queueInviteEmails, removeAccess, shareList } from '@/lib/data';
+import { changeAccess, clearLeft, emailOf, myPartnerEmail, queueInviteEmails, removeAccess, setPartnerOnList, shareList } from '@/lib/data';
 import { appUrl } from '@/lib/appUrl';
 import { EMAIL_RE, PERMISSIONS } from '@/lib/permissions';
 import { Avatar, displayName } from '@/lib/people';
@@ -132,6 +132,24 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
     setBusy(false);
   }
 
+  // My partner sees every list of mine without being shared with. On this one list I can take them off (along
+  // with any access I'd also given them here), and give it back later. They keep all my other lists.
+  const partnerEmail = list.ownerId === user.uid ? myPartnerEmail() : null;
+  const partnerP = partnerEmail ? nameByEmail[partnerEmail] || { email: partnerEmail } : null;
+  const [partnerSure, setPartnerSure] = useState(false);
+  async function partnerOnList(on) {
+    setBusy(true);
+    try {
+      await setPartnerOnList(list, user, partnerEmail, on);
+      const nm = displayName(partnerP);
+      toast(on ? `${nm} is back on “${list.title}”` : { title: `${nm} is off “${list.title}”`, description: 'They still see your other lists.' });
+      setPartnerSure(false);
+    } catch (err) {
+      toast(friendlyError(err), 'err');
+    }
+    setBusy(false);
+  }
+
   async function onClearLeft(email) {
     try {
       await clearLeft(list.id, email);
@@ -251,6 +269,32 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          )}
+
+          {partnerP && (
+            <div>
+              <span className="sec-l">Your partner</span>
+              <div className="access">
+                <div className={list.partnerOff ? 'arow gone' : 'arow'}>
+                  <Avatar person={partnerP} size={28} />
+                  <span className="nm" title={partnerEmail}>
+                    {displayName(partnerP)}
+                    <span className="em">{list.partnerOff ? 'Taken off this list · sees your other lists' : 'Sees this list as your partner · edit & comment'}</span>
+                  </span>
+                  {list.partnerOff ? (
+                    <button className="btn" type="button" disabled={busy} onClick={() => partnerOnList(true)}>Add back</button>
+                  ) : partnerSure ? (
+                    <>
+                      <button className="btn td-del on" type="button" disabled={busy} onClick={() => partnerOnList(false)}>Remove</button>
+                      <button className="btn" type="button" disabled={busy} onClick={() => setPartnerSure(false)}>Cancel</button>
+                    </>
+                  ) : (
+                    <button className="btn" type="button" disabled={busy} onClick={() => setPartnerSure(true)}
+                      title={`Take ${displayName(partnerP)} off this list only`}>Remove from this list</button>
+                  )}
+                </div>
               </div>
             </div>
           )}

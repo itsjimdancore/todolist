@@ -128,10 +128,11 @@ service cloud.firestore {
         && exists(partnerRef(uid)) && get(partnerRef(uid)).data.partnerEmail == myEmail();
     }
     // roleIn, or 'write' through a shared calendar, or 'partner' (edit and comment) on my partner's lists and letters
+    // (except one they took me off: partnerOff)
     function effRole(list) {
       return roleIn(list) != null ? roleIn(list)
         : calShared(list) ? 'write'
-        : isPartner(list.ownerId) ? 'partner'
+        : isPartner(list.ownerId) && !list.get('partnerOff', false) ? 'partner'
         : null;
     }
     function canRead(role)    { return role != null; }
@@ -157,7 +158,8 @@ service cloud.firestore {
     function kindOf(d) { return d.get('kind', 'list'); }
     function validBody(d) { return d.get('body', '') is string && d.get('body', '').size() <= 20000; }
     function validList(d) {
-      return d.keys().hasOnly(['title', 'kind', 'body', 'ownerId', 'ownerEmail', 'ownerName', 'roles', 'memberEmails', 'leftEmails', 'archived', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'kind', 'body', 'ownerId', 'ownerEmail', 'ownerName', 'roles', 'memberEmails', 'leftEmails', 'archived', 'partnerOff', 'createdAt', 'updatedAt'])
+        && d.get('partnerOff', false) is bool
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
         && kindOf(d) in ['list', 'letter']
         && validBody(d)
@@ -298,7 +300,8 @@ service cloud.firestore {
         || (hasEmail() && resource.data.kind == 'list'
           && exists(/databases/$(database)/documents/calendarShares/$(resource.data.ownerId + '_' + myEmail())))
         // the owner is my partner: all their lists and letters (the app asks for ownerId == theirs)
-        || isPartner(resource.data.ownerId)
+        // (not a list they took me off: partnerOff; the app asks for partnerOff == false)
+        || (isPartner(resource.data.ownerId) && resource.data.get('partnerOff', false) == false)
       );
 
       // anyone signed in can create their own list (shared with nobody yet)
@@ -721,7 +724,7 @@ service cloud.firestore {
         return (kind in ['comment', 'comment-edit', 'comment-delete'] && canComment(role))
           || (kind in ['task-add', 'task-edit', 'task-done', 'task-undone', 'task-due', 'task-notes', 'task-archive',
                        'task-restore', 'task-delete', 'task-link', 'task-unlink', 'letter-edit'] && canWrite(role))
-          || (kind in ['list-create', 'list-rename', 'list-archive', 'list-unarchive', 'list-delete',
+          || (kind in ['list-create', 'list-rename', 'list-archive', 'access-back', 'list-unarchive', 'list-delete',
                        'member-added', 'member-removed', 'access-changed', 'access-removed'] && role == 'owner')
           || (kind == 'member-left' && role != null && !(role in ['owner', 'partner']));
       }
