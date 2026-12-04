@@ -47,9 +47,13 @@ export const ACT = {
     did: (n) => `changed your access to ${roleLabel(n.detail).toLowerCase()} on`,
     mine: (n) => `changed ${n.target}'s access to ${roleLabel(n.detail).toLowerCase()} on`,
   },
-  'access-removed': { label: 'Access removed', gone: true, did: () => 'removed you from' },
+  'access-removed': {
+    label: 'Access removed', gone: true, did: () => 'removed you from',
+    // in my own activity (and my partner's view of it): I took my partner off one of my lists
+    mine: (n) => `took ${n.target || 'their partner'} off`,
+  },
   // my partner put me back on one of their lists they'd taken me off
-  'access-back': { label: 'Added back', did: () => 'added you back to' },
+  'access-back': { label: 'Added back', did: () => 'added you back to', mine: (n) => `added ${n.target || 'their partner'} back to` },
   'member-left': { label: 'Member left', did: () => 'left' },
   'music-add': { label: 'Song added', group: 'music', noList: true, did: (n) => `added ${quote(n.text)} to ${n.partner ? 'their music' : 'My music'}` },
   'music-remove': { label: 'Song removed', group: 'music', noList: true, did: (n) => `removed ${quote(n.text)} from ${n.partner ? 'their music' : 'My music'}` },

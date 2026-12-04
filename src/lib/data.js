@@ -199,9 +199,10 @@ export function watchOwnedLists(uid, onData, onError) {
 }
 
 // Every list and letter my partner owns (live; firestore.rules lets me once we're linked)
-// (not the ones they took me off: partnerOff, see setPartnerOnList)
+// (not the ones they took me off: partnerOff, see setPartnerOnList. Their tasks and comments are closed to me then;
+// only the list itself can still be read, so it's left out here. A list without partnerOff is on.)
 export function watchPartnerLists(partnerUid, onData, onError) {
-  return onSnapshot(query(collection(db(), 'lists'), where('ownerId', '==', partnerUid), where('partnerOff', '==', false)), (s) => onData(withId(s)), onError);
+  return onSnapshot(query(collection(db(), 'lists'), where('ownerId', '==', partnerUid)), (s) => onData(withId(s).filter((l) => !l.partnerOff)), onError);
 }
 
 // Lists shared with my email (live)
@@ -227,7 +228,6 @@ export async function createList(user, title, kind = 'list') {
     roles: {},
     memberEmails: [],
     leftEmails: [],
-    partnerOff: false, // my partner sees it (see setPartnerOnList)
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -265,7 +265,6 @@ export async function ensureUnplaced(user, exists) {
     roles: {},
     memberEmails: [],
     leftEmails: [],
-    partnerOff: false, // my partner sees it (see setPartnerOnList)
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -372,7 +371,7 @@ export function setPartnerOnList(list, user, partnerEmail, on) {
     b.update(listRef(list.id), 'partnerOff', true, ...direct);
     if (direct.length) b.delete(inviteRef(list.id, partnerEmail));
   }
-  notify(b, list, user, on ? 'access-back' : 'access-removed', { detail: 'partner', only: [partnerEmail], log: false });
+  notify(b, list, user, on ? 'access-back' : 'access-removed', { detail: 'partner', only: [partnerEmail] }); // in my activity too
   return send(b);
 }
 
@@ -539,12 +538,11 @@ export const watchCalendarLists = (ownerUid, onData, onError) =>
   onSnapshot(query(collection(db(), 'lists'), where('ownerId', '==', ownerUid), where('kind', '==', 'list')), (s) => onData(withId(s)), onError);
 
 // Lists made before love letters existed have no kind; a shared calendar only finds lists marked 'list'
-// Likewise partnerOff: my partner only finds lists that have it (false), so older lists get it once too.
 export function markListKinds(owned) {
-  const old = owned.filter((l) => !l.kind || typeof l.partnerOff !== 'boolean');
+  const old = owned.filter((l) => !l.kind);
   if (!old.length) return Promise.resolve();
   const b = writeBatch(db());
-  old.forEach((l) => b.update(listRef(l.id), { ...(l.kind ? {} : { kind: 'list' }), ...(typeof l.partnerOff === 'boolean' ? {} : { partnerOff: false }) }));
+  old.forEach((l) => b.update(listRef(l.id), { kind: 'list' }));
   return b.commit();
 }
 

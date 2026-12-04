@@ -300,8 +300,9 @@ service cloud.firestore {
         || (hasEmail() && resource.data.kind == 'list'
           && exists(/databases/$(database)/documents/calendarShares/$(resource.data.ownerId + '_' + myEmail())))
         // the owner is my partner: all their lists and letters (the app asks for ownerId == theirs)
-        // (not a list they took me off: partnerOff; the app asks for partnerOff == false)
-        || (isPartner(resource.data.ownerId) && resource.data.get('partnerOff', false) == false)
+        // (a list they took me off, partnerOff, can still be read itself, so the query works; its tasks and
+        // comments can't: effRole. The app leaves it out.)
+        || isPartner(resource.data.ownerId)
       );
 
       // anyone signed in can create their own list (shared with nobody yet)

@@ -961,7 +961,7 @@ describe('partners', () => {
     title: 'Garden', ownerId: 'stranger', ownerEmail: 'stranger@test.com', ownerName: 'S',
     roles: {}, memberEmails: [], partnerOff: false, createdAt: new Date(), updatedAt: new Date(),
   }));
-  const ownersLists = (who) => getDocs(query(collection(as(who), 'lists'), where('ownerId', '==', 'owner'), where('partnerOff', '==', false)));
+  const ownersLists = (who) => getDocs(query(collection(as(who), 'lists'), where('ownerId', '==', 'owner')));
 
   test('before being added, nothing is shared', async () => {
     await assertFails(ownersLists('stranger'));
@@ -1041,9 +1041,8 @@ describe('partners', () => {
     await seedLetter();
     await add('owner', 'stranger');
     await assertSucceeds(updateDoc(doc(as('owner'), 'lists', LIST), { partnerOff: true }));
-    const s = await assertSucceeds(ownersLists('stranger'));
-    assert.deepEqual(s.docs.map((d) => d.id), [LETTER]); // the letter is still theirs to see
-    await assertFails(getDoc(doc(as('stranger'), 'lists', LIST)));
+    await assertSucceeds(ownersLists('stranger')); // still works (the app leaves that list out)
+    await assertSucceeds(getDocs(collection(as('stranger'), 'lists', LETTER, 'comments'))); // the letter is still theirs
     await assertFails(getDocs(collection(as('stranger'), 'lists', LIST, 'tasks')));
     await assertFails(addDoc(collection(as('stranger'), 'lists', LIST, 'tasks'), task('stranger')));
     await assertFails(updateDoc(doc(as('stranger'), 'lists', LIST), { partnerOff: false })); // only the owner
