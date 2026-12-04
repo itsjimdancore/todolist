@@ -3227,3 +3227,49 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .board-tabs .tab { flex: 1 1 auto; padding: 7px 8px; }
   .redone-r > input[type=checkbox] { width: 20px; height: 20px; margin-top: 1px; }
 }
+
+/* ---------- task alarms (Alarm.js) ---------- */
+/* the switch in a task's details */
+.alarm-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.alarm-sw { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px;
+  background: var(--sunk); color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 600; transition: background .15s, color .15s, border-color .15s; }
+.alarm-sw:hover { border-color: var(--muted); color: var(--fg); }
+.alarm-sw.on { background: #3a2410; border-color: #f0a04b; color: #ffc27a; }
+.alarm-hint { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+/* on a task in a list */
+.t-alarm { display: inline-grid; place-items: center; color: #f0a04b; vertical-align: -2px; }
+
+/* ringing: over everything */
+.alarm { position: fixed; inset: 0; z-index: 1100; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  gap: 24px; padding: max(12vh, 48px) 20px max(env(safe-area-inset-bottom), 40px); overflow-y: auto; color: #f6ede4;
+  background: radial-gradient(ellipse at 50% 25%, #4a2a10 0%, #1a1008 55%, #0b0805 100%); }
+.alarm-top { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 560px; text-align: center; }
+.alarm-bell { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: rgb(240 160 75 / .16); color: #ffb35c;
+  animation: alarm-shake 1.4s ease-in-out infinite; }
+@keyframes alarm-shake { 0%, 40%, 100% { transform: rotate(0); } 5%, 15%, 25% { transform: rotate(-14deg); } 10%, 20%, 30% { transform: rotate(14deg); } }
+.alarm-now { margin: 14px 0 0; font-family: var(--mono); font-size: clamp(48px, 14vw, 84px); font-weight: 300; line-height: 1; letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums; }
+.alarm-top h2 { margin: 16px 0 0; font-size: clamp(22px, 5.5vw, 30px); font-weight: 500; overflow-wrap: anywhere; }
+.alarm-meta { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--mono); font-size: 14.5px; color: rgb(246 237 228 / .75); }
+.alarm-meta i { width: 9px; height: 9px; border-radius: 50%; }
+.alarm-more { margin: 6px 0 0; padding: 3px 10px; border-radius: 10px; background: rgb(255 255 255 / .1); font-family: var(--mono); font-size: 12.5px; }
+.alarm-acts { display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; max-width: 520px; }
+.alarm-snooze { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.alarm-snooze-l { width: 100%; text-align: center; font-family: var(--mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: rgb(246 237 228 / .6); }
+.alarm-chip { height: 40px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .18); border-radius: 20px; background: rgb(255 255 255 / .08); color: inherit;
+  font-family: var(--mono); font-size: 14.5px; font-weight: 600; transition: background .15s, transform .1s; }
+.alarm-chip:hover { background: rgb(255 255 255 / .16); }
+.alarm-chip:active { transform: scale(.96); }
+.alarm-chip.go { background: #f0a04b; border-color: #f0a04b; color: #2a1705; }
+.alarm-chip.go:hover { background: #f7b366; }
+.alarm-pick { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.alarm-pick label { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: rgb(246 237 228 / .6); }
+.alarm-pick input { height: 52px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .25); border-radius: 12px; background: rgb(0 0 0 / .3);
+  color: inherit; font-family: var(--mono); font-size: 26px; color-scheme: dark; }
+.alarm-pick-when { font-family: var(--mono); font-size: 13.5px; color: rgb(246 237 228 / .7); }
+.alarm-pick-btns { display: flex; gap: 10px; }
+.alarm-stop { width: min(100%, 320px); height: 64px; border: none; border-radius: 32px; background: #f6ede4; color: #1a1008;
+  font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: .02em; box-shadow: 0 8px 30px rgb(240 160 75 / .25); transition: transform .1s, background .15s; }
+.alarm-stop:hover { background: #fff; }
+.alarm-stop:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .alarm-bell { animation: none; } }

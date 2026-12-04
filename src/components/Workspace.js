@@ -47,6 +47,8 @@ import Board from './Board';
 import Unplaced from './Unplaced';
 import Chat from './Chat';
 import { useChat } from '@/lib/useChat';
+import { useAlarms } from '@/lib/useAlarms';
+import { AlarmProvider, AlarmScreen } from './Alarm';
 import { useCall } from '@/lib/useCall';
 import CallScreen from './CallScreen';
 import IncomingCall from './IncomingCall';
@@ -347,6 +349,8 @@ function WorkspaceInner({ user }) {
     url.searchParams.delete('chat'); // likewise, from a chat message's
     url.searchParams.delete('call'); // a call's notification (useCall reads them on the first render)
     url.searchParams.delete('answer');
+    url.searchParams.delete('alarm'); // an alarm's notification (useAlarms reads them on the first render)
+    url.searchParams.delete('alarmDo');
     if (['board', 'calendar', 'notifications', 'letters', 'music', 'chat', 'partner'].includes(view)) url.searchParams.set('view', view);
     else url.searchParams.delete('view');
     const n = nav.current;
@@ -514,6 +518,8 @@ function WorkspaceInner({ user }) {
   const splash = useSplash(tasksIn);
   const splashHint = lists === null ? 'Getting your lists ready' : !tasksIn ? 'Loading your tasks' : 'Almost there';
   // the sidebar's count is for my own lists only
+  // ---- task alarms I've turned on: they ring on every page while the app is open
+  const alarmApi = useAlarms(user, taskEntries(calLists, allTasks));
   const dueNow = dueNowCount(taskEntries(unplaced ? [...openLists, unplaced] : openLists, allTasks));
   // Shares + due / overdue reminders, for the bell and the Notifications page
   const notif = useNotifications({ invites, activity, log, me, user, lists, tasksByList: allTasks, uid: user.uid, openListId: view === 'list' ? activeId : null,
@@ -551,6 +557,7 @@ function WorkspaceInner({ user }) {
   }, [lists, email, partnerPerson]);
 
   return (
+    <AlarmProvider api={alarmApi}>
     <div className={rail ? 'shell rail' : 'shell'}>
       <aside className={menuOpen ? 'side open' : 'side'}>
         <div className="side-top">
@@ -741,8 +748,12 @@ function WorkspaceInner({ user }) {
           onDelete={onDelete} onLeave={onLeave} onClose={() => setDialog(null)} />
       )}
 
+      {/* a task's alarm ringing (over everything, a call included) */}
+      {alarmApi.ringing && splash === 'off' && <AlarmScreen api={alarmApi} />}
+
       {splash !== 'off' && <Splash fading={splash === 'fading'} hint={splashHint} />}
     </div>
+    </AlarmProvider>
   );
 }
 

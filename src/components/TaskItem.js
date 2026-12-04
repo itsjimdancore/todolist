@@ -3,15 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 import { shownName, timeAgo } from '@/lib/people';
 import { isRanged } from '@/lib/dates';
 import { currentWhen } from '@/lib/rounds';
+import { ringWhen } from '@/lib/alarms';
+import { BellIcon, useAlarmApi } from './Alarm';
 import DuePicker from './DuePicker';
 import { AddLink, LinkChips } from './TaskLinks';
 import { StepLines } from './TaskDetails';
 
-export default function TaskItem({ task, write, me, onOpen, onToggle, onEdit, onDue, onMonth, onArchive, onDelete, onAddLink, onRemoveLink, onGroup, onUngroup, ungroupTo = '', feedback = null }) {
+export default function TaskItem({ task, list = null, write, me, onOpen, onToggle, onEdit, onDue, onMonth, onArchive, onDelete, onAddLink, onRemoveLink, onGroup, onUngroup, ungroupTo = '', feedback = null }) {
   const [editing, setEditing] = useState(false);
   const [fbOpen, setFbOpen] = useState(false); // the feedback under the task (feedback: draws it, if I can see it)
   const [linking, setLinking] = useState(false); // the "add a link" form under the task
   const [text, setText] = useState(task.text);
+  const alarms = useAlarmApi();
+  const alarmOn = !!(list && alarms?.isOn(list, task)) && !task.done && !!ringWhen(task);
 
   function save() {
     const v = text.trim();
@@ -48,7 +52,8 @@ export default function TaskItem({ task, write, me, onOpen, onToggle, onEdit, on
           // links sit on the same line as the task, wrapping after it when there's no room
           <span className="t-line">
             <button type="button" className="t-open" onClick={onOpen} title="Open the task's details">{task.text}</button>
-            {task.rating > 0 && <span className="t-rate" title="Overall experience">★ {task.rating}/10</span>}
+            {alarmOn && <span className="t-alarm" title="Alarm on: it rings for you when it starts" aria-label="Alarm on"><BellIcon size={14} /></span>}
+            {task.rating > 0 &&<span className="t-rate" title="Overall experience">★ {task.rating}/10</span>}
             {task.fromListId && ungroupTo && ungroupTo !== 'Unplaced' && <span className="t-from" title={`Grouped here from “${ungroupTo}”`}>⧉ from {ungroupTo}</span>}
             <LinkChips links={task.links} canEdit={write && !task.archived} onRemove={onRemoveLink} />
           </span>

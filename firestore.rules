@@ -232,6 +232,24 @@ service cloud.firestore {
       allow create, update: if signedIn() && request.auth.uid == uid && validSaved(request.resource.data);
     }
 
+    // ---------- users/{uid}/alarms/{listId__taskId}: task alarms I turned on (they ring only for me) ----------
+    // stopped: the 'YYYY-MM-DDTHH:MM' it last rang for and was stopped or snoozed ('' = not yet);
+    // snooze: when to ring again (ms since 1970), or null
+    match /users/{uid}/alarms/{key} {
+      function validAlarm(d) {
+        return d.keys().hasOnly(['listId', 'taskId', 'stopped', 'snooze', 'updatedAt'])
+          && d.keys().hasAll(['listId', 'taskId'])
+          && d.listId is string && d.listId.size() >= 1 && d.listId.size() <= 200
+          && d.taskId is string && d.taskId.size() >= 1 && d.taskId.size() <= 200
+          && key == d.listId + '__' + d.taskId
+          && d.get('stopped', '') is string && d.get('stopped', '').size() <= 16
+          && (d.get('snooze', null) == null || d.get('snooze', null) is number)
+          && (!('updatedAt' in d) || d.updatedAt is timestamp);
+      }
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && validAlarm(request.resource.data);
+    }
+
     // ---------- people/{email}: name, photo and "last active", shown when someone taps your avatar on a shared list ----------
     // Only you write yours, and lastSeen is always the server's time. Anyone signed in can fetch one card by its
     // email (they must already know it), but nobody can list them.

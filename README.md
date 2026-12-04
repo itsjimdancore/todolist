@@ -313,6 +313,32 @@ alongside the in-app toast; turn off **Also while I'm using the app** to get jus
 
 ---
 
+## Task alarms
+
+Open a task that has a date and a start time, then switch on its **Alarm**. When that moment arrives, the app
+rings like an alarm clock. You get a full-screen alarm with a repeating beep (and vibration on phones), with:
+
+- **Snooze**: 5, 10, 15 or 30 minutes, 1 hour, or **Pick a time…** (a time already gone today means
+  tomorrow). It rings again then.
+- **Stop**: it stops and won't ring again for that time. If the task moves to another time or gets a new
+  round, it rings for that one.
+
+Nobody answering? It stops by itself after 5 minutes. A done task doesn't ring. A bell beside a task in a list
+means its alarm is on.
+
+- **Only for you.** Each person turns alarms on for themselves, saved in `users/{uid}/alarms/{listId__taskId}`.
+  Even a read-only member can set one. Stopping or snoozing on one device stops the ringing on your others.
+- **Only while the app is running**, in a browser tab or installed on the Home Screen. With the app in the
+  background and device notifications allowed, a notification with **Snooze 10 min** and **Stop** stays up
+  until you answer it. Once the app is closed (or the phone has paused it), nothing rings. An alarm missed by
+  more than 5 minutes stays quiet.
+- Sound plays only after you've tapped the page once since opening it (a browser rule), so it can be silent
+  right after a fresh start. The notification and vibration still come.
+
+Publish `firestore.rules` again after updating (step 6). Until then, turning an alarm on says it couldn't be changed.
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |

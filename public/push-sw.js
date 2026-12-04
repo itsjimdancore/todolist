@@ -174,9 +174,29 @@ function callClick(event, data) {
   })());
 }
 
+// A task's alarm ringing (shown by the app itself, see lib/useAlarms.js): Snooze and Stop are passed to the open
+// app, which saves them (so it stops ringing on my other devices too). With no app open any more, they open it
+// with the choice in the link. Tapping the notification itself brings the app forward, to its alarm screen.
+function alarmClick(event, data) {
+  const action = event.action === 'snooze' || event.action === 'stop' ? event.action : '';
+  event.waitUntil((async () => {
+    const tabs = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .filter((c) => new URL(c.url).origin === self.location.origin);
+    if (tabs.length) {
+      tabs.forEach((c) => c.postMessage({ type: 'alarm', key: data.key, action }));
+      if (!action) await tabs[0].focus().catch(() => {});
+      return;
+    }
+    const link = new URL(data.link || '/', self.location.origin);
+    if (action) link.searchParams.set('alarmDo', action);
+    await self.clients.openWindow(link.href);
+  })());
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
+  if (data.type === 'alarm') { alarmClick(event, data); return; }
   if (data.type === 'call') { callClick(event, data); return; }
   // typed into the notification's text box (where the system has one): send it from here
   const typed = event.action === 'reply' && typeof event.reply === 'string' ? event.reply.trim() : '';

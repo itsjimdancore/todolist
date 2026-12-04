@@ -121,6 +121,7 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
 
   const taskProps = (t) => ({
     task: t,
+    list,
     write,
     me: user.uid,
     onOpen: () => setOpenId(t.id),

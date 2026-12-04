@@ -1118,3 +1118,31 @@ describe('task feedback', () => {
     await assertSucceeds(b.commit());
   });
 });
+
+describe('task alarms', () => {
+  const KEY = `${LIST}__t1`;
+  const mine = (who, key = KEY) => doc(as(who), 'users', people[who].uid, 'alarms', key);
+  const alarm = (extra = {}) => ({ listId: LIST, taskId: 't1', stopped: '', snooze: null, updatedAt: serverTimestamp(), ...extra });
+
+  test('I can turn one on, snooze it, stop it and turn it off (a read-only member too)', async () => {
+    await assertSucceeds(setDoc(mine('reader'), alarm()));
+    await assertSucceeds(setDoc(mine('reader'), alarm({ stopped: '2026-12-04T09:30', snooze: Date.now() + 600000 })));
+    await assertSucceeds(setDoc(mine('reader'), alarm({ stopped: '2026-12-04T09:30', snooze: null })));
+    await assertSucceeds(getDocs(collection(as('reader'), 'users', people.reader.uid, 'alarms')));
+    await assertSucceeds(deleteDoc(mine('reader')));
+  });
+  test('nobody else can read or write mine', async () => {
+    await setDoc(mine('reader'), alarm());
+    await assertFails(getDoc(doc(as('writer'), 'users', people.reader.uid, 'alarms', KEY)));
+    await assertFails(getDocs(collection(as('writer'), 'users', people.reader.uid, 'alarms')));
+    await assertFails(setDoc(doc(as('writer'), 'users', people.reader.uid, 'alarms', KEY), alarm()));
+    await assertFails(deleteDoc(doc(as('writer'), 'users', people.reader.uid, 'alarms', KEY)));
+  });
+  test('an alarm is checked', async () => {
+    await assertFails(setDoc(mine('reader', 'other__t1'), alarm())); // key must be listId__taskId
+    await assertFails(setDoc(mine('reader'), alarm({ snooze: 'soon' })));
+    await assertFails(setDoc(mine('reader'), alarm({ stopped: 'x'.repeat(17) })));
+    await assertFails(setDoc(mine('reader'), alarm({ note: 'extra' })));
+    await assertFails(setDoc(mine('reader'), { taskId: 't1' }));
+  });
+});

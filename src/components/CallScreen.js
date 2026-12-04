@@ -47,12 +47,16 @@ export function useTone(on, pattern = 'ring') {
       if (pattern === 'ring') {
         [0, 0.5].forEach((d) => { beep(t + d, 880, 0.35, 0.12); beep(t + d, 1320, 0.35, 0.05); });
         navigator.vibrate?.([400, 200, 400]);
+      } else if (pattern === 'alarm') {
+        // an alarm clock: four quick beeps, a pause, again
+        [0, 0.22, 0.44, 0.66].forEach((d) => { beep(t + d, 1000, 0.14, 0.22); beep(t + d, 2000, 0.14, 0.05); });
+        navigator.vibrate?.([700, 300]);
       } else {
         beep(t, 425, 1.2, 0.06);
       }
     };
     play();
-    const id = setInterval(play, 3000);
+    const id = setInterval(play, pattern === 'alarm' ? 1400 : 3000);
     return () => { clearInterval(id); navigator.vibrate?.(0); ctx.close().catch(() => {}); };
   }, [on, pattern]);
 }
