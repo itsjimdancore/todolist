@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared To-Do</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+      colors: {
+        bg: '#111412', panel: '#191C1A', panel2: '#1D201E', raised: '#272B28', hover: '#323633',
+        mint: '#95D4B3', onmint: '#003824', green: '#2D6A4F', green2: '#4E9A78', amber: '#FFB77D',
+        ink: '#E1E3DF', muted: '#BFC9C1', line: '#404943',
+      },
+      transitionTimingFunction: { out: 'cubic-bezier(.2,.8,.2,1)' },
+    },
+  },
+};
+</script>
+<style>
+  body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .material-symbols-outlined { font-size: 20px; line-height: 1; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; user-select: none; }
+  .fill { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20; }
+  .scroll { scrollbar-width: thin; scrollbar-color: #404943 transparent; }
+  .scroll::-webkit-scrollbar { width: 8px; }
+  .scroll::-webkit-scrollbar-thumb { background: #404943; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .rise { animation: rise 200ms cubic-bezier(.2,.8,.2,1) both; }
+  .fade { animation: fade 180ms ease-out both; }
+  :focus-visible { outline: 2px solid #95D4B3; outline-offset: 2px; }
+  input[type=search]::-webkit-search-cancel-button { filter: invert(.8); }
+  .stk img { pointer-events: none; -webkit-user-drag: none; }
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+</style>
+</head>
+<body class="h-full bg-[#0b0d0c] text-ink overflow-hidden">
+
+<!-- the native-style window -->
+<div class="h-full flex flex-col bg-bg">
+  <!-- title bar -->
+  <div class="h-9 shrink-0 flex items-center justify-between bg-panel border-b border-line/60 select-none">
+    <div class="flex items-center gap-2 pl-3 text-xs text-muted">
+      <span class="material-symbols-outlined fill text-mint !text-[16px]" aria-hidden="true">check_circle</span>
+      Shared To-Do
+    </div>
+    <div class="flex h-full" aria-hidden="true">
+      <span class="w-12 grid place-items-center hover:bg-hover transition-colors duration-150"><span class="material-symbols-outlined !text-[16px]">remove</span></span>
+      <span class="w-12 grid place-items-center hover:bg-hover transition-colors duration-150"><span class="material-symbols-outlined !text-[14px]">crop_square</span></span>
+      <span class="w-12 grid place-items-center hover:bg-[#C42B1C] transition-colors duration-150"><span class="material-symbols-outlined !text-[16px]">close</span></span>
+    </div>
+  </div>
+
+  <div class="flex-1 min-h-0 flex">
+    <!-- ============ LEFT SIDEBAR ============ -->
+    <aside class="w-[250px] shrink-0 flex flex-col bg-panel border-r border-line/60" aria-label="Shared To-Do">
+      <div class="flex items-center gap-3 px-4 pt-4 pb-3">
+        <span class="w-9 h-9 rounded-full bg-mint text-onmint grid place-items-center"><span class="material-symbols-outlined fill" aria-hidden="true">check_circle</span></span>
+        <span class="font-semibold text-[15px] flex-1">Shared To-Do</span>
+        <button type="button" class="w-9 h-9 rounded-full grid place-items-center text-muted hover:bg-hover hover:text-ink transition-colors duration-150" aria-label="Notifications">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+        </button>
+      </div>
+      <div class="px-3 pb-3">
+        <button type="button" class="w-full h-11 rounded-full bg-[#2B3A32] text-mint font-medium text-sm flex items-center justify-center gap-2 hover:bg-[#33473C] transition-colors duration-150">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>New list
+        </button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto scroll px-3">
+        <nav aria-label="Main">
+          <ul class="space-y-0.5 text-sm">
+            <li><a href="#" class="nav-i"><span class="material-symbols-outlined" aria-hidden="true">checklist</span><span class="flex-1">My List</span><span class="text-xs text-muted">10</span></a></li>
+            <li><a href="#" class="nav-i"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><span class="flex-1">Calendar</span><span class="text-xs text-muted">4</span></a></li>
+            <li><a href="#" class="nav-i"><span class="material-symbols-outlined" aria-hidden="true">mail</span><span class="flex-1">Love letters</span><span class="text-xs text-muted">5</span></a></li>
+            <li><a href="#" class="nav-i !bg-hover !text-ink font-medium" aria-current="page"><span class="material-symbols-outlined fill text-mint" aria-hidden="true">chat</span><span class="flex-1">Chat</span></a></li>
+            <li><a href="#" class="nav-i"><span class="material-symbols-outlined" aria-hidden="true">music_note</span><span class="flex-1">Music</span><span class="text-xs text-muted">9</span></a></li>
+            <li><a href="#" class="nav-i"><span class="material-symbols-outlined" aria-hidden="true">group</span><span class="flex-1">Partner · Wifey</span></a></li>
+          </ul>
+        </nav>
+        <hr class="my-3 border-line/70">
+        <div class="flex items-center justify-between px-3 pb-1 text-xs font-medium text-muted"><span>Owned by me</span><span>7</span></div>
+        <ul class="space-y-0.5 text-sm" aria-label="Owned by me">
+          <li><a href="#" class="nav-i"><span class="sq bg-[#4E9A78]">R</span><span class="flex-1 truncate">Re-done</span></a></li>
+          <li><a href="#" class="nav-i"><span class="sq bg-[#5B7FA6]">S</span><span class="flex-1 truncate">Subscription list</span></a></li>
+          <li><a href="#" class="nav-i"><span class="sq bg-[#8A6FB0]">U</span><span class="flex-1 truncate">Upper hill hidden gems</span></a></li>
+          <li><a href="#" class="nav-i"><span class="sq bg-[#D9822B]">A</span><span class="flex-1 truncate">Aesthetic places</span><span class="material-symbols-outlined text-amber !text-[18px]" aria-label="Starred">star</span></a></li>
+          <li><a href="#" class="nav-i"><span class="sq bg-[#B5577A]">C</span><span class="flex-1 truncate">Couple Goals</span></a></li>
+        </ul>
+      </div>
+
+      <div class="p-3 space-y-3">
+        <div class="rounded-2xl bg-panel2 border border-line/50 p-3">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-[#2B3A32] text-mint grid place-items-center"><span class="material-symbols-outlined" aria-hidden="true">music_note</span></span>
+            <div class="min-w-0"><p class="text-sm font-medium">Music while you work</p><p class="text-xs text-muted">9 songs in My list</p></div>
+          </div>
+          <button type="button" class="mt-3 w-full h-9 rounded-full bg-mint text-onmint text-sm font-semibold flex items-center justify-center gap-1.5 hover:brightness-105 active:scale-[.98] transition duration-150">
+            <span class="material-symbols-outlined fill" aria-hidden="true">play_arrow</span>Play my music
+          </button>
+        </div>
+        <div class="flex items-center gap-3 px-1">
+          <span class="w-9 h-9 rounded-full bg-green2 text-white text-xs font-semibold grid place-items-center">JD</span>
+          <div class="min-w-0"><p class="text-sm font-medium truncate">James Daniel</p><p class="text-xs text-muted truncate">james.daniel@example.com</p></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============ STEP 1: chats list ============ -->
+    <section id="chatList" class="w-[300px] shrink-0 flex flex-col bg-panel2 border-r border-line/60" aria-label="Chats">
+      <div class="flex items-center gap-1 px-4 pt-4 pb-3">
+        <h1 class="text-xl font-semibold flex-1">Chats</h1>
+        <button type="button" class="w-9 h-9 rounded-full grid place-items-center text-muted hover:bg-hover hover:text-ink transition-colors duration-150" aria-label="More options"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
+        <button type="button" class="w-9 h-9 rounded-full bg-white text-[#111412] grid place-items-center hover:bg-ink transition-colors duration-150" aria-label="New chat"><span class="material-symbols-outlined" aria-hidden="true">add</span></button>
+      </div>
+      <div class="px-4">
+        <label class="h-10 rounded-full bg-raised flex items-center gap-2 px-3 focus-within:ring-2 focus-within:ring-mint/60 transition">
+          <span class="material-symbols-outlined text-muted" aria-hidden="true">search</span>
+          <input id="chatSearch" type="search" placeholder="Search or start a new chat" aria-label="Search or start a new chat" autocomplete="off"
+            class="flex-1 min-w-0 bg-transparent text-sm placeholder:text-muted/80 outline-none">
+        </label>
+        <div class="flex gap-2 py-3 relative" role="group" aria-label="Filter chats">
+          <button type="button" class="chip" data-cf="all" aria-pressed="true">All</button>
+          <button type="button" class="chip" data-cf="unread" aria-pressed="false">Unread</button>
+          <button type="button" id="moreFilters" class="chip !px-2" aria-label="More filters" aria-expanded="false" aria-pressed="false"><span class="material-symbols-outlined !text-[18px]" aria-hidden="true">expand_more</span></button>
+          <div id="filterMenu" class="hidden absolute top-12 left-28 z-10 w-40 rounded-xl bg-raised border border-line/60 py-1 shadow-xl fade" role="menu">
+            <button type="button" role="menuitem" data-cf="groups" class="w-full text-left px-3 py-2 text-sm hover:bg-hover">Groups</button>
+            <button type="button" role="menuitem" data-cf="family" class="w-full text-left px-3 py-2 text-sm hover:bg-hover">Family</button>
+          </div>
+        </div>
+      </div>
+      <ul id="rows" class="flex-1 min-h-0 overflow-y-auto scroll px-2 pb-2 space-y-0.5"></ul>
+    </section>
+
+    <main id="emptyState" class="flex-1 min-w-0 relative flex flex-col items-center justify-center bg-bg">
+      <h2 class="sr-only">No conversation selected</h2>
+      <div class="flex gap-10">
+        <button type="button" id="addSharedTask" class="group flex flex-col items-center gap-3">
+          <span class="w-[72px] h-[72px] rounded-full bg-raised text-mint grid place-items-center group-hover:bg-hover group-active:scale-95 transition duration-150"><span class="material-symbols-outlined !text-[28px]" aria-hidden="true">add_box</span></span>
+          <span class="text-sm text-muted group-hover:text-ink transition-colors">Add shared task</span>
+        </button>
+        <button type="button" id="openWifey" class="group flex flex-col items-center gap-3">
+          <span class="w-[72px] h-[72px] rounded-full bg-raised text-mint grid place-items-center group-hover:bg-hover group-active:scale-95 transition duration-150"><span class="material-symbols-outlined !text-[28px]" aria-hidden="true">chat</span></span>
+          <span class="text-sm text-muted group-hover:text-ink transition-colors">Open Wifey chat</span>
+        </button>
+      </div>
+      <p class="absolute bottom-6 left-0 right-0 flex items-center justify-center gap-1.5 text-xs text-muted/80">
+        <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">lock</span>Your private partner space. Only the two of you can read it.
+      </p>
+    </main>
+
+    <!-- ============ STEP 2: conversation ============ -->
+    <main id="thread" class="hidden flex-1 min-w-0 flex-col bg-bg" aria-label="Conversation with Wifey">
+      <header class="h-16 shrink-0 flex items-center gap-3 px-3 bg-panel2 border-b border-line/60">
+        <button type="button" id="back" class="w-9 h-9 rounded-full grid place-items-center text-muted hover:bg-hover hover:text-ink transition-colors duration-150" aria-label="Back to chats"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
+        <span id="thAv" class="w-10 h-10 rounded-full bg-green2 text-white font-semibold grid place-items-center">W</span>
+        <div class="min-w-0 flex-1">
+          <h2 id="thName" class="font-semibold leading-tight">Wifey</h2>
+          <p class="text-xs text-muted truncate">Last seen Friday at 11:23 PM · Private partner space</p>
+        </div>
+        <div class="flex items-center gap-2" role="group" aria-label="Filter messages">
+          <button type="button" class="chip" data-mf="all" aria-pressed="true">All</button>
+          <button type="button" class="chip" data-mf="tasks" aria-pressed="false">Tasks only</button>
+          <button type="button" class="chip" data-mf="open" aria-pressed="false">Unchecked</button>
+        </div>
+        <button type="button" class="w-10 h-10 rounded-full grid place-items-center text-muted hover:bg-hover hover:text-ink transition-colors duration-150" aria-label="Call Wifey"><span class="material-symbols-outlined" aria-hidden="true">call</span></button>
+      </header>
+
+      <div id="msgs" class="flex-1 min-h-0 overflow-y-auto scroll px-6 py-5 space-y-4" aria-live="polite"></div>
+
+      <div class="shrink-0 px-6 pb-5 pt-1">
+        <form id="composer" class="relative" autocomplete="off">
+          <div id="picker" class="hidden absolute bottom-full mb-2 left-0 z-20 w-[380px] h-[380px] flex flex-col rounded-2xl bg-panel2 border border-line/70 shadow-2xl shadow-black/50 overflow-hidden rise" role="dialog" aria-label="Emoji"></div>
+          <div class="flex items-center gap-1.5 rounded-full bg-raised pl-2 pr-1.5 py-1.5 border border-line/50 focus-within:border-line transition-colors">
+            <button type="button" id="taskToggle" aria-pressed="false" class="h-9 px-3 rounded-full flex items-center gap-1.5 text-sm font-medium text-mint bg-[#2B3A32] hover:bg-[#33473C] transition-colors duration-150">
+              <span class="material-symbols-outlined !text-[18px]" aria-hidden="true">add_task</span>Task
+            </button>
+            <button type="button" id="emojiBtn" aria-label="Emoji" aria-expanded="false" title="Emoji and stickers"
+              class="w-9 h-9 rounded-full grid place-items-center text-muted hover:bg-hover hover:text-ink transition-colors duration-150"><span class="material-symbols-outlined" aria-hidden="true">mood</span></button>
+            <input id="text" maxlength="2000" class="flex-1 min-w-0 bg-transparent px-2 text-sm placeholder:text-muted/80 outline-none" placeholder="Type a message or toggle + Task..." aria-label="Message">
+            <button type="button" class="w-9 h-9 rounded-full grid place-items-center text-muted hover:bg-hover hover:text-ink transition-colors duration-150" aria-label="Record a voice note"><span class="material-symbols-outlined" aria-hidden="true">mic</span></button>
+            <button type="submit" class="w-10 h-10 rounded-full bg-mint text-onmint grid place-items-center hover:brightness-105 active:scale-95 transition duration-150" aria-label="Send"><span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span></button>
+          </div>
+        </form>
+      </div>
+    </main>
+
+    <aside id="rail" class="hidden w-[300px] shrink-0 flex-col bg-panel border-l border-line/60" aria-label="Shared tasks">
+      <div class="px-4 pt-4 pb-3 flex items-start gap-2">
+        <div class="flex-1"><h2 class="font-semibold">Shared Tasks</h2><p class="text-xs text-muted">James &amp; Wifey</p></div>
+        <span id="openCount" class="h-7 px-3 rounded-full bg-[#2B3A32] text-mint text-xs font-semibold grid place-items-center">3 open</span>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto scroll px-3 pb-3">
+        <h3 class="px-1 pt-1 pb-2 text-xs font-semibold uppercase tracking-wide text-muted">Up next</h3>
+        <ul id="upNext" class="space-y-2"></ul>
+        <h3 class="px-1 pt-5 pb-2 text-xs font-semibold uppercase tracking-wide text-muted">Completed</h3>
+        <ul id="completed" class="space-y-2"></ul>
+      </div>
+      <div class="p-3 border-t border-line/50">
+        <button type="button" id="addToGoals" class="w-full h-11 rounded-full bg-[#2B3A32] text-mint text-sm font-medium flex items-center justify-center gap-2 hover:bg-[#33473C] transition-colors duration-150">
+          <span class="material-symbols-outlined" aria-hidden="true">add_task</span>Add to Couple Goals
+        </button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="toast" class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-ink text-[#111412] text-sm font-medium opacity-0 transition-opacity duration-200" role="status" aria-live="polite"></div>
+<input id="photoIn" type="file" accept="image/*" hidden>
+<input id="importIn" type="file" accept="image/webp,image/png,image/gif,image/jpeg,.webp" multiple hidden>
+
+<style type="text/tailwindcss">
+  .nav-i { @apply flex items-center gap-3 h-10 px-3 rounded-full text-muted hover:bg-hover/70 hover:text-ink transition-colors duration-150; }
+  .sq { @apply w-6 h-6 rounded-md text-[11px] font-bold text-white grid place-items-center shrink-0; }
+  .chip { @apply h-8 px-3.5 rounded-full text-[13px] font-medium border border-line text-muted hover:bg-hover hover:text-ink transition-colors duration-150 flex items-center; }
+  .chip[aria-pressed="true"] { @apply bg-mint border-mint text-onmint hover:bg-mint hover:text-onmint; }
+  #taskToggle[aria-pressed="true"] { @apply bg-mint text-onmint hover:bg-mint; }
+  .ptab { @apply shrink-0 w-10 h-10 grid place-items-center text-xl opacity-60 border-b-[3px] border-transparent hover:opacity-100 transition duration-150; }
+  .ptab[aria-selected="true"] { @apply opacity-100 border-mint; }
+  .pill-btn { @apply h-9 px-4 rounded-full text-[13px] font-semibold border border-line text-ink hover:bg-hover transition-colors duration-150; }
+</style>
+
+<script>
+// ---------------- tiny DOM helpers (all text goes in with textContent) ----------------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+  return el;
+}
+const icon = (name, cls = '') => h('span', { class: `material-symbols-outlined ${cls}`, 'aria-hidden': 'true', text: name });
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2200); }
+
+// ---------------- data ----------------
+const CHATS = [
+  { name: 'Wifey', init: 'W', preview: 'Blowing kisses and tight hug to you', time: 'Read · 9:43 PM', badge: 0, shade: '#4E9A78', kind: 'partner' },
+  { name: 'Mom', init: 'M', preview: "Hey, can't wait to see you first...", time: '9:58 pm', badge: 2, shade: '#3F7A61', kind: 'family' },
+  { name: 'Bro', init: 'B', preview: 'Great 😊', time: '9:37 pm', badge: 7, shade: '#5C7D6C', kind: 'family' },
+  { name: 'Bro', init: 'B', preview: 'Welcome, literally anticipating...', time: '9:35 pm', badge: 2, shade: '#5C7D6C', kind: 'family' },
+  { name: 'Shared Group', init: 'SG', preview: '~Shared Group, Shared h...', time: '8:31 pm', badge: 41, shade: '#2D6A4F', kind: 'group' },
+  { name: 'Startsaint', init: 'S', preview: 'Re-done 😊', time: '8:06 pm', badge: 2, shade: '#6B8F7D', kind: 'other' },
+  { name: 'Wifey', init: 'W', preview: 'Wairua day reminder!', time: '7:47 pm', badge: 2, shade: '#4E9A78', kind: 'partner' },
+  { name: 'Shared Group', init: 'SG', preview: '~Upper hill hidden gems...', time: '8:37 pm', badge: 25, shade: '#2D6A4F', kind: 'group' },
+  { name: 'Mom', init: 'M', preview: 'Hugs, kisses and tight hugs...', time: '8:28 pm', badge: 158, shade: '#3F7A61', kind: 'family' },
+];
+const tasks = [
+  { id: 't1', title: 'Book Aesthetic places brunch spot', list: 'Couple Goals', due: 'Sat 11:00 AM', urgent: true, done: false },
+  { id: 't2', title: 'Pick up flowers on the way home', list: 'My List', due: 'Today', done: false },
+  { id: 't3', title: 'Plan Upper hill hidden gems drive', list: 'Couple Goals', due: 'Sunday', done: false },
+  { id: 't4', title: 'Update Subscription list for December', list: 'Subscription list', due: '', done: true, doneBy: 'Wifey', doneAt: '9:40 PM' },
+];
+const messages = [
+  { from: 'w', time: '9:26 PM', quote: "Yes my love, I'm updating, you are always right as always", text: "No, we're always right" },
+  { from: 'me', time: 'Read · 9:38 PM', text: "Can't wait to squeeze you in my arms. Added our Saturday brunch spot to Couple Goals so we don't forget:", task: 't1' },
+  { from: 'w', time: '9:39 PM', text: "I'll check Upper hill hidden gems too! Also wrapped up our December subscriptions just now.", task: 't4' },
+  { from: 'me', time: 'Read · 9:43 PM', text: 'Blowing kisses and tight hug to you' },
+];
+const taskById = (id) => tasks.find((t) => t.id === id);
+let chatFilter = 'all', msgFilter = 'all', taskMode = false, selectedRow = 0, nextId = 5;
+
+// ---------------- step switching ----------------
+function showStep(n) {
+  const one = n === 1;
+  $('#chatList').classList.toggle('hidden', !one);
+  $('#emptyState').classList.toggle('hidden', !one);
+  for (const id of ['#thread', '#rail']) { $(id).classList.toggle('hidden', one); $(id).classList.toggle('flex', !one); $(id).classList.toggle('fade', !one); }
+  if (one) { closePicker(); $(`#rows [data-i="${selectedRow}"]`)?.focus(); }
+  else { renderAll(); const m = $('#msgs'); m.scrollTop = m.scrollHeight; $('#text').focus(); }
+}
+function openChat(i, withTask = false) {
+  selectedRow = i;
+  const c = CHATS[i];
+  $('#thName').textContent = c.name;
+  $('#thAv').textContent = c.init;
+  $('#thAv').style.background = c.shade;
+  $('#thread').setAttribute('aria-label', `Conversation with ${c.name}`);
+  setTaskMode(withTask);
+  renderRows();
+  showStep(2);
+}
+$('#back').addEventListener('click', () => showStep(1));
+$('#openWifey').addEventListener('click', () => openChat(0));
+$('#addSharedTask').addEventListener('click', () => openChat(0, true));
+$('#addToGoals').addEventListener('click', () => { setTaskMode(true); $('#text').focus(); });
+
+// ---------------- step 1: chat rows ----------------
+function renderRows() {
+  const q = $('#chatSearch').value.trim().toLowerCase();
+  const shown = CHATS.map((c, i) => ({ c, i })).filter(({ c }) =>
+    (chatFilter === 'all' || (chatFilter === 'unread' && c.badge) || (chatFilter === 'groups' && c.kind === 'group') || (chatFilter === 'family' && c.kind === 'family'))
+    && (!q || c.name.toLowerCase().includes(q) || c.preview.toLowerCase().includes(q)));
+  $('#rows').replaceChildren(...shown.map(({ c, i }) => h('li', null,
+    h('button', { type: 'button', 'data-i': i, 'aria-current': i === selectedRow ? 'true' : null, onclick: () => openChat(i),
+      class: `w-full flex items-center gap-3 px-2.5 py-2.5 rounded-2xl text-left transition-colors duration-150 ${i === selectedRow ? 'bg-hover' : 'hover:bg-raised'}` },
+      h('span', { class: 'w-11 h-11 shrink-0 rounded-full grid place-items-center text-white font-semibold text-sm', style: `background:${c.shade}`, text: c.init }),
+      h('span', { class: 'flex-1 min-w-0' },
+        h('span', { class: 'flex items-baseline gap-2' },
+          h('span', { class: 'flex-1 truncate font-medium text-[14px]', text: c.name }),
+          h('span', { class: `text-[11px] shrink-0 ${c.badge ? 'text-mint' : 'text-muted'}`, text: c.time })),
+        h('span', { class: 'mt-0.5 flex items-center gap-2' },
+          h('span', { class: 'flex-1 truncate text-[13px] text-muted', text: c.preview }),
+          c.badge ? h('span', { class: 'shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-mint text-onmint text-[11px] font-semibold grid place-items-center', 'aria-label': `${c.badge} unread`, text: String(c.badge) }) : null))))));
+  if (!shown.length) $('#rows').append(h('li', { class: 'px-4 py-8 text-center text-sm text-muted', text: 'No chats found' }));
+}
+$('#chatSearch').addEventListener('input', renderRows);
+function setChatFilter(f) {
+  chatFilter = f;
+  $$('#chatList [data-cf].chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cf === f)));
+  $('#moreFilters').setAttribute('aria-pressed', String(f === 'groups' || f === 'family'));
+  $('#filterMenu').classList.add('hidden'); $('#moreFilters').setAttribute('aria-expanded', 'false');
+  renderRows();
+}
+$$('#chatList [data-cf]').forEach((b) => b.addEventListener('click', () => setChatFilter(b.dataset.cf)));
+$('#moreFilters').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = $('#filterMenu').classList.toggle('hidden') === false;
+  $('#moreFilters').setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('#filterMenu')) { $('#filterMenu').classList.add('hidden'); $('#moreFilters').setAttribute('aria-expanded', 'false'); } });
+
+// ---------------- task pieces ----------------
+function checkbox(t) {
+  return h('button', { type: 'button', role: 'checkbox', 'aria-checked': String(t.done), 'aria-label': `${t.done ? 'Mark open' : 'Mark done'}: ${t.title}`,
+    onclick: (e) => { e.stopPropagation(); toggleTask(t.id); },
+    class: `w-[22px] h-[22px] shrink-0 mt-0.5 rounded-md border-2 grid place-items-center transition duration-150 active:scale-90 ${t.done ? 'bg-mint border-mint text-onmint' : 'border-mint/80 hover:bg-mint/15'}` },
+    t.done ? icon('check', '!text-[16px] font-bold') : null);
+}
+function chatCard(t, standalone) {
+  const sub = t.done ? `${t.list} · Completed by ${t.doneBy}` : `${t.list} · For James & Wifey`;
+  return h('div', { 'data-task': t.id, class: `flex gap-3 rounded-2xl p-3 transition-opacity duration-200 ${standalone ? 'bg-raised border border-line/60' : 'mt-2.5 bg-black/20'} ${t.done ? 'opacity-70' : ''}` },
+    checkbox(t),
+    h('div', { class: 'min-w-0 flex-1' },
+      h('p', { class: `font-semibold text-[14px] leading-snug ${t.done ? 'line-through decoration-1' : ''}`, text: t.title }),
+      h('p', { class: 'text-xs opacity-80 mt-0.5', text: sub }),
+      h('p', { class: `text-xs font-semibold mt-1.5 flex items-center gap-1 ${t.done ? 'text-mint' : 'text-amber'}` },
+        icon(t.done ? 'task_alt' : 'schedule', '!text-[15px]'), t.done ? `Done ${t.doneAt}` : (t.due || 'No date'))));
+}
+function railCard(t) {
+  return h('li', { class: `rise flex gap-3 rounded-2xl bg-raised p-3 transition-opacity duration-200 ${t.done ? 'opacity-55' : ''}` },
+    checkbox(t),
+    h('div', { class: 'min-w-0 flex-1' },
+      h('p', { class: `text-[14px] font-medium leading-snug ${t.done ? 'line-through text-muted' : ''}`, text: t.title }),
+      t.done ? h('p', { class: 'text-xs text-muted mt-1', text: `${t.doneBy} · ${t.doneAt}` })
+        : h('p', { class: 'text-xs text-muted mt-1' }, `${t.list} · `, h('span', { class: t.urgent ? 'text-amber font-medium' : '', text: t.due || 'No date' }))));
+}
+function toggleTask(id) {
+  const t = taskById(id);
+  t.done = !t.done;
+  if (t.done) { t.doneBy = 'You'; t.doneAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  renderAll();
+}
+
+// ---------------- messages ----------------
+// emoji-only messages (a few) are shown big, as in the app's chat
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u;
+const bigEmoji = (t) => !!t && EMOJI_ONLY.test(t) && !/\d|#|\*/.test(t) && [...t.replace(/\s|‍|️/g, '')].length <= 6;
+
+function msgEl(m) {
+  const me = m.from === 'me';
+  const t = m.task && taskById(m.task);
+  let body;
+  if (m.sticker) {
+    const s = stickerData(m.sticker);
+    body = h('img', { src: s.src, alt: s.label, width: 150, height: 150, draggable: 'false', class: `w-[150px] h-[150px] ${s.photo ? 'object-cover rounded-2xl' : 'object-contain'}` });
+  } else if (bigEmoji(m.text) && !t) {
+    body = h('p', { class: 'text-5xl leading-tight px-1', text: m.text });
+  } else if (!m.text && t) {
+    body = h('div', { class: 'w-[340px] max-w-full' }, chatCard(t, true));
+  } else {
+    body = h('div', { class: `px-4 py-2.5 text-[14px] leading-relaxed rounded-[20px] ${me ? 'bg-green text-[#E8F5EE] rounded-br-md' : 'bg-raised rounded-bl-md'}` },
+      m.quote ? h('div', { class: 'mb-2 rounded-xl border-l-4 border-mint bg-black/25 px-3 py-2' },
+        h('p', { class: 'text-xs font-semibold text-mint', text: 'You' }),
+        h('p', { class: 'text-[13px] text-muted', text: m.quote })) : null,
+      h('p', { class: 'whitespace-pre-wrap break-words', text: m.text }),
+      t ? chatCard(t, false) : null);
+  }
+  return h('div', { class: `flex items-end gap-2.5 ${me ? 'flex-row-reverse' : ''} ${m.isNew ? 'rise' : ''}` },
+    h('span', { class: `w-8 h-8 shrink-0 rounded-full grid place-items-center text-[11px] font-semibold text-white ${me ? 'bg-green2' : 'bg-[#3F7A61]'}`, 'aria-hidden': 'true', text: me ? 'JD' : 'W' }),
+    h('div', { class: `max-w-[min(520px,75%)] flex flex-col ${me ? 'items-end' : 'items-start'}` },
+      h('span', { class: 'sr-only', text: me ? 'You said' : 'Wifey said' }),
+      body,
+      h('span', { class: 'mt-1 px-1 text-[11px] text-muted', text: m.time })));
+}
+function renderMessages() {
+  const box = $('#msgs');
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const keep = box.scrollTop;
+  const shown = messages.filter((m) => msgFilter === 'all' || (m.task && (msgFilter === 'tasks' || !taskById(m.task).done)));
+  box.replaceChildren(
+    h('div', { class: 'flex justify-center' }, h('span', { class: 'px-3 py-1 rounded-full bg-raised text-xs text-muted', text: '24 November 2026' })),
+    ...shown.map(msgEl),
+    shown.length ? null : h('p', { class: 'text-center text-sm text-muted py-10', text: msgFilter === 'open' ? 'Every task in this chat is checked off.' : 'No task cards in this chat yet.' }));
+  box.scrollTop = atEnd ? box.scrollHeight : keep;
+  messages.forEach((m) => delete m.isNew);
+}
+function renderRail() {
+  const open = tasks.filter((t) => !t.done), done = tasks.filter((t) => t.done);
+  $('#upNext').replaceChildren(...open.map(railCard));
+  if (!open.length) $('#upNext').append(h('li', { class: 'px-2 py-3 text-sm text-muted', text: 'All caught up.' }));
+  $('#completed').replaceChildren(...done.map(railCard));
+  $('#openCount').textContent = `${open.length} open`;
+}
+function renderAll() { renderMessages(); renderRail(); }
+function setMsgFilter(f) { msgFilter = f; $$('[data-mf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mf === f))); renderMessages(); }
+$$('[data-mf]').forEach((b) => b.addEventListener('click', () => setMsgFilter(b.dataset.mf)));
+
+// ---------------- composer ----------------
+function setTaskMode(on) {
+  taskMode = on;
+  $('#taskToggle').setAttribute('aria-pressed', String(on));
+  $('#text').placeholder = on ? 'Type a shared task...' : 'Type a message or toggle + Task...';
+}
+$('#taskToggle').addEventListener('click', () => { setTaskMode(!taskMode); $('#text').focus(); });
+function post(m) {
+  if (msgFilter !== 'all') setMsgFilter('all');
+  messages.push({ from: 'me', time: 'Read · now', isNew: true, ...m });
+  renderAll();
+  const box = $('#msgs'); box.scrollTop = box.scrollHeight;
+}
+$('#composer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $('#text');
+  const text = input.value.trim();
+  if (!text) return;
+  if (taskMode) {
+    const id = `t${nextId++}`;
+    tasks.push({ id, title: text, list: 'Couple Goals', due: 'No date', done: false });
+    post({ task: id, text: '' });
+  } else post({ text });
+  input.value = '';
+});
+$('#text').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#picker').classList.contains('hidden')) { e.stopPropagation(); closePicker(); } });
+
+// ============ Emoji & stickers (kept from the app: same tabs, recents, Emoji | Stickers switch, favourites) ============
+const EMOJI_DATA = {"Smileys":"😀 grin smile happy|😃 smile happy|😄 laugh smile|😁 grin teeth|😆 laugh xd|😅 sweat laugh|🤣 rofl laugh floor|😂 joy tears laugh|🙂 smile slight|🙃 upside down|😉 wink|😊 blush smile|😇 angel halo|🥰 love hearts smitten|😍 heart eyes love|🤩 star struck wow|😘 kiss blow|😗 kiss|😚 kiss blush|😙 kiss smile|😋 yum tasty|😛 tongue|😜 wink tongue crazy|🤪 zany crazy|😝 tongue squint|🤗 hug|🤭 giggle oops|🤫 shh quiet|🤔 think hmm|🤐 zip quiet|🤨 eyebrow doubt|😐 neutral|😑 blank|😶 speechless|😏 smirk|😒 unamused|🙄 eye roll|😬 grimace awkward|😌 relieved calm|😔 pensive sad|😪 sleepy|😴 sleep zzz|😷 mask sick|🤒 fever sick|🤧 sneeze|🥵 hot|🥶 cold freezing|🥴 woozy dizzy|😵 dizzy|🤯 mind blown|🤠 cowboy|🥳 party celebrate|😎 cool sunglasses|🤓 nerd|🧐 monocle curious|😕 confused|😟 worried|🙁 frown|😮 wow surprised|😯 hushed|😲 astonished shocked|😳 flushed embarrassed|🥺 pleading puppy eyes|😦 frown open|😧 anguished|😨 fearful scared|😰 anxious sweat|😥 sad relieved|😢 cry tear|😭 sob crying|😱 scream|😖 confounded|😣 persevere|😞 disappointed|😓 sweat downcast|😩 weary tired|😫 tired|🥱 yawn bored|😤 triumph huff|😡 angry rage|😠 angry mad|🤬 swear cursing|😈 devil smile|💀 skull dead|💩 poop|🤡 clown|👻 ghost|👽 alien|🤖 robot","People & gestures":"👋 wave hi hello bye|🤚 hand raised|✋ hand stop high five|🖐️ hand fingers|👌 ok perfect|🤌 pinched italian|✌️ peace victory|🤞 fingers crossed luck|🤟 love you|🤘 rock|🤙 call me|👈 left point|👉 right point|👆 up point|👇 down point|☝️ one up|👍 thumbs up yes like|👎 thumbs down no|✊ fist|👊 punch fist bump|👏 clap applause|🙌 raise hands hooray|👐 open hands|🤲 palms|🤝 handshake deal|🙏 pray please thanks|💪 strong muscle|🫶 heart hands|👀 eyes look|👄 lips|💋 kiss mark|🧠 brain|👶 baby|👧 girl|👦 boy|👩 woman|👨 man|👫 couple|💑 couple heart|💏 couple kiss|👰 bride wedding|🤵 groom|🙋 raise hand|🤷 shrug|🤦 facepalm|🙇 bow|💃 dance woman|🕺 dance man|🚶 walk|🏃 run","Hearts & love":"❤️ red heart love|🧡 orange heart|💛 yellow heart|💚 green heart|💙 blue heart|💜 purple heart|🤎 brown heart|🖤 black heart|🤍 white heart|💔 broken heart|❣️ heart exclamation|💕 two hearts|💞 revolving hearts|💓 beating heart|💗 growing heart|💖 sparkling heart|💘 cupid arrow heart|💝 heart gift ribbon|💟 heart decoration|😻 cat heart eyes|💌 love letter|🌹 rose|💐 bouquet flowers|💍 ring engagement|🥂 cheers toast|🍫 chocolate|🧸 teddy bear|🫂 hug people|💯 hundred perfect|✨ sparkles|🔥 fire hot lit|⭐ star|🌟 glowing star|💫 dizzy star","Animals":"🐶 dog puppy|🐱 cat kitten|🐭 mouse|🐹 hamster|🐰 rabbit bunny|🦊 fox|🐻 bear|🐼 panda|🐨 koala|🐯 tiger|🦁 lion|🐮 cow|🐷 pig|🐸 frog|🐵 monkey|🙈 see no evil monkey|🙉 hear no evil|🙊 speak no evil|🐔 chicken|🐧 penguin|🐦 bird|🦋 butterfly|🐝 bee|🐞 ladybug|🐢 turtle|🐍 snake|🐙 octopus|🐬 dolphin|🐳 whale|🦈 shark|🐘 elephant|🦒 giraffe|🦓 zebra|🐎 horse|🦄 unicorn|🌸 cherry blossom|🌻 sunflower|🌷 tulip|🌴 palm tree|🌵 cactus|🍀 clover luck|🍁 maple leaf|🌈 rainbow|☀️ sun|🌙 moon|⛅ cloud sun|🌧️ rain|❄️ snow|⚡ lightning","Food & drink":"🍏 green apple|🍎 apple|🍌 banana|🍉 watermelon|🍇 grapes|🍓 strawberry|🍒 cherries|🍑 peach|🥭 mango|🍍 pineapple|🥥 coconut|🥑 avocado|🍅 tomato|🌽 corn|🥕 carrot|🍞 bread|🥐 croissant|🧀 cheese|🍳 egg breakfast|🥞 pancakes|🍔 burger|🍟 fries|🍕 pizza|🌭 hot dog|🌮 taco|🌯 burrito|🍝 pasta spaghetti|🍜 noodles ramen|🍣 sushi|🍚 rice|🍛 curry|🍗 chicken leg|🥩 meat steak|🍦 ice cream|🍩 donut|🍪 cookie|🎂 birthday cake|🍰 cake slice|🧁 cupcake|🍿 popcorn|☕ coffee tea|🍵 tea|🧃 juice|🥤 soda drink|🍺 beer|🍷 wine|🍸 cocktail|🍾 champagne","Activities":"⚽ football soccer|🏀 basketball|🏈 american football|⚾ baseball|🎾 tennis|🏐 volleyball|🏓 ping pong|🏸 badminton|🥊 boxing|🏋️ gym weights|🚴 cycling bike|🏊 swim|🧘 yoga|🎯 target goal|🎮 game|🎲 dice|🧩 puzzle|🎨 art paint|🎬 movie film|🎤 mic sing karaoke|🎧 headphones music|🎵 music note|🎶 music notes|🎸 guitar|🎹 piano|🥁 drum|🎉 party popper celebrate|🎊 confetti|🎈 balloon|🎁 gift present|🏆 trophy win|🥇 gold medal first|📚 books study|✏️ pencil write|📝 memo note|📅 calendar date|⏰ alarm clock|✅ done check|❌ cross no|❓ question|❗ exclamation","Travel & places":"🚗 car|🚕 taxi|🚌 bus|🚑 ambulance|🚓 police car|🏍️ motorbike|🚲 bicycle|🛵 scooter|✈️ plane flight|🚀 rocket|🚢 ship|⛵ sailboat|🚆 train|🏠 house home|🏡 home garden|🏢 office building|🏥 hospital|🏫 school|⛪ church|🕌 mosque|🏖️ beach|🏝️ island|⛰️ mountain|🏕️ camping|🗽 statue liberty|🗼 tower|🌍 world globe africa europe|🌃 night city|🌅 sunrise|🌄 sunrise mountains|🎡 ferris wheel|🗺️ map|🧳 luggage travel|⛽ fuel|📍 pin location","Objects":"📱 phone mobile|💻 laptop computer|⌨️ keyboard|🖥️ desktop|📷 camera|📸 camera flash photo|🎥 video camera|📺 tv|⏳ hourglass|💡 idea bulb|🔦 flashlight|💸 money flying|💰 money bag|💳 card|💎 gem diamond|🔧 wrench|🔨 hammer|🔑 key|🔒 lock|🔓 unlock|✉️ envelope mail|📦 package box|📌 pushpin|📎 paperclip|✂️ scissors|🛒 cart shopping|🛏️ bed|🛋️ couch|🚿 shower|🧹 broom clean|🧺 basket laundry|🧼 soap|💊 pill medicine|💉 syringe|🩺 stethoscope|🕯️ candle|🎀 ribbon bow|👗 dress|👟 shoe sneaker|👠 heel|👜 handbag|🕶️ sunglasses|⌚ watch"};
+const STICKER_SVG = {"coffee":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPHBhdGggZD0iTTIxMCA3MHEtMjAgMzAgMCA2MHQwIDYwTTI2MiA2MHEtMjAgMzAgMCA2MHQwIDYwTTMxNCA3MHEtMjAgMzAgMCA2MHQwIDYwIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMTIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iLjkiLz4NCjxwYXRoIGQ9Ik0zNDAgMjMwaDIwYTQ0IDQ0IDAgMCAxIDAgODhoLTI2IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNDIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zNDAgMjMwaDIwYTQ0IDQ0IDAgMCAxIDAgODhoLTI2IiBzdHJva2U9IiMwZjZiNWYiIHN0cm9rZS13aWR0aD0iMjYiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPHBhdGggZD0iTTE1MCAyMTBoMjEwdjEwMGE3MCA3MCAwIDAgMS03MCA3MGgtNzBhNzAgNzAgMCAwIDEtNzAtNzB6IiBmaWxsPSIjMGY2YjVmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTYiLz4NCjxwYXRoIGQ9Ik0yMTAgMjc0cTEyLTEwIDI0IDBNMjc2IDI3NHExMi0xMCAyNCAwIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNTYgMzE2KSBzY2FsZSgwLjMyKSIgZD0iTTAgNjBDLTcwIDE1LTk1LTIwLTgwLTUwYzE0LTI4IDU1LTM1IDgwLTVjMjUtMzAgNjYtMjMgODAgNWMxNSAzMC0xMCA2NS04MCAxMTB6IiBmaWxsPSIjZjI4NjdhIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iNDMuOCIvPg0KPHRleHQgeD0iMjU2IiB5PSI0NzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iODAiIGZvbnQtZmFtaWx5PSInQXJpYWwgUm91bmRlZCBNVCBCb2xkJywnTnVuaXRvJywnU2Vnb2UgVUkgQmxhY2snLCdTZWdvZSBVSScsQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iI2YwYjQ1YSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjE5IiB0cmFuc2Zvcm09InJvdGF0ZSgtNCAyNTYgNDcwKSI+Q29mZmVlPzwvdGV4dD48L2c+PC9zdmc+DQo=","done":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjEwIiByPSIxNDAiIGZpbGw9IiMwZjZiNWYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxNiIvPg0KPHBhdGggZD0iTTE5MCAyMTRsNDYgNDYgOTItOTgiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzNCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+DQo8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MTAgMTAwKSBzY2FsZSgxLjUpIiBkPSJNMC0yMEMzLTYgNi0zIDIwIDBDNiAzIDMgNiAwIDIwQy0zIDYtNiAzLTIwIDBDLTYtMy0zLTYgMC0yMHoiIGZpbGw9IiNmMGI0NWEiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5NiAzMDApIHNjYWxlKDEuMSkiIGQ9Ik0wLTIwQzMtNiA2LTMgMjAgMEM2IDMgMyA2IDAgMjBDLTMgNi02IDMtMjAgMEMtNi0zLTMtNiAwLTIweiIgZmlsbD0iIzhmZTNkMyIvPg0KPHRleHQgeD0iMjU2IiB5PSI0NDYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iOTYiIGZvbnQtZmFtaWx5PSInQXJpYWwgUm91bmRlZCBNVCBCb2xkJywnTnVuaXRvJywnU2Vnb2UgVUkgQmxhY2snLCdTZWdvZSBVSScsQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iIzBmNmI1ZiIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjIzIiB0cmFuc2Zvcm09InJvdGF0ZSgtNCAyNTYgNDQ2KSI+RG9uZSE8L3RleHQ+PC9nPjwvc3ZnPg0K","five-more-mins":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPHBhdGggZD0iTTE1MCAxMTBsLTQwIDQwTTM2MiAxMTBsNDAgNDAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0NCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTE1MCAxMTBsLTQwIDQwTTM2MiAxMTBsNDAgNDAiIHN0cm9rZT0iI2YyODY3YSIgc3Ryb2tlLXdpZHRoPSIyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+DQo8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyMTAiIHI9IjEzMCIgZmlsbD0iI2YyODY3YSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjE2Ii8+DQo8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyMTAiIHI9IjEwMCIgZmlsbD0iI2ZmZiIvPg0KPHBhdGggZD0iTTI1NiAxNTB2NjBsNDAgMjQiIHN0cm9rZT0iIzA2MjExZCIgc3Ryb2tlLXdpZHRoPSIxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBkPSJNMjAwIDM1MGwtMjAgMzBNMzEyIDM1MGwyMCAzMCIgc3Ryb2tlPSIjZjI4NjdhIiBzdHJva2Utd2lkdGg9IjIwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjx0ZXh0IHg9IjI1NiIgeT0iNDUyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjcyIiBmb250LWZhbWlseT0iJ0FyaWFsIFJvdW5kZWQgTVQgQm9sZCcsJ051bml0bycsJ1NlZ29lIFVJIEJsYWNrJywnU2Vnb2UgVUknLEFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI4MDAiIGZpbGw9IiM3YzVjYzQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTQgMjU2IDQ1MikiPjUgbW9yZSBtaW5zPC90ZXh0PjwvZz48L3N2Zz4NCg==","good-morning":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPGcgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIj48cGF0aCBkPSJNMTA4IDI2N0w1OCAyNTkiIHN0cm9rZT0iI2YwYjQ1YSIgc3Ryb2tlLXdpZHRoPSIyMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTEyMiAyMjJMNzggMTk5IiBzdHJva2U9IiNmMGI0NWEiIHN0cm9rZS13aWR0aD0iMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNTAgMTg0TDExNSAxNDkiIHN0cm9rZT0iI2YwYjQ1YSIgc3Ryb2tlLXdpZHRoPSIyMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTE4OCAxNTZMMTY1IDExMiIgc3Ryb2tlPSIjZjBiNDVhIiBzdHJva2Utd2lkdGg9IjIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMjMzIDE0MkwyMjUgOTIiIHN0cm9rZT0iI2YwYjQ1YSIgc3Ryb2tlLXdpZHRoPSIyMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTI3OSAxNDJMMjg3IDkyIiBzdHJva2U9IiNmMGI0NWEiIHN0cm9rZS13aWR0aD0iMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMjQgMTU2TDM0NyAxMTIiIHN0cm9rZT0iI2YwYjQ1YSIgc3Ryb2tlLXdpZHRoPSIyMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTM2MiAxODRMMzk3IDE0OSIgc3Ryb2tlPSIjZjBiNDVhIiBzdHJva2Utd2lkdGg9IjIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMzkwIDIyMkw0MzQgMTk5IiBzdHJva2U9IiNmMGI0NWEiIHN0cm9rZS13aWR0aD0iMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik00MDQgMjY3TDQ1NCAyNTkiIHN0cm9rZT0iI2YwYjQ1YSIgc3Ryb2tlLXdpZHRoPSIyMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPg0KPHBhdGggZD0iTTEyNiAzMDBhMTMwIDEzMCAwIDAgMSAyNjAgMHoiIGZpbGw9IiNmNmM0NTMiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxNiIvPg0KPHBhdGggZD0iTTIwMCAyNjJxMTQtMTQgMjggME0yODQgMjYycTE0LTE0IDI4IDAiIHN0cm9rZT0iIzA2MjExZCIgc3Ryb2tlLXdpZHRoPSI5IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxwYXRoIGQ9Ik0yMzIgMjg0cTI0IDE4IDQ4IDAiIHN0cm9rZT0iIzA2MjExZCIgc3Ryb2tlLXdpZHRoPSI5IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjx0ZXh0IHg9IjI1NiIgeT0iNDAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjcwIiBmb250LWZhbWlseT0iJ0FyaWFsIFJvdW5kZWQgTVQgQm9sZCcsJ051bml0bycsJ1NlZ29lIFVJIEJsYWNrJywnU2Vnb2UgVUknLEFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI4MDAiIGZpbGw9IiMwZjZiNWYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTQgMjU2IDQwMCkiPkdvb2QgbW9ybmluZzwvdGV4dD48L2c+PC9zdmc+DQo=","good-night":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPHBhdGggZD0iTTMwMCA5MGExNTAgMTUwIDAgMSAwIDExMCAyMzBhMTIwIDEyMCAwIDEgMS0xMTAtMjMweiIgZmlsbD0iIzhmZTNkMyIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjE2Ii8+DQo8cGF0aCBkPSJNMjA2IDIyMHExNCAxMiAyOCAwTTI2MiAyNDBxMTQgMTIgMjggMCIgc3Ryb2tlPSIjMDYyMTFkIiBzdHJva2Utd2lkdGg9IjkiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KPHRleHQgeD0iMzUyIiB5PSIxNTAiIGZvbnQtc2l6ZT0iNTIiIGZvbnQtZmFtaWx5PSInQXJpYWwgUm91bmRlZCBNVCBCb2xkJywnTnVuaXRvJywnU2Vnb2UgVUkgQmxhY2snLCdTZWdvZSBVSScsQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iIzdjNWNjNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjEyIj56PC90ZXh0Pg0KPHRleHQgeD0iMzkyIiB5PSIxMDQiIGZvbnQtc2l6ZT0iMzgiIGZvbnQtZmFtaWx5PSInQXJpYWwgUm91bmRlZCBNVCBCb2xkJywnTnVuaXRvJywnU2Vnb2UgVUkgQmxhY2snLCdTZWdvZSBVSScsQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iIzdjNWNjNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjEwIj56PC90ZXh0Pg0KPHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTEwIDExMCkgc2NhbGUoMS40KSIgZD0iTTAtMjBDMy02IDYtMyAyMCAwQzYgMyAzIDYgMCAyMEMtMyA2LTYgMy0yMCAwQy02LTMtMy02IDAtMjB6IiBmaWxsPSIjZjBiNDVhIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDIwIDI1MCkgc2NhbGUoMSkiIGQ9Ik0wLTIwQzMtNiA2LTMgMjAgMEM2IDMgMyA2IDAgMjBDLTMgNi02IDMtMjAgMEMtNi0zLTMtNiAwLTIweiIgZmlsbD0iI2YwYjQ1YSIvPg0KPHRleHQgeD0iMjU2IiB5PSI0NDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iNzYiIGZvbnQtZmFtaWx5PSInQXJpYWwgUm91bmRlZCBNVCBCb2xkJywnTnVuaXRvJywnU2Vnb2UgVUkgQmxhY2snLCdTZWdvZSBVSScsQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iIzdjNWNjNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjE4IiB0cmFuc2Zvcm09InJvdGF0ZSgtNCAyNTYgNDQwKSI+R29vZCBuaWdodDwvdGV4dD48L2c+PC9zdmc+DQo=","haha":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjIwMCIgcj0iMTQwIiBmaWxsPSIjZjZjNDUzIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTYiLz4NCjxwYXRoIGQ9Ik0xODQgMTc4bDM0IDE4LTM0IDE4TTMyOCAxNzhsLTM0IDE4IDM0IDE4IiBzdHJva2U9IiMwNjIxMWQiIHN0cm9rZS13aWR0aD0iMTIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPHBhdGggZD0iTTE4MCAyNDRoMTUyYTc2IDc2IDAgMCAxLTE1MiAweiIgZmlsbD0iIzA2MjExZCIvPjxwYXRoIGQ9Ik0yMTIgMjkwcTQ0IDIyIDg4IDBhNzYgNzYgMCAwIDEtODggMHoiIGZpbGw9IiNmMjg2N2EiLz4NCjxwYXRoIGQ9Ik0xMjQgMTk2cS0zMCAzMC0xMCA1NHEyNC02IDE4LTQweiIgZmlsbD0iIzVhYTllNiIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjgiLz4NCjx0ZXh0IHg9IjI1NiIgeT0iNDUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwMCIgZm9udC1mYW1pbHk9IidBcmlhbCBSb3VuZGVkIE1UIEJvbGQnLCdOdW5pdG8nLCdTZWdvZSBVSSBCbGFjaycsJ1NlZ29lIFVJJyxBcmlhbCxzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmaWxsPSIjZjBiNDVhIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMjQiIHRyYW5zZm9ybT0icm90YXRlKC00IDI1NiA0NTApIj5IYWhhPC90ZXh0PjwvZz48L3N2Zz4NCg==","hug":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPGNpcmNsZSBjeD0iMTg2IiBjeT0iMTkwIiByPSI4MiIgZmlsbD0iIzhmZTNkMyIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjE2Ii8+PGNpcmNsZSBjeD0iMzI2IiBjeT0iMTkwIiByPSI4MiIgZmlsbD0iIzBmNmI1ZiIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjE2Ii8+DQo8cGF0aCBkPSJNMTYwIDE4NnExMC0xMCAyMCAwTTIwNiAxODZxMTAtMTAgMjAgMCIgc3Ryb2tlPSIjMDYyMTFkIiBzdHJva2Utd2lkdGg9IjgiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KPHBhdGggZD0iTTMwMCAxODZxMTAtMTAgMjAgME0zNDYgMTg2cTEwLTEwIDIwIDAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI4IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxwYXRoIGQ9Ik0xMjAgMzAwcTEzNiA3MCAyNzIgMCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjU0IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTIwIDMwMHExMzYgNzAgMjcyIDAiIHN0cm9rZT0iI2YwYjQ1YSIgc3Ryb2tlLXdpZHRoPSIzOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+DQo8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNTYgMTAwKSBzY2FsZSgwLjYpIiBkPSJNMCA2MEMtNzAgMTUtOTUtMjAtODAtNTBjMTQtMjggNTUtMzUgODAtNWMyNS0zMCA2Ni0yMyA4MCA1YzE1IDMwLTEwIDY1LTgwIDExMHoiIGZpbGw9IiNmMjg2N2EiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIyMy4zIi8+DQo8dGV4dCB4PSIyNTYiIHk9IjQ0NiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMDAiIGZvbnQtZmFtaWx5PSInQXJpYWwgUm91bmRlZCBNVCBCb2xkJywnTnVuaXRvJywnU2Vnb2UgVUkgQmxhY2snLCdTZWdvZSBVSScsQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iIzBmNmI1ZiIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjI0IiB0cmFuc2Zvcm09InJvdGF0ZSgtNCAyNTYgNDQ2KSI+SHVnITwvdGV4dD48L2c+PC9zdmc+DQo=","love-you":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI1NiAyMDApIHNjYWxlKDIuNSkiIGQ9Ik0wIDYwQy03MCAxNS05NS0yMC04MC01MGMxNC0yOCA1NS0zNSA4MC01YzI1LTMwIDY2LTIzIDgwIDVjMTUgMzAtMTAgNjUtODAgMTEweiIgZmlsbD0iI2YyODY3YSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjUuNiIvPg0KPGNpcmNsZSBjeD0iMjE0IiBjeT0iMTkwIiByPSIxNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjI5OCIgY3k9IjE5MCIgcj0iMTYiIGZpbGw9IiNmZmYiLz4NCjxwYXRoIGQ9Ik0yMjYgMjM4cTMwIDI0IDYwIDAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMiIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8dGV4dCB4PSIyNTYiIHk9IjQ1MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSI3NiIgZm9udC1mYW1pbHk9IidBcmlhbCBSb3VuZGVkIE1UIEJvbGQnLCdOdW5pdG8nLCdTZWdvZSBVSSBCbGFjaycsJ1NlZ29lIFVJJyxBcmlhbCxzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmaWxsPSIjZjI4NjdhIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTgiIHRyYW5zZm9ybT0icm90YXRlKC00IDI1NiA0NTApIj5Mb3ZlIHlvdTwvdGV4dD48L2c+PC9zdmc+DQo=","miss-you":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI1NiAyMTApIHNjYWxlKDIuMSkiIGQ9Ik0wIDYwQy03MCAxNS05NS0yMC04MC01MGMxNC0yOCA1NS0zNSA4MC01YzI1LTMwIDY2LTIzIDgwIDVjMTUgMzAtMTAgNjUtODAgMTEweiIgZmlsbD0iI2YyODY3YSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjYuNyIvPg0KPHBhdGggZD0iTTIwNiAyMTJxMTQtMTIgMjggME0yNzggMjEycTE0LTEyIDI4IDAiIHN0cm9rZT0iIzA2MjExZCIgc3Ryb2tlLXdpZHRoPSI5IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxwYXRoIGQ9Ik0yMzQgMjYycTIyLTE0IDQ0IDAiIHN0cm9rZT0iIzA2MjExZCIgc3Ryb2tlLXdpZHRoPSI5IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxwYXRoIGQ9Ik0zMDAgMjI2cS02IDIwIDYgMjZxMTItNiA2LTI2bC02LTEweiIgZmlsbD0iIzVhYTllNiIvPg0KPHRleHQgeD0iMjU2IiB5PSI0NTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iNzYiIGZvbnQtZmFtaWx5PSInQXJpYWwgUm91bmRlZCBNVCBCb2xkJywnTnVuaXRvJywnU2Vnb2UgVUkgQmxhY2snLCdTZWdvZSBVSScsQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iI2YyODY3YSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIiBzdHJva2Utd2lkdGg9IjE4IiB0cmFuc2Zvcm09InJvdGF0ZSgtNCAyNTYgNDUwKSI+TWlzcyB5b3U8L3RleHQ+PC9nPjwvc3ZnPg0K","on-it":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE1MCA0MCkgc2NhbGUoMy40KSI+DQo8cGF0aCBkPSJNMjAgNWgyNGExNSAxNSAwIDAgMSAxNSAxNXYxN2ExNSAxNSAwIDAgMS0xNSAxNUgyN2wtMTMgOC41IDIuNC0xMEExNSAxNSAwIDAgMSA1IDM3VjIwQTE1IDE1IDAgMCAxIDIwIDV6IiBmaWxsPSIjMGY2YjVmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iNC43MSIvPg0KPHBhdGggZD0iTTE5IDMwLjVsOS41IDkuNSIgc3Ryb2tlPSIjOGZlM2QzIiBzdHJva2Utd2lkdGg9IjYuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBkPSJNMjguNSA0MEw0NSAyMy41IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxjaXJjbGUgY3g9IjE0LjYiIGN5PSIyNC42IiByPSI0IiBmaWxsPSIjOGZlM2QzIi8+PGNpcmNsZSBjeD0iNTAuMiIgY3k9IjE3LjQiIHI9IjQuMiIgZmlsbD0iI2ZmZiIvPjwvZz4NCjx0ZXh0IHg9IjI1NiIgeT0iNDAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyMCIgZm9udC1mYW1pbHk9IidBcmlhbCBSb3VuZGVkIE1UIEJvbGQnLCdOdW5pdG8nLCdTZWdvZSBVSSBCbGFjaycsJ1NlZ29lIFVJJyxBcmlhbCxzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmaWxsPSIjMGY2YjVmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMjkiIHRyYW5zZm9ybT0icm90YXRlKC02IDI1NiA0MDApIj5PbiBpdCE8L3RleHQ+PC9nPjwvc3ZnPg0K","on-my-way":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPHBhdGggZD0iTTI1NiA1MGExMTAgMTEwIDAgMCAxIDExMCAxMTBjMCA4MC0xMTAgMTkwLTExMCAxOTBzLTExMC0xMTAtMTEwLTE5MGExMTAgMTEwIDAgMCAxIDExMC0xMTB6IiBmaWxsPSIjZjI4NjdhIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTYiLz4NCjxjaXJjbGUgY3g9IjI1NiIgY3k9IjE2MCIgcj0iNDQiIGZpbGw9IiNmZmYiLz4NCjxwYXRoIGQ9Ik02MCAzMDBoNjBNNDAgMzMwaDcwTTcwIDI3MGg0MCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjE0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjx0ZXh0IHg9IjI1NiIgeT0iNDQ2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9Ijc2IiBmb250LWZhbWlseT0iJ0FyaWFsIFJvdW5kZWQgTVQgQm9sZCcsJ051bml0bycsJ1NlZ29lIFVJIEJsYWNrJywnU2Vnb2UgVUknLEFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI4MDAiIGZpbGw9IiMwZjZiNWYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxOCIgdHJhbnNmb3JtPSJyb3RhdGUoLTQgMjU2IDQ0NikiPk9uIG15IHdheTwvdGV4dD48L2c+PC9zdmc+DQo=","proud-of-you":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPHBhdGggZD0iTTI1NiA1MGw0NiA5NCAxMDQgMTUtNzUgNzMgMTggMTAzLTkzLTQ5LTkzIDQ5IDE4LTEwMy03NS03MyAxMDQtMTV6IiBmaWxsPSIjZjBiNDVhIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTYiLz4NCjxwYXRoIGQ9Ik0yMjYgMTk2cTEwLTEwIDIwIDBNMjY2IDE5NnExMC0xMCAyMCAwIiBzdHJva2U9IiMwNjIxMWQiIHN0cm9rZS13aWR0aD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBkPSJNMjM0IDIyNnEyMiAxNiA0NCAwIiBzdHJva2U9IiMwNjIxMWQiIHN0cm9rZS13aWR0aD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDAgMTEwKSBzY2FsZSgxLjMpIiBkPSJNMC0yMEMzLTYgNi0zIDIwIDBDNiAzIDMgNiAwIDIwQy0zIDYtNiAzLTIwIDBDLTYtMy0zLTYgMC0yMHoiIGZpbGw9IiM4ZmUzZDMiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MjAgMzMwKSBzY2FsZSgxLjEpIiBkPSJNMC0yMEMzLTYgNi0zIDIwIDBDNiAzIDMgNiAwIDIwQy0zIDYtNiAzLTIwIDBDLTYtMy0zLTYgMC0yMHoiIGZpbGw9IiM4ZmUzZDMiLz4NCjx0ZXh0IHg9IjI1NiIgeT0iNDQ2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjY4IiBmb250LWZhbWlseT0iJ0FyaWFsIFJvdW5kZWQgTVQgQm9sZCcsJ051bml0bycsJ1NlZ29lIFVJIEJsYWNrJywnU2Vnb2UgVUknLEFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI4MDAiIGZpbGw9IiMwZjZiNWYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxNiIgdHJhbnNmb3JtPSJyb3RhdGUoLTQgMjU2IDQ0NikiPlByb3VkIG9mIHlvdTwvdGV4dD48L2c+PC9zdmc+DQo=","sorry":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjIwMCIgcj0iMTQwIiBmaWxsPSIjZjZjNDUzIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTYiLz4NCjxjaXJjbGUgY3g9IjIwNiIgY3k9IjE5NiIgcj0iMzAiIGZpbGw9IiMwNjIxMWQiLz48Y2lyY2xlIGN4PSIzMDYiIGN5PSIxOTYiIHI9IjMwIiBmaWxsPSIjMDYyMTFkIi8+DQo8Y2lyY2xlIGN4PSIyMTYiIGN5PSIxODQiIHI9IjExIiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMzE2IiBjeT0iMTg0IiByPSIxMSIgZmlsbD0iI2ZmZiIvPg0KPHBhdGggZD0iTTE3MCAxNTBsNTAtMTRNMzQyIDE1MGwtNTAtMTQiIHN0cm9rZT0iIzA2MjExZCIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBkPSJNMjI2IDI3MHEzMC0xNiA2MCAwIiBzdHJva2U9IiMwNjIxMWQiIHN0cm9rZS13aWR0aD0iMTAiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KPHRleHQgeD0iMjU2IiB5PSI0NTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAwIiBmb250LWZhbWlseT0iJ0FyaWFsIFJvdW5kZWQgTVQgQm9sZCcsJ051bml0bycsJ1NlZ29lIFVJIEJsYWNrJywnU2Vnb2UgVUknLEFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI4MDAiIGZpbGw9IiM3YzVjYzQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIyNCIgdHJhbnNmb3JtPSJyb3RhdGUoLTQgMjU2IDQ1MCkiPlNvcnJ5PC90ZXh0PjwvZz48L3N2Zz4NCg==","thank-you":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPGVsbGlwc2UgY3g9IjI1NiIgY3k9IjE0MCIgcng9IjQ2IiByeT0iNzQiIGZpbGw9IiNmN2E1OWEiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxMiIgdHJhbnNmb3JtPSJyb3RhdGUoMCAyNTYgMjEwKSIvPjxlbGxpcHNlIGN4PSIyNTYiIGN5PSIxNDAiIHJ4PSI0NiIgcnk9Ijc0IiBmaWxsPSIjZjI4NjdhIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTIiIHRyYW5zZm9ybT0icm90YXRlKDYwIDI1NiAyMTApIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjE0MCIgcng9IjQ2IiByeT0iNzQiIGZpbGw9IiNmN2E1OWEiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxMiIgdHJhbnNmb3JtPSJyb3RhdGUoMTIwIDI1NiAyMTApIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjE0MCIgcng9IjQ2IiByeT0iNzQiIGZpbGw9IiNmMjg2N2EiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxMiIgdHJhbnNmb3JtPSJyb3RhdGUoMTgwIDI1NiAyMTApIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjE0MCIgcng9IjQ2IiByeT0iNzQiIGZpbGw9IiNmN2E1OWEiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxMiIgdHJhbnNmb3JtPSJyb3RhdGUoMjQwIDI1NiAyMTApIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjE0MCIgcng9IjQ2IiByeT0iNzQiIGZpbGw9IiNmMjg2N2EiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIxMiIgdHJhbnNmb3JtPSJyb3RhdGUoMzAwIDI1NiAyMTApIi8+DQo8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyMTAiIHI9IjUwIiBmaWxsPSIjZjZjNDUzIi8+DQo8cGF0aCBkPSJNMjM2IDIwNnE4LTggMTYgME0yNjIgMjA2cTgtOCAxNiAwIiBzdHJva2U9IiMwNjIxMWQiIHN0cm9rZS13aWR0aD0iNyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8dGV4dCB4PSIyNTYiIHk9IjQ0MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSI3NiIgZm9udC1mYW1pbHk9IidBcmlhbCBSb3VuZGVkIE1UIEJvbGQnLCdOdW5pdG8nLCdTZWdvZSBVSSBCbGFjaycsJ1NlZ29lIFVJJyxBcmlhbCxzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmaWxsPSIjMGY2YjVmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTgiIHRyYW5zZm9ybT0icm90YXRlKC00IDI1NiA0NDApIj5UaGFuayB5b3U8L3RleHQ+PC9nPjwvc3ZnPg0K","us":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2IDMwKSBzY2FsZSg2LjYpIj4NCjxwYXRoIGQ9Ik0yMCA1aDI0YTE1IDE1IDAgMCAxIDE1IDE1djE3YTE1IDE1IDAgMCAxLTE1IDE1SDI3bC0xMyA4LjUgMi40LTEwQTE1IDE1IDAgMCAxIDUgMzdWMjBBMTUgMTUgMCAwIDEgMjAgNXoiIGZpbGw9IiMwZjZiNWYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgcGFpbnQtb3JkZXI9InN0cm9rZSIgc3Ryb2tlLXdpZHRoPSIyLjQyIi8+DQo8cGF0aCBkPSJNMTkgMzAuNWw5LjUgOS41IiBzdHJva2U9IiM4ZmUzZDMiIHN0cm9rZS13aWR0aD0iNi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjxwYXRoIGQ9Ik0yOC41IDQwTDQ1IDIzLjUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KPGNpcmNsZSBjeD0iMTQuNiIgY3k9IjI0LjYiIHI9IjQiIGZpbGw9IiM4ZmUzZDMiLz48Y2lyY2xlIGN4PSI1MC4yIiBjeT0iMTcuNCIgcj0iNC4yIiBmaWxsPSIjZmZmIi8+PC9nPjwvZz48L3N2Zz4NCg==","yay":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+DQo8ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTEwJSIgeT0iLTEwJSIgd2lkdGg9IjEyMCUiIGhlaWdodD0iMTI1JSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjYiIHN0ZERldmlhdGlvbj0iNyIgZmxvb2QtY29sb3I9IiMwMDAiIGZsb29kLW9wYWNpdHk9Ii4yOCIvPjwvZmlsdGVyPjwvZGVmcz4NCjxnIGZpbHRlcj0idXJsKCNzaCkiPg0KPHBhdGggZD0iTTExMCA0MDBsNzAtMjAwIDEzMCAxMzB6IiBmaWxsPSIjZjBiNDVhIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMTYiLz4NCjxwYXRoIGQ9Ik0xNTAgMjkwbDYwIDYwTTEyOCAzNTJsMzYgMzYiIHN0cm9rZT0iI2YyODY3YSIgc3Ryb2tlLXdpZHRoPSIxNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cmVjdCB4PSIzMDAiIHk9IjEyMCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjE0IiByeD0iNSIgZmlsbD0iI2YyODY3YSIgdHJhbnNmb3JtPSJyb3RhdGUoMCAzMDAgMTIwKSIvPjxyZWN0IHg9IjM4MCIgeT0iMTcwIiB3aWR0aD0iMjYiIGhlaWdodD0iMTQiIHJ4PSI1IiBmaWxsPSIjOGZlM2QzIiB0cmFuc2Zvcm09InJvdGF0ZSgzNyAzODAgMTcwKSIvPjxyZWN0IHg9IjM0MCIgeT0iMjMwIiB3aWR0aD0iMjYiIGhlaWdodD0iMTQiIHJ4PSI1IiBmaWxsPSIjN2M1Y2M0IiB0cmFuc2Zvcm09InJvdGF0ZSg3NCAzNDAgMjMwKSIvPjxyZWN0IHg9IjQyMCIgeT0iMjYwIiB3aWR0aD0iMjYiIGhlaWdodD0iMTQiIHJ4PSI1IiBmaWxsPSIjZjBiNDVhIiB0cmFuc2Zvcm09InJvdGF0ZSgxMTEgNDIwIDI2MCkiLz48cmVjdCB4PSIyNTAiIHk9IjgwIiB3aWR0aD0iMjYiIGhlaWdodD0iMTQiIHJ4PSI1IiBmaWxsPSIjNWFhOWU2IiB0cmFuc2Zvcm09InJvdGF0ZSgxNDggMjUwIDgwKSIvPjxyZWN0IHg9IjQwMCIgeT0iOTAiIHdpZHRoPSIyNiIgaGVpZ2h0PSIxNCIgcng9IjUiIGZpbGw9IiNmMjg2N2EiIHRyYW5zZm9ybT0icm90YXRlKDE4NSA0MDAgOTApIi8+DQo8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNDAgMTgwKSBzY2FsZSgxLjMpIiBkPSJNMC0yMEMzLTYgNi0zIDIwIDBDNiAzIDMgNiAwIDIwQy0zIDYtNiAzLTIwIDBDLTYtMy0zLTYgMC0yMHoiIGZpbGw9IiNmMGI0NWEiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0NDAgMzQwKSBzY2FsZSgxLjEpIiBkPSJNMC0yMEMzLTYgNi0zIDIwIDBDNiAzIDMgNiAwIDIwQy0zIDYtNiAzLTIwIDBDLTYtMy0zLTYgMC0yMHoiIGZpbGw9IiM4ZmUzZDMiLz4NCjx0ZXh0IHg9IjI1NiIgeT0iNDYwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExMCIgZm9udC1mYW1pbHk9IidBcmlhbCBSb3VuZGVkIE1UIEJvbGQnLCdOdW5pdG8nLCdTZWdvZSBVSSBCbGFjaycsJ1NlZ29lIFVJJyxBcmlhbCxzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmaWxsPSIjMGY2YjVmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHBhaW50LW9yZGVyPSJzdHJva2UiIHN0cm9rZS13aWR0aD0iMjYiIHRyYW5zZm9ybT0icm90YXRlKC04IDI1NiA0NjApIj5ZYXkhPC90ZXh0PjwvZz48L3N2Zz4NCg=="};
+const PACK = [['us', 'Us'], ['good-morning', 'Good morning'], ['good-night', 'Good night'], ['on-it', 'On it!'], ['done', 'Done!'], ['miss-you', 'Miss you'],
+  ['love-you', 'Love you'], ['hug', 'Hug!'], ['thank-you', 'Thank you'], ['sorry', 'Sorry'], ['proud-of-you', 'Proud of you'], ['haha', 'Haha'],
+  ['coffee', 'Coffee?'], ['on-my-way', 'On my way'], ['five-more-mins', '5 more mins'], ['yay', 'Yay!']];
+const PACK_LABEL = Object.fromEntries(PACK);
+const E_TABS = Object.keys(EMOJI_DATA);
+const E_ALL = E_TABS.flatMap((tab) => EMOJI_DATA[tab].split('|').map((line) => { const [e, ...w] = line.split(' '); return { e, words: w.join(' '), tab }; }));
+const TAB_ICONS = { Recent: '🕘', Smileys: '😀', 'People & gestures': '👋', 'Hearts & love': '❤️', Animals: '🐶', 'Food & drink': '🍕', Activities: '⚽', 'Travel & places': '✈️', Objects: '💡' };
+// the same device settings the app keeps
+const K = { recent: 'chat-emoji-recent', mode: 'chat-picker-mode', favs: 'chat-sticker-favourites', sRecent: 'chat-sticker-recent' };
+const P = { mode: store.get(K.mode, 'emoji') === 'stickers' ? 'stickers' : 'emoji', eTab: null, sTab: null, q: '' };
+
+// a sticker is { id } (from the Us pack) or { src } (a made or imported one)
+function stickerData(s) { return s.id ? { src: STICKER_SVG[s.id], label: PACK_LABEL[s.id] || 'Sticker' } : { src: s.src, label: 'Sticker', photo: s.photo }; }
+const sKey = (s) => s.id || s.src.slice(-48);
+const favs = () => store.get(K.favs, []);
+const sRecent = () => store.get(K.sRecent, []);
+const isFav = (s) => favs().some((x) => sKey(x) === sKey(s));
+function setFav(s, on) {
+  const next = [s, ...favs().filter((x) => sKey(x) !== sKey(s))];
+  if (!store.set(K.favs, on ? next : next.slice(1))) toast('Not saved on this device (storage is full)');
+}
+
+function closePicker() { $('#picker').classList.add('hidden'); $('#emojiBtn').setAttribute('aria-expanded', 'false'); $('#emojiBtn').setAttribute('aria-label', 'Emoji'); $('#emojiBtn').classList.remove('!text-mint'); }
+function openPicker() { P.q = ''; renderPicker(); $('#picker').classList.remove('hidden'); $('#emojiBtn').setAttribute('aria-expanded', 'true'); $('#emojiBtn').setAttribute('aria-label', 'Close emoji'); $('#emojiBtn').classList.add('!text-mint'); }
+$('#emojiBtn').addEventListener('click', () => ($('#picker').classList.contains('hidden') ? openPicker() : closePicker()));
+document.addEventListener('pointerdown', (e) => { if (!$('#picker').classList.contains('hidden') && !e.target.closest('#picker, #emojiBtn')) closePicker(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#picker').classList.contains('hidden')) closePicker(); });
+
+function renderPicker() {
+  const pk = $('#picker');
+  pk.setAttribute('aria-label', P.mode === 'stickers' ? 'Stickers' : 'Emoji');
+  const side = P.mode === 'stickers' ? stickerSide() : emojiSide();
+  const sw = h('div', { class: 'shrink-0 flex justify-center gap-1.5 p-1.5 border-t border-line/60', role: 'tablist', 'aria-label': 'Emoji or stickers' },
+    ...[['emoji', 'Emoji'], ['stickers', 'Stickers']].map(([m, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(P.mode === m),
+      class: `h-8 px-4 rounded-full text-[13px] font-semibold transition-colors duration-150 ${P.mode === m ? 'bg-hover text-ink' : 'text-muted hover:text-ink'}`,
+      onclick: () => { P.mode = m; store.set(K.mode, m); renderPicker(); }, text: label })));
+  pk.replaceChildren(...side, sw);
+}
+function tabRow(tabs, current, onPick) {
+  return h('div', { class: 'shrink-0 flex gap-0.5 px-1.5 border-b border-line/60 overflow-x-auto scroll', role: 'tablist' },
+    ...tabs.map((t) => h('button', { type: 'button', role: 'tab', class: 'ptab', 'aria-selected': String(current === t.id), title: t.name, 'aria-label': t.name, onclick: () => onPick(t.id) },
+      t.img ? h('img', { src: t.img, alt: '', width: 26, height: 26 }) : h('span', { class: t.id === 'fav' ? 'text-amber' : '', text: t.icon }))));
+}
+function emojiSide() {
+  const recent = store.get(K.recent, []).slice(0, 24);
+  const tabs = (recent.length ? ['Recent', ...E_TABS] : E_TABS).map((t) => ({ id: t, name: t, icon: TAB_ICONS[t] }));
+  const shown = tabs.some((t) => t.id === P.eTab) ? P.eTab : tabs[0].id;
+  const term = P.q.trim().toLowerCase();
+  const list = term ? E_ALL.filter((x) => x.words.includes(term) || x.tab.toLowerCase().includes(term))
+    : shown === 'Recent' ? recent.map((e) => ({ e })) : E_ALL.filter((x) => x.tab === shown);
+  const grid = h('div', { class: 'flex-1 min-h-0 overflow-y-auto scroll grid grid-cols-8 content-start px-1.5 pb-2' },
+    list.length ? list.map((x) => h('button', { type: 'button', class: 'h-10 rounded-lg text-[26px] leading-none hover:bg-white/10 active:scale-90 transition duration-100',
+      title: x.words || x.e, 'aria-label': x.words || x.e, text: x.e, onclick: () => pickEmoji(x.e) }))
+      : h('p', { class: 'col-span-8 py-6 text-center text-sm text-muted', text: 'No emoji found' }));
+  const search = h('input', { type: 'search', value: P.q, placeholder: 'Search emoji', 'aria-label': 'Search emoji', autocomplete: 'off',
+    class: 'shrink-0 mx-2.5 mt-2 mb-1 h-9 px-3.5 rounded-full bg-raised text-sm placeholder:text-muted/80 outline-none focus:ring-2 focus:ring-mint/50',
+    oninput: (e) => { P.q = e.target.value; const pos = e.target.selectionStart; renderPicker(); const s = $('#picker input[type=search]'); s.focus(); s.setSelectionRange(pos, pos); } });
+  return [tabRow(tabs, term ? null : shown, (id) => { P.eTab = id; P.q = ''; renderPicker(); }), search,
+    h('p', { class: 'shrink-0 mx-3 my-1 text-xs text-muted', text: term ? `Results for “${P.q.trim()}”` : shown }), grid];
+}
+function pickEmoji(e) {
+  const input = $('#text');
+  const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
+  input.value = input.value.slice(0, a) + e + input.value.slice(b);
+  input.setSelectionRange(a + e.length, a + e.length);
+  store.set(K.recent, [e, ...store.get(K.recent, []).filter((x) => x !== e)].slice(0, 24));
+  renderPicker();
+}
+function stickerSide() {
+  const fv = favs(), rc = sRecent();
+  const tabs = [
+    ...(fv.length ? [{ id: 'fav', name: 'Favourites', icon: '★' }] : []),
+    ...(rc.length ? [{ id: 'recent', name: 'Recent', icon: '🕘' }] : []),
+    { id: 'us', name: 'Us', img: STICKER_SVG.us },
+    { id: 'make', name: 'Make or import stickers', icon: '＋' },
+  ];
+  const shown = tabs.find((t) => t.id === P.sTab) || tabs.find((t) => t.id === (rc.length ? 'recent' : 'us'));
+  const row = tabRow(tabs, shown.id, (id) => { P.sTab = id; renderPicker(); });
+  if (shown.id === 'make') return [row, maker()];
+  const list = shown.id === 'fav' ? fv : shown.id === 'recent' ? rc : PACK.map(([id]) => ({ id }));
+  const hint = shown.id === 'fav' ? ' · right-click to remove' : ' · right-click to add to Favourites';
+  return [row,
+    h('p', { class: 'shrink-0 mx-3 mt-2 mb-1 text-xs text-muted' }, shown.name, h('span', { class: 'opacity-70', text: hint })),
+    h('div', { class: 'flex-1 min-h-0 overflow-y-auto scroll grid grid-cols-4 gap-1 content-start px-2 pb-2' },
+      ...list.map((s) => { const d = stickerData(s); return h('button', { type: 'button', class: 'stk aspect-square p-1.5 rounded-xl hover:bg-white/5 active:scale-95 transition duration-100',
+        title: d.label, 'aria-label': `Send sticker: ${d.label}`, onclick: () => sendSticker(s),
+        oncontextmenu: (e) => { e.preventDefault(); const on = shown.id === 'fav' ? false : !isFav(s); setFav(s, on); toast(on ? 'Added to Favourites' : 'Removed from Favourites'); renderPicker(); } },
+        h('img', { src: d.src, alt: '', loading: 'lazy', class: `w-full h-full ${d.photo ? 'object-cover rounded-lg' : 'object-contain'}` })); }))];
+}
+// a sticker sends at once and the panel stays open, as in the app
+function sendSticker(s) {
+  post({ sticker: s });
+  const next = [s, ...sRecent().filter((x) => sKey(x) !== sKey(s))].slice(0, 24);
+  store.set(K.sRecent, next);
+  renderPicker();
+}
+function maker() {
+  const wrap = h('div', { class: 'flex-1 min-h-0 overflow-y-auto scroll flex flex-col items-center gap-3 px-4 py-4 text-center text-sm text-muted transition-colors duration-150 rounded-b-none',
+    ondragover: (e) => { e.preventDefault(); wrap.classList.add('bg-mint/10'); }, ondragleave: () => wrap.classList.remove('bg-mint/10'),
+    ondrop: (e) => { e.preventDefault(); wrap.classList.remove('bg-mint/10'); importFiles([...(e.dataTransfer?.files || [])]); } },
+    h('button', { type: 'button', class: 'pill-btn !bg-mint !border-mint !text-onmint', text: 'Create a sticker', onclick: () => $('#photoIn').click() }),
+    h('p', { class: 'max-w-[290px]', text: 'From one of your photos: cut out the background, add text, emoji or drawing, like WhatsApp.' }),
+    h('button', { type: 'button', class: 'pill-btn', text: 'Import stickers', onclick: () => $('#importIn').click() }),
+    h('details', { class: 'w-full text-left text-[13px]' },
+      h('summary', { class: 'cursor-pointer text-center text-ink text-xs font-semibold', text: 'How to bring your WhatsApp stickers' }),
+      howTo('Android:', 'tap Import stickers, then in Files open Android › media › com.whatsapp › WhatsApp › Media › WhatsApp Stickers and select the ones you want.'),
+      howTo('Computer:', 'in WhatsApp Web, right-click a sticker › Copy image, then paste it here (Ctrl+V). Or Save image as… and drop the files on this panel.'),
+      howTo('iPhone:', 'do it from a computer as above. Your stickers are kept in your account, so they appear on your iPhone too.')));
+  return wrap;
+}
+const howTo = (b, t) => h('p', { class: 'mt-2 leading-snug' }, h('b', { class: 'text-ink font-semibold', text: b }), ' ', t);
+const readAsData = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+async function importFiles(files) {
+  files = files.filter((f) => f.type.startsWith('image/') || /\.webp$/i.test(f.name));
+  if (!files.length) return;
+  for (const f of files) setFav({ src: await readAsData(f) }, true);
+  toast(`${files.length} sticker${files.length > 1 ? 's' : ''} added to Favourites`);
+  P.sTab = 'fav'; renderPicker();
+}
+$('#importIn').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; importFiles(fs); });
+$('#photoIn').addEventListener('change', async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { sendSticker({ src: await readAsData(f), photo: true }); P.sTab = 'recent'; renderPicker(); } });
+document.addEventListener('paste', (e) => {
+  if ($('#picker').classList.contains('hidden') || P.mode !== 'stickers' || P.sTab !== 'make') return;
+  const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); importFiles(fs); }
+});
+
+// ---------------- start on Step 1 ----------------
+renderRows();
+</script>
+</body>
+</html>

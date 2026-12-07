@@ -1,9 +1,15 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  MAX_MESSAGE, MAX_VOICE_B64, MAX_VOICE_SECS, STICKER_PREVIEW, VOICE_PREVIEW,
-  deleteMessage, editMessage, emailOf, markChatRead, nameOf, sendMessage, sendSticker, sendVoiceNote, setTyping, startChat, watchPerson,
+  MAX_MESSAGE, MAX_TASK_TEXT, MAX_VOICE_B64, MAX_VOICE_SECS, STICKER_PREVIEW, VOICE_PREVIEW,
+  BOOK_COLORS, MAIN_BOOK, addTask, createNotebook, deleteMessage, deleteNote, deleteNotebook, editMessage, emailOf, logNote,
+  watchNoteLog, watchNotebooks, addTaskLink, deleteTask, removeTaskLink, isUnplaced, markChatRead, myPartnerEmail, nameOf, sendMessage, sendSticker,
+  newNoteId, saveNote, sendTaskCard, sendVoiceNote, setTyping, startChat, taskPreview, updateTask, watchNotes, watchPerson, watchTasks,
 } from '@/lib/data';
+import { addDays, byDue, dueLabel, isOverdue, monthLabel, rangeLabel, time12, todayKey } from '@/lib/dates';
+import { stepsPatch } from '@/lib/steps';
+import TaskDetails from './TaskDetails';
+import Select, { inDropdown } from './Select';
 import { friendlyError } from '@/lib/firebase';
 import { EMAIL_RE, roleLabel } from '@/lib/permissions';
 import { Avatar, colorFor, displayName, nickOf, toDate } from '@/lib/people';
@@ -61,7 +67,7 @@ function listTime(ts) {
 // Only emoji (a few): shown big, like WhatsApp
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u;
 // a message as one line: a voice note or a sticker by what it is, otherwise its text
-const previewOf = (m) => (m.audio ? VOICE_PREVIEW : m.sticker ? STICKER_PREVIEW : m.call ? callPreview(m.call) : m.text);
+const previewOf = (m) => (m.audio ? VOICE_PREVIEW : m.sticker ? STICKER_PREVIEW : m.call ? callPreview(m.call) : m.task ? taskPreview(m.task) : m.text);
 const quoteOf = (m) => ({ id: m.id, text: previewOf(m).slice(0, 300), from: m.from });
 const bigEmoji = (t) => EMOJI_ONLY.test(t) && !/\d|#|\*/.test(t) && [...t.replace(/\s|‍|️/g, '')].length <= 6;
 
@@ -69,8 +75,52 @@ const bigEmoji = (t) => EMOJI_ONLY.test(t) && !/\d|#|\*/.test(t) && [...t.replac
 export const matchesOf = (messages, q) => {
   const t = q.trim().toLowerCase();
   if (!t) return [];
-  return (messages || []).filter((m) => !m.deleted && !m.audio && !m.sticker && !m.call && m.text.toLowerCase().includes(t));
+  return (messages || []).filter((m) => !m.deleted && !m.audio && !m.sticker && !m.call && !m.task && m.text.toLowerCase().includes(t));
 };
+
+// ---- shared tasks in the chat: a card points at a task on a list you both have ({ listId, id, text })
+const CAN_WRITE = ['owner', 'write', 'readwrite', 'partner'];
+// the lists a task from this chat can go on: to-do lists I can add to that the other person can open too
+export function chatListsFor(lists, other) {
+  const partner = myPartnerEmail();
+  return (lists || []).filter((l) => l.kind !== 'letter' && !l.archived && !l.calOwner && !isUnplaced(l) && CAN_WRITE.includes(l.role)
+    && (l.ownerEmail === other || (l.memberEmails || []).includes(other)
+      || (partner === other && (l.role === 'partner' || (l.role === 'owner' && !l.partnerOff)))));
+}
+const LIST_KEY = 'chat-task-list'; // the list tasks from the chat went on last, on this device
+// the tasks of every list a card points at, and of the lists we share (listIds), live:
+// { [listId]: { map: Map(id → task) } or { err: true } }
+function useCardTasks(messages, listIds) {
+  const ids = useMemo(() => [...new Set([...(messages || []).filter((m) => m.task && !m.deleted).map((m) => m.task.listId), ...listIds])].sort(),
+    [messages, listIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = ids.join(',');
+  const [byList, setByList] = useState({});
+  useEffect(() => {
+    const offs = ids.map((id) => watchTasks(id,
+      (ts) => setByList((s) => ({ ...s, [id]: { map: new Map(ts.map((t) => [t.id, t])) } })),
+      () => setByList((s) => ({ ...s, [id]: { err: true } }))));
+    return () => offs.forEach((off) => off?.());
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return byList;
+}
+// a card, as it is now: state is loading, ok, gone (the task was deleted) or locked (a list I can't open)
+function cardOf(ref, byList, lists) {
+  const list = (lists || []).find((l) => l.id === ref.listId) || null;
+  const e = byList[ref.listId];
+  if (!e) return { ref, list, state: 'loading' };
+  if (e.err) return { ref, list, state: 'locked' };
+  const task = e.map.get(ref.id);
+  return { ref, list, task, state: task ? 'ok' : 'gone', canTick: !!(task && list && CAN_WRITE.includes(list.role)) };
+}
+// when a task was ticked off: 9:40 PM today, else Yesterday / Monday / 30 October 2026
+const doneWhen = (t) => {
+  if (!t.updatedAt) return 'done';
+  const d = toDate(t.updatedAt);
+  const day = dayLabel(d);
+  return day === 'Today' ? clock(d) : day;
+};
+const dueOf = (t) => (t.month ? new Date(`${t.month}-01T12:00`).toLocaleDateString('en-GB', { month: 'long' })
+  : t.due ? `${dueLabel(t.due)}${t.start ? ` ${time12(t.start)}` : ''}` : '');
 export function splitMatch(text, q) {
   const t = q.trim().toLowerCase();
   if (!t) return [{ s: text }];
@@ -117,6 +167,14 @@ const Ic = {
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
   trash: <><path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M6.5 7l.9 12.1A2 2 0 0 0 9.4 21h5.2a2 2 0 0 0 2-1.9L17.5 7M10 11v6M14 11v6" /></>,
   lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  addTask: <><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7" /><path d="m8.5 11.5 2.5 2.5 5-5M18 2v6M15 5h6" /></>,
+  addBox: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></>,
+  chat: <><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" /></>,
+  arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  done: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
+  book: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6M9 10.5h6" /></>,
 };
 const Svg = ({ name, size = 20, sw = 2 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{Ic[name]}</svg>
@@ -152,13 +210,15 @@ function DotsMenu({ items, label }) {
 //   computers: the Chats list on the left, the open conversation on the right (a welcome panel until one is opened)
 //   phones: the Chats list, then the conversation as the next page (‹ or the phone's Back returns to the list)
 // lists: my lists and letters (for "Lists you share" in Contact info) · onOpenList(id): open one of them
-export default function Chat({ api, calls, user, contacts, back, lists = [], onOpenList }) {
+// nicks (when the chat is with my partner): { mine: what I saved them as, theirs: what they saved me as }
+export default function Chat({ api, calls, user, contacts, back, lists = [], onOpenList, nicks = null }) {
   const toast = useToast();
   const fromNote = () => new URLSearchParams(window.location.search).get('chat') === '1'; // opened from a notification
   const [inConv, setInConv] = useState(fromNote); // phones: the conversation page is showing
   const [selected, setSelected] = useState(fromNote); // computers: the conversation is open on the right
   const [info, setInfo] = useState(false); // Contact info
   const [jumpTo, setJumpTo] = useState(null); // a message to scroll to once the conversation is open
+  const [taskFirst, setTaskFirst] = useState(false); // opened from "Add shared task": + Task already on
   const [person, setPerson] = useState(null);
   const { other } = api;
   useEffect(() => (other ? watchPerson(other, setPerson) : undefined), [other]);
@@ -179,8 +239,9 @@ export default function Chat({ api, calls, user, contacts, back, lists = [], onO
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const open = (messageId = null) => {
+  const open = (messageId = null, withTask = false) => {
     setJumpTo(messageId);
+    setTaskFirst(withTask);
     if (wide) { setSelected(true); return; }
     if (inConv) return;
     const st = window.history.state || {};
@@ -203,10 +264,12 @@ export default function Chat({ api, calls, user, contacts, back, lists = [], onO
       onOpen={open} onMarkRead={markRead} onInfo={() => { open(); setInfo(true); }}
       onNewChat={() => toast(`This is your private chat with ${name}. Only two people can chat here.`, 'info')} />
   );
-  const conv = (showBack) => (
-    <Conversation key="conv" api={api} calls={calls} user={user} person={person} name={name} showBack={showBack}
-      back={{ label: 'Chats', onClick: closeConv }} jumpTo={jumpTo} onJumped={() => setJumpTo(null)}
-      onInfo={() => setInfo(true)} />
+  // computers: the conversation takes the Chats list's place (← goes back to it), with Shared Tasks beside it
+  const conv = (rail) => (
+    <Conversation key="conv" api={api} calls={calls} user={user} person={person} name={name} showBack
+      back={{ label: 'Chats', onClick: wide ? () => { setSelected(false); setInfo(false); } : closeConv }}
+      jumpTo={jumpTo} onJumped={() => setJumpTo(null)} onInfo={() => setInfo(true)}
+      lists={lists} onOpenList={onOpenList} startTask={taskFirst} rail={rail} nicks={nicks} />
   );
   const infoEl = (
     <ContactInfo name={name} other={other} person={person} lists={lists} onClose={() => setInfo(false)}
@@ -214,30 +277,695 @@ export default function Chat({ api, calls, user, contacts, back, lists = [], onO
   );
 
   if (wide) {
+    if (selected) {
+      return (
+        <div className={info ? 'chat-page chat-shell wide in-conv with-info' : 'chat-page chat-shell wide in-conv'}>
+          {conv(!info)}
+          {info && infoEl}
+        </div>
+      );
+    }
     return (
-      <div className={info && selected ? 'chat-page chat-shell wide with-info' : 'chat-page chat-shell wide'}>
+      <div className="chat-page chat-shell wide">
         {listEl}
-        {selected ? conv(false) : <ChatWelcome name={name} />}
-        {selected && info && infoEl}
+        <ChatWelcome name={name} onOpen={() => open()} onAddTask={() => open(null, true)} />
       </div>
     );
   }
   return (
     <div className="chat-page chat-shell">
-      {!inConv ? listEl : info ? infoEl : conv(true)}
+      {!inConv ? listEl : info ? infoEl : conv(false)}
     </div>
   );
 }
 
-// Computers, before a chat is opened
-function ChatWelcome({ name }) {
+// Computers, before a chat is opened: add a shared task, or open the chat
+function ChatWelcome({ name, onOpen, onAddTask }) {
   return (
     <section className="chat-welcome">
-      <span className="chat-welcome-ic" aria-hidden="true"><ChatIcon size={56} /></span>
-      <h2>Your private chat</h2>
-      <p>Pick the chat on the left to start talking with {name}.</p>
-      <p className="chat-welcome-lock"><Svg name="lock" size={14} /> Only you and {name} can read it. Nobody else can ever join.</p>
+      <h2 className="sr-only">No conversation open</h2>
+      <div className="cw-acts">
+        <button type="button" className="cw-act" onClick={onAddTask}>
+          <span className="cw-act-ic" aria-hidden="true"><Svg name="addBox" size={28} /></span>
+          <span>Add shared task</span>
+        </button>
+        <button type="button" className="cw-act" onClick={onOpen}>
+          <span className="cw-act-ic" aria-hidden="true"><Svg name="chat" size={28} /></span>
+          <span>Open {name} chat</span>
+        </button>
+      </div>
+      <p className="chat-welcome-lock">
+        <span className="cwl-ic" aria-hidden="true"><Svg name="lock" size={14} /></span>
+        <span><b>Your private partner space.</b> Only the two of you can read it.</span>
+      </p>
     </section>
+  );
+}
+
+// The notepad and notebook: + Task (or the 📓 in the header) opens it over the conversation (the whole screen on
+// phones), made like a paper pad: a spiral at the top, a cream ruled page with a red margin, handwriting, the date in
+// the corner. Everything written is saved as it's written into the chat's shared Notebook
+// (chats/{chatId}/notes), as one notebook page that both of you can open again, keep writing in, or tear out.
+// On a page, like a real pad:
+//   ☐ checklists (click a box to tick it), • bullets and 1. numbered lists that carry on when you press Enter
+//   blue, black or red ink · more sheets to flip through · tear a sheet off (and Undo)
+// Add task turns the page into a shared task (its title, and the rest as the task's notes); the page stays in the Notebook.
+// Ctrl+Enter adds; Esc closes.
+const MAX_NOTES = 2000;
+const SAVE_MS = 700;
+const INKS = [['blue', 'Blue ink'], ['black', 'Black ink'], ['red', 'Red ink']];
+const PREFIX = /^(☐ |☑ |• |\d+\. )/;
+const lineAt = (v, pos) => {
+  const start = v.lastIndexOf('\n', pos - 1) + 1;
+  const nl = v.indexOf('\n', pos);
+  return { start, end: nl < 0 ? v.length : nl };
+};
+// all the lines the selection touches: [{ start, end }]
+const linesIn = (v, a, b) => {
+  const out = [];
+  let p = a;
+  for (;;) {
+    const l = lineAt(v, p);
+    out.push(l);
+    if (l.end >= b || l.end >= v.length) break;
+    p = l.end + 1;
+  }
+  return out;
+};
+const padDate = (d = new Date()) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const hasWriting = (n) => !!(n.title.trim() || n.pages.some((p) => p.trim()));
+const BOOK_KEY = 'chat-notebook'; // the notebook open last, on this device
+const MAIN_TITLE = 'Our notebook';
+const bookOfNote = (n) => n.book || MAIN_BOOK;
+// what each of us did, as a line: "Wifey wrote “Brunch plan” in Our notebook"
+const LOG_TEXT = {
+  'book-new': (l) => <>started the notebook <b>{l.book}</b></>,
+  'book-delete': (l) => <>threw away the notebook <b>{l.book}</b></>,
+  'page-new': (l) => <>wrote <b>{l.page || 'a page'}</b> in {l.book}</>,
+  'page-edit': (l) => <>wrote more in <b>{l.page || 'a page'}</b> ({l.book})</>,
+  'page-task': (l) => <>made <b>{l.page}</b> a shared task</>,
+  'page-tear': (l) => <>tore <b>{l.page || 'a page'}</b> out of {l.book}</>,
+};
+
+function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me, name, reply, replyName, onClose, onAdd, onOpenList }) {
+  const toast = useToast();
+  // write: the notepad · pages: one notebook's pages · shelf: all the notebooks · log: what each of us did
+  const [view, setView] = useState(start.view === 'book' ? 'shelf' : start.view === 'log' ? 'log' : start.view === 'pages' ? 'pages' : 'write');
+  const [bookId, setBookIdState] = useState(() => {
+    if (start.bookId) return start.bookId;
+    try { return localStorage.getItem(BOOK_KEY) || MAIN_BOOK; } catch { return MAIN_BOOK; }
+  });
+  const setBookId = (id) => { setBookIdState(id); try { localStorage.setItem(BOOK_KEY, id); } catch { /* not kept */ } };
+  const allBooks = useMemo(() => [{ id: MAIN_BOOK, title: MAIN_TITLE, color: 'mint' }, ...(books || [])], [books]);
+  const bookOf = (id) => allBooks.find((b) => b.id === id) || allBooks[0];
+  const book = bookOf(bookId);
+  useEffect(() => { if (books && !allBooks.some((b) => b.id === bookId)) setBookId(MAIN_BOOK); }, [books]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [newBook, setNewBook] = useState(null); // starting a notebook: { title, color }
+  // the page being written: { id, created (in the Notebook already), book, title, pages, ink, task }
+  const blank = (title = '', b = bookId) => ({ id: newNoteId(chatId), created: false, book: b, title, pages: [''], ink: 'blue', task: null });
+  const fromNote = (n) => ({ id: n.id, created: true, book: bookOfNote(n), title: n.title || '', pages: n.pages?.length ? [...n.pages] : [''], ink: n.ink || 'blue', task: n.task || null });
+  const [note, setNote] = useState(() => {
+    const n = start.noteId && (notes || []).find((x) => x.id === start.noteId);
+    return n ? fromNote(n) : blank(start.title || '');
+  });
+  const [page, setPage] = useState(0);
+  const [torn, setTorn] = useState(null); // the sheet just torn off: { text, at } (for Undo)
+  const [saveState, setSaveState] = useState('idle'); // idle · saving · saved · error
+  const [tearing, setTearing] = useState(null); // the notebook page asked to be torn out (tap again to do it)
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const titleEl = useRef(null);
+  const notesEl = useRef(null);
+  const { title, pages, ink } = note;
+  const text = pages[page] ?? '';
+  const total = pages.join('\n\n').trim().length;
+
+  // ---- saving into the Notebook, a moment after each change (and straight away on leaving the page)
+  const dirty = useRef(false);
+  const latest = useRef(note);
+  latest.current = note;
+  const told = useRef(new Set()); // pages whose "wrote more" is already in Activity, this time round
+  // what goes in Activity is said once you leave the page, so it carries the page's final name, not its first letters
+  const pending = useRef(new Map()); // id → { kind, book, name }
+  const tellPending = () => {
+    for (const p of pending.current.values()) logNote(chatId, user, p.kind, p.book, p.name);
+    pending.current.clear();
+  };
+  const flush = async () => {
+    const n = latest.current;
+    if (!dirty.current || !hasWriting(n)) return;
+    dirty.current = false;
+    setSaveState('saving');
+    try {
+      await saveNote(chatId, n.id, user, n, n.created);
+      const pageName = n.title.trim() || n.pages.join('\n').trim().split('\n')[0];
+      if (!told.current.has(n.id)) {
+        told.current.add(n.id);
+        pending.current.set(n.id, { kind: n.created ? 'page-edit' : 'page-new', book: bookOf(n.book).title, name: pageName });
+      } else if (pending.current.has(n.id)) pending.current.get(n.id).name = pageName;
+      if (!n.created) setNote((x) => (x.id === n.id ? { ...x, created: true } : x));
+      latest.current = { ...latest.current, created: latest.current.id === n.id ? true : latest.current.created };
+      setSaveState('saved');
+    } catch (er) {
+      dirty.current = true;
+      setSaveState('error');
+      setErr(`Not saved in the Notebook: ${friendlyError(er)}`);
+    }
+  };
+  useEffect(() => {
+    if (!dirty.current) return undefined;
+    const t = setTimeout(flush, SAVE_MS);
+    return () => clearTimeout(t);
+  }, [note]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { flush().then(tellPending); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const change = (patch) => { dirty.current = true; setErr(''); setNote((n) => ({ ...n, ...patch })); };
+
+  useEffect(() => { if (view === 'write') (title ? notesEl : titleEl).current?.focus(); }, [view, note.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const key = (e) => { if (e.key === 'Escape' && !inDropdown(e.target)) { e.preventDefault(); onClose(); } };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [onClose]);
+  useEffect(() => { if (!torn) return undefined; const t = setTimeout(() => setTorn(null), 6000); return () => clearTimeout(t); }, [torn]);
+
+  // ---- writing on the sheet
+  const setText = (v, caret) => {
+    change({ pages: pages.map((p, i) => (i === page ? v : p)) });
+    if (caret != null) requestAnimationFrame(() => { const el = notesEl.current; if (el) { el.focus(); el.setSelectionRange(caret, caret); } });
+  };
+  // ☐ / • / 1. on the lines the cursor is on (the same again takes it off)
+  const listify = (kind) => {
+    const el = notesEl.current;
+    const v = text;
+    const a = el ? el.selectionStart : v.length;
+    const b = el ? el.selectionEnd : v.length;
+    const ls = linesIn(v, a, b);
+    const want = { check: '☐ ', bullet: '• ', number: '1. ' }[kind];
+    const has = (s) => (kind === 'check' ? /^[☐☑] /.test(s) : kind === 'bullet' ? s.startsWith('• ') : /^\d+\. /.test(s));
+    const off = ls.every((l) => has(v.slice(l.start, l.end)));
+    let out = '';
+    let last = 0;
+    let n = 0;
+    let shift = 0;
+    for (const l of ls) {
+      const line = v.slice(l.start, l.end);
+      const bare = line.replace(PREFIX, '');
+      n += 1;
+      const next = off ? bare : (kind === 'number' ? `${n}. ` : want) + bare;
+      out += v.slice(last, l.start) + next;
+      last = l.end;
+      if (l.start <= a) shift += next.length - line.length;
+    }
+    out += v.slice(last);
+    setText(out, Math.max(0, a + shift));
+  };
+  // tick or untick the boxes on the lines the cursor is on
+  const tick = (v, a, b) => {
+    let out = v;
+    for (const l of linesIn(v, a, b).reverse()) {
+      const c = out[l.start];
+      if ((c === '☐' || c === '☑') && out[l.start + 1] === ' ') out = out.slice(0, l.start) + (c === '☐' ? '☑' : '☐') + out.slice(l.start + 1);
+    }
+    return out;
+  };
+  // a click on a box ticks it, like a pen on paper
+  const onPointerUp = () => {
+    const el = notesEl.current;
+    if (!el || el.selectionStart !== el.selectionEnd) return;
+    const pos = el.selectionStart;
+    const { start: s } = lineAt(text, pos);
+    if (pos - s <= 1 && /^[☐☑] /.test(text.slice(s, s + 2))) setText(tick(text, pos, pos), s + 2);
+  };
+  // Enter carries a list on (☑ starts a new ☐, numbers count up); Enter on an empty item ends the list
+  const onNotesKey = (e) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = e.currentTarget;
+    if (el.selectionStart !== el.selectionEnd) return;
+    const pos = el.selectionStart;
+    const { start: s } = lineAt(text, pos);
+    const m = text.slice(s, pos).match(PREFIX);
+    if (!m) return;
+    e.preventDefault();
+    if (text.slice(s, pos) === m[0] && lineAt(text, pos).end === pos) { setText(text.slice(0, s) + text.slice(pos), s); return; }
+    const nextPre = m[0] === '☑ ' ? '☐ ' : /^\d/.test(m[0]) ? `${parseInt(m[0], 10) + 1}. ` : m[0];
+    const ins = `\n${nextPre}`;
+    setText(text.slice(0, pos) + ins + text.slice(pos), pos + ins.length);
+  };
+
+  // ---- sheets on this page
+  const addSheet = () => { change({ pages: [...pages, ''] }); setPage(pages.length); requestAnimationFrame(() => notesEl.current?.focus()); };
+  const tearOff = () => {
+    if (!text.trim() && pages.length === 1) return;
+    setTorn({ text, at: page });
+    if (pages.length === 1) change({ pages: [''] });
+    else { change({ pages: pages.filter((_, i) => i !== page) }); setPage((p) => Math.max(0, Math.min(p, pages.length - 2))); }
+  };
+  const undoTear = () => {
+    if (!torn) return;
+    const empty = pages.length === 1 && !pages[0];
+    change({ pages: empty ? [torn.text] : [...pages.slice(0, torn.at), torn.text, ...pages.slice(torn.at)] });
+    setPage(empty ? 0 : torn.at);
+    setTorn(null);
+  };
+
+  // ---- the Notebook: open a page, start a new one, tear one out
+  const openNote = async (n) => { await flush(); tellPending(); setBookId(bookOfNote(n)); setNote(fromNote(n)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
+  const newPage = async (b = bookId) => { await flush(); tellPending(); setBookId(b); setNote(blank('', b)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
+  const tearOut = async (n) => {
+    if (tearing !== n.id) { setTearing(n.id); return; }
+    setTearing(null);
+    try {
+      await deleteNote(chatId, n.id);
+      logNote(chatId, user, 'page-tear', bookOf(bookOfNote(n)).title, n.title || (n.pages || []).join('\n').trim().split('\n')[0]);
+      if (n.id === note.id) { dirty.current = false; setNote(blank()); setPage(0); }
+      toast(`Torn out of ${bookOf(bookOfNote(n)).title}`);
+    } catch (er) { toast(friendlyError(er), 'err'); }
+  };
+  // ---- notebooks: open one, start one, throw one away (with its pages)
+  const openBook = (id) => { setBookId(id); setView('pages'); };
+  const startBook = async () => {
+    const t = (newBook?.title || '').trim();
+    if (!t) return;
+    try {
+      const id = await createNotebook(chatId, user, t, newBook.color);
+      setNewBook(null);
+      openBook(id);
+    } catch (er) { toast(friendlyError(er), 'err'); }
+  };
+  const [binning, setBinning] = useState(false);
+  const throwAway = async () => {
+    if (!binning) { setBinning(true); return; }
+    setBinning(false);
+    const ids = (notes || []).filter((n) => bookOfNote(n) === book.id).map((n) => n.id);
+    try {
+      await deleteNotebook(chatId, user, book, ids);
+      if (ids.includes(note.id)) { dirty.current = false; setNote(blank('', MAIN_BOOK)); }
+      setBookId(MAIN_BOOK);
+      setView('shelf');
+      toast(`Threw away ${book.title}`);
+    } catch (er) { toast(friendlyError(er), 'err'); }
+  };
+
+  // ---- Save: the page goes into the notebook picked below (it's kept as you write too); the notepad closes
+  const savePage = async () => {
+    if (!hasWriting(latest.current)) { setErr('Write something first.'); titleEl.current?.focus(); return; }
+    setBusy(true);
+    setErr('');
+    dirty.current = true;
+    await flush();
+    tellPending();
+    setBusy(false);
+    if (!dirty.current) { toast(`Saved in ${bookOf(latest.current.book).title}`); onClose(); }
+  };
+  // move this page into another notebook
+  const moveTo = (b) => { setBookId(b); change({ book: b }); };
+
+  const tool = (label, onClick, children, extra = {}) => (
+    <button type="button" className="pad-tool" title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()} onClick={onClick} {...extra}>{children}</button>
+  );
+  const pagesIn = (id) => (notes || []).filter((n) => bookOfNote(n) === id);
+  const shown = pagesIn(book.id);
+  const taskList = note.task && lists.find((l) => l.id === note.task.listId);
+  const savedLabel = saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved'
+    : note.created || saveState === 'saved' ? `Saved in ${bookOf(note.book).title}` : `Saves in ${bookOf(note.book).title} as you write`;
+  const whoOf = (email, whoName) => (email === emailOf(user) ? 'You' : (whoName || name).split(' ')[0]);
+  const heads = {
+    write: ['Notepad', <span key="s" className={`pad-saved ${saveState}`}>{savedLabel}</span>],
+    pages: [book.title, `${shown.length} page${shown.length === 1 ? '' : 's'} · shared by ${me} & ${name}`],
+    shelf: ['Notebooks', `${allBooks.length} notebook${allBooks.length === 1 ? '' : 's'} · ${(notes || []).length} pages · ${me} & ${name}`],
+    log: ['Activity', `What ${me} & ${name} did in the notebooks`],
+  };
+  return (
+    <div className="pad-wrap" role="presentation" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className={`pad ink-${ink}`} role="dialog" aria-modal="true" aria-label={heads[view][0]}
+        onKeyDown={(e) => { if (view === 'write' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); savePage(); } }}>
+        <header className="pad-h">
+          <span className="pad-ic" aria-hidden="true"><Svg name={view === 'write' ? 'addTask' : view === 'log' ? 'clock' : 'book'} size={18} /></span>
+          <div className="pad-h-b">
+            <h2>{heads[view][0]}</h2>
+            <p>{heads[view][1]}</p>
+          </div>
+          <span className="pad-views" role="tablist" aria-label="Notepad, notebooks or activity">
+            <button type="button" role="tab" aria-selected={view === 'write'} onClick={() => setView('write')}>Write</button>
+            <button type="button" role="tab" aria-selected={view === 'shelf' || view === 'pages'} onClick={async () => { await flush(); setView('shelf'); }}>Notebooks</button>
+            <button type="button" role="tab" aria-selected={view === 'log'} onClick={async () => { await flush(); setView('log'); }}>Activity</button>
+          </span>
+          <button type="button" className="wa-ic" onClick={onClose} aria-label="Close" title="Close (it's saved)"><Svg name="close" /></button>
+        </header>
+
+        {view === 'shelf' ? (
+          <div className="nb">
+            <div className="nb-shelf">
+              {newBook ? (
+                <form className={`nb-cover new c-${newBook.color}`} onSubmit={(e) => { e.preventDefault(); startBook(); }}>
+                  <input autoFocus value={newBook.title} maxLength={80} placeholder="Name it…" aria-label="The new notebook's name"
+                    onChange={(e) => setNewBook((b) => ({ ...b, title: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setNewBook(null); } }} />
+                  <span className="nb-colors" role="radiogroup" aria-label="Cover">
+                    {BOOK_COLORS.map((c) => (
+                      <button key={c} type="button" role="radio" aria-checked={newBook.color === c} aria-label={c} className={`nb-color c-${c}`}
+                        onClick={() => setNewBook((b) => ({ ...b, color: c }))} />
+                    ))}
+                  </span>
+                  <span className="nb-cover-acts">
+                    <button type="button" className="pad-tool" onClick={() => setNewBook(null)}>Cancel</button>
+                    <button type="submit" className="pad-add" disabled={!newBook.title.trim()}>Start it</button>
+                  </span>
+                </form>
+              ) : (
+                <button type="button" className="nb-new" onClick={() => setNewBook({ title: '', color: BOOK_COLORS[(allBooks.length) % BOOK_COLORS.length] })}>
+                  <span aria-hidden="true">＋</span>New notebook
+                </button>
+              )}
+              {allBooks.map((b) => {
+                const ps = pagesIn(b.id);
+                const last = ps[0];
+                return (
+                  <button key={b.id} type="button" className={`nb-cover c-${b.color || 'mint'}${b.id === note.book ? ' on' : ''}`} onClick={() => openBook(b.id)}>
+                    <span className="nb-label">
+                      <b>{b.title}</b>
+                      <span>{ps.length} page{ps.length === 1 ? '' : 's'}</span>
+                    </span>
+                    <span className="nb-cover-f">
+                      {last ? `${whoOf(last.updatedBy, last.updatedByName)} · ${last.updatedAt ? dayLabel(toDate(last.updatedAt)) : ''}`
+                        : b.id === MAIN_BOOK ? 'Every chat has one' : `Started by ${whoOf(b.createdBy, b.createdByName)}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : view === 'pages' ? (
+          <div className="nb">
+            <div className="nb-bar">
+              <button type="button" className="pad-tool" onClick={() => setView('shelf')}><Svg name="back" size={15} />Notebooks</button>
+              <span className={`nb-dot c-${book.color || 'mint'}`} aria-hidden="true" />
+              <b>{book.title}</b>
+              {book.id !== MAIN_BOOK && (
+                <button type="button" className={binning ? 'nb-tear on' : 'pad-tool'} onClick={throwAway} onBlur={() => setBinning(false)}
+                  title="Throw this notebook away, with its pages, for both of you">
+                  {binning ? `Throw away ${shown.length} page${shown.length === 1 ? '' : 's'} too?` : <><Svg name="trash" size={14} />Throw away</>}
+                </button>
+              )}
+            </div>
+            <div className="nb-grid">
+              <button type="button" className="nb-new" onClick={() => newPage(book.id)}><span aria-hidden="true">＋</span>New page</button>
+              {shown.map((n) => {
+                const body = (n.pages || []).join('\n').trim();
+                const when = n.updatedAt ? toDate(n.updatedAt) : null;
+                return (
+                  <article key={n.id} className={`nb-page ink-${n.ink || 'blue'}${n.id === note.id ? ' on' : ''}`}>
+                    <button type="button" className="nb-open" onClick={() => openNote(n)} aria-label={`Open ${n.title || 'untitled page'}`}>
+                      <span className="nb-date">{when ? padDate(when) : ''}</span>
+                      <b className="nb-title">{n.title || body.split('\n')[0] || 'Untitled'}</b>
+                      <span className="nb-body">{n.title ? body : body.split('\n').slice(1).join('\n')}</span>
+                    </button>
+                    <footer className="nb-f">
+                      <span>{whoOf(n.updatedBy, n.updatedByName)}{n.pages?.length > 1 ? ` · ${n.pages.length} sheets` : ''}</span>
+                      {n.task && <span className="nb-task" title="It's a shared task"><Svg name="check" size={12} sw={3} />Task</span>}
+                      <button type="button" className={tearing === n.id ? 'nb-tear on' : 'nb-tear'} onClick={() => tearOut(n)}
+                        onBlur={() => setTearing((x) => (x === n.id ? null : x))} aria-label={tearing === n.id ? 'Tap again to tear it out for both of you' : `Tear out ${n.title || 'this page'}`}>
+                        {tearing === n.id ? 'Tear out?' : <Svg name="trash" size={14} />}
+                      </button>
+                    </footer>
+                  </article>
+                );
+              })}
+            </div>
+            {!shown.length && <p className="nb-none">No pages yet. Everything either of you writes in this notebook is kept here for both of you.</p>}
+          </div>
+        ) : view === 'log' ? (
+          <div className="nb">
+            {(log || []).length ? (
+              <ol className="nb-log">
+                {log.map((l) => {
+                  const when = l.at ? toDate(l.at) : null;
+                  const mine = l.who === emailOf(user);
+                  return (
+                    <li key={l.id} className={mine ? 'mine' : ''}>
+                      <span className={`nb-log-ic k-${l.kind}`} aria-hidden="true">
+                        <Svg name={l.kind === 'page-task' ? 'check' : l.kind.endsWith('tear') || l.kind.endsWith('delete') ? 'trash' : 'book'} size={14} sw={l.kind === 'page-task' ? 3 : 2} />
+                      </span>
+                      <span className="nb-log-t"><b>{whoOf(l.who, l.whoName)}</b> {(LOG_TEXT[l.kind] || (() => 'did something'))(l)}</span>
+                      <span className="nb-log-when">{when ? `${dayLabel(when) === 'Today' ? '' : `${dayLabel(when)} · `}${clock(when)}` : ''}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : <p className="nb-none">Nothing yet. When either of you writes a page, starts a notebook or makes a page a task, it shows here for both of you.</p>}
+          </div>
+        ) : (
+          <>
+            <div className="pad-tools" role="toolbar" aria-label="Notepad tools">
+              {tool('Checklist', () => listify('check'), <><span aria-hidden="true">☐</span>Checklist</>)}
+              {tool('Tick the boxes on these lines', () => { const el = notesEl.current; const a = el?.selectionStart ?? 0; const b = el?.selectionEnd ?? 0; setText(tick(text, a, b), b); }, <span aria-hidden="true">☑</span>)}
+              {tool('Bullets', () => listify('bullet'), <span aria-hidden="true">•</span>)}
+              {tool('Numbered list', () => listify('number'), <span aria-hidden="true">1.</span>)}
+              <span className="pad-sep" aria-hidden="true" />
+              <span className="pad-inks" role="radiogroup" aria-label="Ink">
+                {INKS.map(([k, label]) => (
+                  <button key={k} type="button" role="radio" aria-checked={ink === k} aria-label={label} title={label}
+                    className={`pad-ink ${k}`} onMouseDown={(e) => e.preventDefault()} onClick={() => change({ ink: k })} />
+                ))}
+              </span>
+              <span className="pad-sep" aria-hidden="true" />
+              {tool('Tear off this sheet', tearOff, <><Svg name="trash" size={15} />Tear off</>, { disabled: !text.trim() && pages.length === 1 })}
+              {torn && <button type="button" className="pad-undo" onClick={undoTear}>Sheet torn off · Undo</button>}
+            </div>
+
+
+            <div className="pad-sheet">
+              <div className="pad-rings" aria-hidden="true" />
+              <div className="pad-paper">
+                <span className="pad-date" aria-hidden="true">{padDate()}</span>
+                <input ref={titleEl} className="pad-title" value={title} maxLength={MAX_TASK_TEXT} placeholder="Title…"
+                  aria-label="Title" onChange={(e) => change({ title: e.target.value })}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); notesEl.current?.focus(); } }} />
+                <textarea ref={notesEl} className="pad-notes" value={text} aria-label={`Notes, sheet ${page + 1} of ${pages.length}`} spellCheck
+                  placeholder={page === 0 ? 'Note down anything…\n☐ Tap Checklist for tick boxes\n• or bullets, numbers, another sheet' : 'Keep writing…'}
+                  onChange={(e) => setText(e.target.value)} onKeyDown={onNotesKey} onPointerUp={onPointerUp} />
+              </div>
+              <div className="pad-pages">
+                <button type="button" className="pad-tool" onClick={() => setPage((p) => p - 1)} disabled={page === 0} aria-label="Previous sheet"><Svg name="back" size={16} /></button>
+                <span aria-live="polite">Sheet {page + 1} of {pages.length}</span>
+                <button type="button" className="pad-tool" onClick={() => setPage((p) => p + 1)} disabled={page >= pages.length - 1} aria-label="Next sheet">
+                  <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Svg name="back" size={16} /></span>
+                </button>
+                <button type="button" className="pad-tool" onClick={addSheet} title="Another sheet on this page" disabled={pages.length >= 30}>＋ Sheet</button>
+                <span className={total > MAX_NOTES ? 'pad-count over' : 'pad-count'}>{total ? `${total}/${MAX_NOTES}` : ''}</span>
+              </div>
+            </div>
+
+            <footer className="pad-f">
+              {note.task ? (
+                <>
+                  <span className="pad-done"><Svg name="done" size={16} />This page is a shared task{taskList ? ` on ${taskList.title}` : ''}</span>
+                  <span className="pad-go">
+                    {taskList && onOpenList && <button type="button" className="pad-tool" onClick={() => onOpenList(taskList.id)}>Open its list</button>}
+                    <button type="button" className="pad-add" onClick={newPage}><span aria-hidden="true">＋</span>New page</button>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="pad-in">
+                    <span className="pad-in-l">Save in</span>
+                    <Select value={note.book} onChange={moveTo} label="The notebook it's saved in" placement="top start" className="pad-sel"
+                      options={allBooks.map((b) => ({ value: b.id, label: b.title }))} />
+                  </span>
+                  <span className="pad-go">
+                    <button type="button" className="pad-tool" onClick={() => newPage(note.book)} title="Start another page">＋ New page</button>
+                    <button type="button" className="pad-add" onClick={savePage} disabled={busy} title="Save to the notebook (Ctrl+Enter)">
+                      {busy ? <Spinner aria-hidden="true" /> : <Svg name="book" size={18} />}Save to notebook
+                    </button>
+                  </span>
+                </>
+              )}
+              {err && <p className="pad-err" role="alert">{err}</p>}
+            </footer>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+// A task card's tick box (in the chat and in Shared Tasks)
+function TaskTick({ done, label, disabled, onClick }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Mark not done' : 'Mark done'}: ${label}`}
+      className={done ? 'tk-box on' : 'tk-box'} disabled={disabled} onClick={(e) => { e.stopPropagation(); onClick(); }}
+      title={disabled ? "You can't change tasks on this list" : undefined}>
+      {done && <Svg name="check" size={15} sw={3} />}
+    </button>
+  );
+}
+
+// A shared task in the chat: tick box, the task, its list and who it's for, and when it's due (or when it was done)
+function TaskCard({ card, me, uid, name, onToggle, onOpenList, onOpenTask }) {
+  const { ref, list, task, state } = card;
+  const title = task?.text || ref.text;
+  const done = !!task?.done;
+  const by = task?.updatedBy === uid ? 'you' : (task?.updatedByName || name).split(' ')[0];
+  const listName = list?.title || 'A shared list';
+  if (state === 'gone' || state === 'locked') {
+    return (
+      <div className="tk-card off">
+        <span className="tk-box" aria-hidden="true" />
+        <div className="tk-b">
+          <b>{title}</b>
+          <span className="tk-sub">{state === 'gone' ? 'This task was deleted from its list' : "It's on a list you can't open"}</span>
+        </div>
+      </div>
+    );
+  }
+  const when = task && (done ? (task.updatedAt ? `Done ${clock(toDate(task.updatedAt))}` : 'Done') : dueOf(task));
+  return (
+    <div className={done ? 'tk-card done' : 'tk-card'} data-task={ref.id}>
+      <TaskTick done={done} label={title} disabled={!card.canTick} onClick={() => onToggle(card)} />
+      <div className="tk-b">
+        {(onOpenTask && task) || (onOpenList && list) ? (
+          <button type="button" className="tk-title" aria-haspopup="dialog" onClick={() => (onOpenTask && task ? onOpenTask(ref) : onOpenList(list.id))}
+            title={onOpenTask && task ? 'Open the task' : `Open ${listName}`}>{title}</button>
+        ) : <b className="tk-title">{title}</b>}
+        {task?.notes && <span className="tk-notes">{task.notes}</span>}
+        <span className="tk-sub">{listName} · {done ? `Completed by ${by}` : `For ${me} & ${name}`}</span>
+        {state === 'loading' ? null : (
+          <span className={done ? 'tk-when done' : when ? 'tk-when' : 'tk-when none'}>
+            <Svg name={done ? 'done' : 'clock'} size={14} />{when || 'No date'}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// A task opened from the chat (its card, or Shared tasks): everything about it in a popup over the chat, a sheet from
+// the bottom on phones, the same details and controls as on its list, kept live
+function ChatTaskPopup({ at, byList, lists, user, onOpenList, onClose }) {
+  const toast = useToast();
+  const list = (lists || []).find((l) => l.id === at.listId) || null;
+  const e = byList[at.listId];
+  const t = e?.map?.get(at.id) || null;
+  const close = useRef(null);
+  close.current = () => { document.activeElement?.blur?.(); onClose(); };
+  useEffect(() => {
+    const onKey = (ev) => { if (ev.key === 'Escape' && !inDropdown(ev.target)) { ev.stopPropagation(); close.current(); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  // gone from its list (deleted, or no longer shared): say so and close
+  const gone = e && !e.err && !t;
+  useEffect(() => {
+    if (!gone && !e?.err) return undefined;
+    // give a cached first load a moment to catch up before saying it's gone
+    const tm = setTimeout(() => { toast(gone ? 'That task is no longer on its list' : "You can't open that list", 'info'); onClose(); }, 1500);
+    return () => clearTimeout(tm);
+  }, [gone, !!e?.err]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list || !t) return null;
+  const write = CAN_WRITE.includes(list.role);
+  const run = (p, ok) => p.then(() => ok && toast(ok)).catch((er) => toast(`Not saved: ${friendlyError(er)}`, 'err'));
+  const save = (patch, ok, ...rest) => run(updateTask(list, t, user, patch, ...rest), ok);
+  const on = {
+    toggle: () => save({ done: !t.done }, t.done ? 'Not done yet' : 'Done ✓'),
+    text: (text) => text !== t.text && save({ text }, 'Task renamed'),
+    notes: (notes) => (t.notes || '') !== notes && save({ notes }, 'Notes saved'),
+    location: (location) => (t.location || '') !== location && save({ location }, location ? 'Location saved' : 'Location removed'),
+    steps: (steps) => save(stepsPatch(steps), 'Saved'),
+    due: (due) => save(due ? { due, month: null } : { due: null, start: null, mins: null }, due ? `Due ${dueLabel(due).toLowerCase()}` : 'Due date removed'),
+    until: (until) => (t.until || null) !== until && save({ until: until || null }, until ? `Runs ${rangeLabel(t.due, until).toLowerCase()}` : 'Just the one day now', 'task-due', until || t.due),
+    month: (month) => save(month ? { month, due: null, start: null, mins: null } : { month: null }, month ? `During ${monthLabel(month).toLowerCase()}` : 'Date removed'),
+    rounds: (rounds) => save({ rounds }, 'Saved', 'task-due'),
+    rating: (rating) => save({ rating }, rating ? `Rated ${rating}/10` : 'Rating removed'),
+    schedule: (due, start, mins) => {
+      const patch = { due, start: start || null, mins: start ? mins : null };
+      if ((t.start || null) === patch.start && (t.mins || null) === patch.mins) return;
+      save(patch, start ? 'Time saved' : 'Set to all day');
+    },
+    addLink: (link) => run(addTaskLink(list, t, user, link), 'Link added'),
+    removeLink: (link) => run(removeTaskLink(list, t, user, link), 'Link removed'),
+    archive: () => { close.current(); save({ archived: !t.archived }, t.archived ? 'Task restored' : 'Task archived'); },
+    remove: () => { close.current(); run(deleteTask(list, t, user), 'Task deleted'); },
+  };
+  return (
+    <div className="scrim task-scrim chat-task-scrim" onMouseDown={(ev) => ev.target === ev.currentTarget && close.current()}>
+      <div className="modal task-modal chat-task-modal" role="dialog" aria-modal="true" aria-label={t.text}>
+        <TaskDetails task={t} list={list} write={write} on={on} onClose={() => close.current()}
+          footer={onOpenList ? <button type="button" className="btn block" onClick={() => { close.current(); onOpenList(list.id); }}>Open “{list.title}”</button> : null} />
+      </div>
+    </div>
+  );
+}
+
+// Shared Tasks, beside the conversation: the real tasks on every list we share (and any task put in this chat),
+// open ones soonest first (overdue on top, then dated, then undated), then the ones done most recently
+const RAIL_OPEN = 40;
+function railTasks(byList, sharedLists, cards, lists) {
+  const seen = new Set();
+  const all = [];
+  const add = (c) => {
+    const k = `${c.ref.listId}/${c.ref.id}`;
+    if (seen.has(k) || c.state !== 'ok' || c.task.archived) return;
+    seen.add(k);
+    all.push(c);
+  };
+  for (const l of sharedLists) {
+    const e = byList[l.id];
+    if (!e?.map) continue;
+    for (const t of e.map.values()) add(cardOf({ listId: l.id, id: t.id, text: t.text }, byList, lists));
+  }
+  for (let i = cards.length - 1; i >= 0; i -= 1) add(cards[i]); // tasks put in the chat from other lists
+  const open = all.filter((c) => !c.task.done).sort((a, b) => byDue(a.task, b.task));
+  const done = all.filter((c) => c.task.done).sort((a, b) => ms(b.task.updatedAt) - ms(a.task.updatedAt)).slice(0, 10);
+  const loading = sharedLists.some((l) => !byList[l.id]);
+  return { open, done, loading };
+}
+function TaskRail({ items, me, uid, name, onToggle, onOpenList, onOpenTask, addTo, onAdd, shares, onClose }) {
+  const { open, done, loading } = items;
+  const row = (c) => {
+    const t = c.task;
+    const by = t.updatedBy === uid ? 'You' : (t.updatedByName || name).split(' ')[0];
+    const due = dueOf(t);
+    const late = !t.done && isOverdue(t);
+    return (
+      <li key={`${c.ref.listId}/${c.ref.id}`} className={t.done ? 'tr-card done' : 'tr-card'}>
+        <TaskTick done={!!t.done} label={t.text} disabled={!c.canTick} onClick={() => onToggle(c)} />
+        <div className="tk-b">
+          <button type="button" className="tk-title" aria-haspopup="dialog" onClick={() => (onOpenTask ? onOpenTask(c.ref) : onOpenList?.(c.ref.listId))} title="Open the task">{t.text}</button>
+          <span className="tk-sub">
+            {t.done ? `${by} · ${doneWhen(t)}` : (
+              <>{c.list?.title || 'Shared list'} · <span className={late ? 'tr-due late' : due ? 'tr-due' : ''}>{late ? `Overdue · ${due}` : due || 'No date'}</span></>
+            )}
+          </span>
+        </div>
+      </li>
+    );
+  };
+  return (
+    <aside className="task-rail" aria-label="Shared tasks">
+      <header className="tr-h">
+        <div><h2>Shared Tasks</h2><p>{me} &amp; {name}{shares > 0 && ` · ${shares} shared list${shares > 1 ? 's' : ''}`}</p></div>
+        <span className="tr-count">{loading && !open.length ? '…' : `${open.length} open`}</span>
+        {onClose && <button type="button" className="wa-ic small" onClick={onClose} aria-label="Close shared tasks"><Svg name="close" size={18} /></button>}
+      </header>
+      <div className="tr-body">
+        <h3>Up next</h3>
+        {open.length ? (
+          <>
+            <ul>{open.slice(0, RAIL_OPEN).map(row)}</ul>
+            {open.length > RAIL_OPEN && <p className="tr-none tr-more">And {open.length - RAIL_OPEN} more on your lists.</p>}
+          </>
+        ) : (
+          <p className="tr-none">
+            {loading ? 'Getting your shared tasks…' : !shares ? `Share a list with ${name} and its tasks show up here.` : 'Nothing open on your shared lists. All caught up.'}
+          </p>
+        )}
+        {done.length > 0 && <><h3>Completed</h3><ul>{done.map(row)}</ul></>}
+      </div>
+      <div className="tr-foot">
+        <button type="button" className="tr-add" onClick={onAdd} disabled={!addTo}>
+          <Svg name="addTask" size={18} />{addTo ? `Add to ${addTo.title}` : `Share a list with ${name} first`}
+        </button>
+      </div>
+    </aside>
   );
 }
 
@@ -339,7 +1067,6 @@ function ChatList({ api, user, person, name, active, onOpen, onMarkRead, onInfo,
           </>
         )}
       </div>
-      <p className="chat-list-note"><Svg name="lock" size={12} /> Your private chat. Only the two of you can read it.</p>
     </aside>
   );
 }
@@ -429,9 +1156,78 @@ function StartChat({ user, contacts, back }) {
   );
 }
 
-function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, onJumped, onInfo }) {
+function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, onJumped, onInfo, lists, onOpenList, startTask, rail, nicks }) {
   const toast = useToast();
   const { chat, chatId, other, me, messages, hasMore, loadMore } = api;
+  // the two of us as we've saved each other: me as they saved me, them as I saved them (else first names)
+  const myFirst = nicks?.theirs || nameOf(user).split(' ')[0];
+  const theirFirst = nicks?.mine || name.split(' ')[0];
+
+  // ---- shared tasks: the notepad (+ Task opens it), the list they go on, the cards' live tasks, and All / Tasks only / Unchecked
+  const [pad, setPad] = useState(null); // the notepad, open: { title } to start from, or { view: 'book' } for the Notebook
+  const [railOpen, setRailOpen] = useState(false); // Shared tasks as a drawer (narrower screens)
+  const [openTask, setOpenTask] = useState(null); // a task opened from its card or Shared tasks: { listId, id }
+  useEffect(() => {
+    if (!railOpen) return undefined;
+    const key = (e) => { if (e.key === 'Escape') setRailOpen(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [railOpen]);
+  const [notes, setNotes] = useState(null); // the shared Notebook's pages, newest first
+  useEffect(() => watchNotes(chatId, setNotes, () => setNotes([])), [chatId]);
+  const [books, setBooks] = useState(null); // the notebooks we've started (besides "Our notebook")
+  useEffect(() => watchNotebooks(chatId, setBooks, () => setBooks([])), [chatId]);
+  const [noteLog, setNoteLog] = useState(null); // what each of us did in them
+  useEffect(() => watchNoteLog(chatId, setNoteLog, () => setNoteLog([])), [chatId]);
+  const [show, setShow] = useState('all');
+  const taskLists = useMemo(() => chatListsFor(lists, other), [lists, other]);
+  const [listPick, setListPick] = useState(null);
+  useEffect(() => { try { setListPick(localStorage.getItem(LIST_KEY)); } catch { /* not kept */ } }, []);
+  const addTo = taskLists.find((l) => l.id === listPick) || taskLists.find((l) => /couple/i.test(l.title || '')) || taskLists[0] || null;
+  const pickList = (id) => { setListPick(id); try { localStorage.setItem(LIST_KEY, id); } catch { /* not kept */ } };
+  const byList = useCardTasks(messages, taskLists.map((l) => l.id));
+  const cardFor = (m) => cardOf(m.task, byList, lists);
+  const cards = useMemo(() => (messages || []).filter((m) => m.task && !m.deleted).map(cardFor), [messages, byList, lists]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function toggleTask(c) {
+    if (!c.canTick) return toast("You can't change tasks on that list.", 'info');
+    try { await updateTask(c.list, c.task, user, { done: !c.task.done }); } catch (er) { toast(friendlyError(er), 'err'); }
+    return undefined;
+  }
+  // + Task: open the notepad, starting from whatever is in the message box (it moves across)
+  const openPad = () => {
+    if (!addTo) return toast(`Share a list with ${theirFirst} first, then tasks you add here go on it.`, 'info');
+    const seed = editing ? '' : text.trim();
+    if (seed) { setText(''); lastTyping.current = 0; }
+    setEditing(null);
+    setEmoji(false);
+    setPad({ title: seed });
+    return undefined;
+  };
+  useEffect(() => { if (startTask && addTo && !pad) setPad({ title: '' }); }, [startTask, !!addTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the notepad's Add: the task (title, notes, day) goes on its list first, then its card into the chat
+  // returns the new task ({ listId, id }), which the notebook page keeps; the notepad closes itself once that's saved
+  async function addFromPad({ title, notes: taskNotes, due, listId }) {
+    const list = taskLists.find((l) => l.id === listId) || addTo;
+    if (!list) throw new Error(`Share a list with ${theirFirst} first.`);
+    pickList(list.id);
+    const r = reply ? quoteOf(reply) : null;
+    const id = await addTask(list, user, title, due, taskNotes);
+    setReply(null);
+    try {
+      await sendTaskCard(chatId, user, { listId: list.id, id, text: title }, r);
+    } catch (er) { // it's on the list already: say so, rather than let it be added twice
+      toast(`Added to ${list.title}, but its card didn't reach the chat: ${friendlyError(er)}`, 'err');
+    }
+    if (show !== 'all') setShow('all');
+    return { listId: list.id, id };
+  }
+  // the messages the filter lets through: every one, only task cards, or only cards whose task is still open
+  const shownMessages = useMemo(() => (show === 'all' ? messages : (messages || []).filter((m) => {
+    if (!m.task || m.deleted) return false;
+    if (show === 'tasks') return true;
+    const c = cardOf(m.task, byList, lists);
+    return c.state === 'ok' && !c.task.done;
+  })), [messages, show, byList, lists]);
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 3000);
@@ -759,6 +1555,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
         setReply(null);
         lastTyping.current = 0;
         await sendMessage(chatId, user, v, r);
+        if (show !== 'all') setShow('all');
       }
       setText('');
     } catch (er) {
@@ -793,7 +1590,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   const rows = useMemo(() => {
     const out = [];
     let prev = null;
-    for (const m of messages || []) {
+    for (const m of shownMessages || []) {
       const d = toDate(m.createdAt);
       if (!prev || dayKey(toDate(prev.createdAt)) !== dayKey(d)) out.push({ day: dayLabel(d), key: `d-${m.id}` });
       const first = !prev || prev.from !== m.from || ms(m.createdAt) - ms(prev.createdAt) > GROUP_MS
@@ -804,7 +1601,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     // the last of a group carries the avatar and the footer (time, ticks)
     out.forEach((r, i) => { if (r.m) { const next = out.slice(i + 1).find((x) => x.m); r.last = !next || next.first; } });
     return out;
-  }, [messages]);
+  }, [shownMessages]);
 
   const byId = useMemo(() => new Map((messages || []).map((m) => [m.id, m])), [messages]);
   const status = typing ? 'typing…' : seenLabel(person);
@@ -824,7 +1621,19 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     if (sc && atBottom.current) sc.scrollTop = sc.scrollHeight;
   }, [text, rec, reply, editing]);
 
+  const railProps = {
+    items: railTasks(byList, taskLists, cards, lists), shares: taskLists.length, me: myFirst, uid: user.uid, name: theirFirst,
+    onToggle: toggleTask, onOpenList, onOpenTask: (r) => { setRailOpen(false); setOpenTask(r); }, addTo, onAdd: openPad,
+  };
+  const filters = (
+    <span className="chat-filters" role="group" aria-label="Show messages">
+      {[['all', 'All'], ['tasks', 'Tasks only'], ['open', 'Unchecked']].map(([k, label]) => (
+        <button key={k} type="button" className="wa-chip" aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>
+      ))}
+    </span>
+  );
   return (
+    <>
     <div className="chat-conv">
       <header className="chat-h">
         {showBack && (
@@ -834,9 +1643,12 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
           <Avatar person={{ email: other, displayName: name, photoURL: person?.photoURL || '' }} size={40} title={false} />
           <span className="chat-h-b">
             <b>{name}</b>
-            <span className={typing ? 'chat-status typing' : 'chat-status'}>{status || 'tap here for contact info'}</span>
+            <span className={typing ? 'chat-status typing' : 'chat-status'}>
+              {typing ? status : `${status ? `${status.charAt(0).toUpperCase()}${status.slice(1)} · ` : ''}Private partner space`}
+            </span>
           </span>
         </button>
+        {filters}
         <span className="wa-icons">
           {calls && (
             <>
@@ -846,10 +1658,17 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
                 aria-label={`Voice call ${name}`} title="Voice call"><CallIcon name="phone" size={21} /></button>
             </>
           )}
-          <button type="button" className={finding ? 'wa-ic on' : 'wa-ic'} onClick={() => (finding ? closeFind() : setFinding(true))}
+          {/* Shared tasks: a drawer wherever the panel beside the chat doesn't fit (or isn't there) */}
+          <button type="button" className={['wa-ic hide-xs tasks-btn', rail && 'rail-on', railOpen && 'on'].filter(Boolean).join(' ')}
+            onClick={() => setRailOpen((o) => !o)} aria-label="Shared tasks" aria-expanded={railOpen} title="Shared tasks"><Svg name="addTask" /></button>
+          <button type="button" className={pad?.view === 'book' ? 'wa-ic hide-xs on' : 'wa-ic hide-xs'} onClick={() => setPad({ view: 'book' })}
+            aria-label="Notebooks" title={`Notebooks${notes?.length ? ` · ${notes.length} page${notes.length === 1 ? '' : 's'}` : ''}`}><Svg name="book" /></button>
+          <button type="button" className={finding ? 'wa-ic hide-xs on' : 'wa-ic hide-xs'} onClick={() => (finding ? closeFind() : setFinding(true))}
             aria-label="Search messages" title="Search messages"><Svg name="search" /></button>
           <DotsMenu label="Chat menu" items={[
             { label: 'Contact info', onClick: onInfo },
+            { label: 'Shared tasks', onClick: () => setRailOpen(true) },
+            { label: 'Notebooks', onClick: () => setPad({ view: 'book' }) },
             { label: 'Search messages', onClick: () => setFinding(true) },
           ]} />
         </span>
@@ -884,8 +1703,14 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             <Bubble key={r.key} m={r.m} first={r.first} last={r.last} mine={r.m.from === me} name={name} me={me}
               who={r.m.from === me ? { email: me, displayName: nameOf(user), photoURL: user.photoURL || '' } : { email: other, displayName: name, photoURL: person?.photoURL || '' }}
               tick={tickState(r.m, theirDelivered, theirRead)} q={finding ? fq : ''} quoted={r.m.reply ? byId.get(r.m.reply.id) : null} calls={calls} current={current === r.m.id}
-              onMenu={(x, y) => setMenu({ id: r.m.id, x, y })} onReply={() => startReply(r.m)} onJump={jump} />
+              onMenu={(x, y) => setMenu({ id: r.m.id, x, y })} onReply={() => startReply(r.m)} onJump={jump}
+              card={r.m.task && !r.m.deleted ? (
+                <TaskCard card={cardFor(r.m)} me={myFirst} uid={user.uid} name={theirFirst} onToggle={toggleTask} onOpenList={onOpenList} onOpenTask={setOpenTask} />
+              ) : null} />
           )))}
+          {show !== 'all' && messages && !rows.length && (
+            <p className="chat-empty">{show === 'open' && cards.length ? 'Every task in this chat is ticked off.' : 'No shared tasks in this chat yet. Turn on + Task to add one.'}</p>
+          )}
           {/* their typing: a status marker under the last message, the words shimmering */}
           {typing && (
             <div className="chat-typing" role="status">
@@ -907,8 +1732,11 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
               {mine.isFav(menuMsg.sticker) ? 'Remove from favourites' : 'Add to favourites'}
             </button>
           )}
-          {!menuMsg.deleted && !menuMsg.audio && !menuMsg.sticker && !menuMsg.call && <button type="button" role="menuitem" onClick={() => copy(menuMsg)}>Copy</button>}
-          {menuMsg.from === me && !menuMsg.deleted && !menuMsg.audio && !menuMsg.sticker && !menuMsg.call && Date.now() - ms(menuMsg.createdAt) < EDIT_MINS * 60000 && (
+          {!menuMsg.deleted && menuMsg.task && onOpenList && (lists || []).some((l) => l.id === menuMsg.task.listId) && (
+            <button type="button" role="menuitem" onClick={() => { setMenu(null); onOpenList(menuMsg.task.listId); }}>Open its list</button>
+          )}
+          {!menuMsg.deleted && !menuMsg.audio && !menuMsg.sticker && !menuMsg.call && !menuMsg.task && <button type="button" role="menuitem" onClick={() => copy(menuMsg)}>Copy</button>}
+          {menuMsg.from === me && !menuMsg.deleted && !menuMsg.audio && !menuMsg.sticker && !menuMsg.call && !menuMsg.task && Date.now() - ms(menuMsg.createdAt) < EDIT_MINS * 60000 && (
             <button type="button" role="menuitem" onClick={() => startEdit(menuMsg)}>Edit</button>
           )}
           {menuMsg.from === me && !menuMsg.deleted && (confirmDel === menuMsg.id ? (
@@ -943,9 +1771,12 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
               </div>
             ) : (
               <>
+                <button type="button" className="task-chip" aria-pressed={!!pad} aria-haspopup="dialog" onClick={openPad} disabled={!!editing}
+                  title="Add a shared task (opens the notepad)"><Svg name="addTask" size={17} /><span>Task</span></button>
                 <button type="button" className={emoji ? 'wa-ic on' : 'wa-ic'} onClick={() => setEmoji((o) => !o)}
-                  aria-label={emoji ? 'Close emoji' : 'Emoji'} aria-expanded={emoji} title="Emoji"><Svg name="smile" size={22} /></button>
-                <textarea ref={input} className="chat-in" rows={1} value={text} maxLength={MAX_MESSAGE} placeholder="Type a message"
+                  aria-label={emoji ? 'Close emoji' : 'Emoji'} aria-expanded={emoji} title="Emoji and stickers"><Svg name="smile" size={22} /></button>
+                <textarea ref={input} className="chat-in" rows={1} value={text} maxLength={MAX_MESSAGE}
+                  placeholder={editing ? 'Edit your message' : 'Type a message…'}
                   aria-label="Message" enterKeyHint={coarse.current ? 'enter' : 'send'}
                   onChange={(e) => onType(e.target.value)}
                   onBlur={() => { if (lastTyping.current) { lastTyping.current = 0; setTyping(chatId, user, false).catch(() => {}); } }}
@@ -953,28 +1784,46 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
                     if (e.key === 'Enter' && !e.shiftKey && !coarse.current) { e.preventDefault(); submit(); }
                     if (e.key === 'Escape') { if (emoji) setEmoji(false); else if (reply || editing) cancelBar(); }
                   }} />
+                <button type="button" className="wa-ic" onClick={startRec} disabled={sending}
+                  aria-label="Record a voice note" title="Record a voice note"><Svg name="mic" size={21} /></button>
               </>
             )}
           </div>
           {rec ? (
             <button type="button" className="chat-send" onClick={() => stopRec(false)} aria-label="Send voice note" title="Send voice note">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
+              <Svg name="arrowUp" size={21} sw={2.4} />
             </button>
-          ) : empty ? (
-            <button type="button" className="chat-send" onClick={startRec} disabled={sending}
-              aria-label="Record a voice note" title="Record a voice note"><Svg name="mic" size={22} /></button>
           ) : (
-            <button type="submit" className="chat-send" disabled={sending} aria-label={editing ? 'Save' : 'Send'}>
-              {editing ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
-              )}
+            <button type="submit" className="chat-send" disabled={sending || empty}
+              aria-label={editing ? 'Save' : 'Send'} title={editing ? 'Save' : 'Send'}>
+              <Svg name={editing ? 'check' : 'arrowUp'} size={21} sw={2.4} />
             </button>
           )}
         </div>
+        {/* under the box: Add shared task (opens the notepad) */}
+        {!rec && !editing && (
+          <div className="chat-under">
+            <button type="button" className="cu-add" onClick={openPad} aria-haspopup="dialog">
+              <Svg name="addBox" size={16} />Add shared task
+            </button>
+          </div>
+        )}
       </form>
+      {pad && (
+        <TaskNotepad start={pad} notes={notes} books={books} log={noteLog} chatId={chatId} user={user} onOpenList={onOpenList} lists={taskLists} listId={addTo?.id} me={myFirst} name={theirFirst} reply={reply}
+          replyName={reply ? (reply.from === me ? 'You' : name) : ''} onClose={() => setPad(null)} onAdd={addFromPad} />
+      )}
+      {openTask && (
+        <ChatTaskPopup at={openTask} byList={byList} lists={lists} user={user} onOpenList={onOpenList} onClose={() => setOpenTask(null)} />
+      )}
+      {railOpen && (
+        <div className="rail-drawer" role="presentation" onPointerDown={(e) => { if (e.target === e.currentTarget) setRailOpen(false); }}>
+          <TaskRail {...railProps} onAdd={() => { setRailOpen(false); openPad(); }} onClose={() => setRailOpen(false)} />
+        </div>
+      )}
     </div>
+    {rail && <TaskRail {...railProps} />}
+    </>
   );
 }
 
@@ -1040,7 +1889,7 @@ function VoiceNote({ audio }) {
 
 // One message. Long-press (phones) or the ⌄ (computers) for Reply / Copy / Edit / Delete; swipe right to reply.
 // q: the in-chat search (matches highlighted) · current: the match being shown
-function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted, calls, onMenu, onReply, onJump }) {
+function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted, calls, onMenu, onReply, onJump, card }) {
   const d = toDate(m.createdAt);
   const press = useRef(null);
   const [dx, setDx] = useState(0);
@@ -1076,7 +1925,7 @@ function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted,
       className={['cm', mine ? 'cm-mine' : 'cm-theirs', first && 'cm-first', last && 'cm-last', current && 'cm-current'].filter(Boolean).join(' ')}>
       <div className="cm-av">{last && <Avatar person={who} size={28} title={false} />}</div>
       <div className="cm-col">
-        <div className={['cm-b', big && 'cm-big', sticker && 'cm-sticker', m.deleted && 'cm-deleted'].filter(Boolean).join(' ')}
+        <div className={['cm-b', big && 'cm-big', sticker && 'cm-sticker', card && 'cm-task', m.deleted && 'cm-deleted'].filter(Boolean).join(' ')}
           title={clock(d)}
           style={dx ? { transform: `translateX(${dx}px)` } : undefined}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
@@ -1094,6 +1943,8 @@ function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted,
             <span className="cm-t">🚫 {mine ? 'You deleted this message' : 'This message was deleted'}</span>
           ) : m.call ? (
             <CallLine c={m.call} mine={mine} calls={calls} />
+          ) : card ? (
+            card
           ) : sticker ? (
             <img className="cm-stk" src={stickerSrc(m.sticker)} alt={stickerLabel(m.sticker)} width={160} height={160} draggable={false} />
           ) : m.audio ? (
@@ -1168,5 +2019,174 @@ export function ChatIcon({ size = 18 }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
     </svg>
+  );
+}
+
+// The Notebooks page (sidebar → Notebooks), laid out like Love letters: every notebook the two of you share, each
+// with its pages as paper cards, newest first, and what each of you did lately. A page opens in the same notepad
+// as in the chat (and Add task there puts its card in the chat too).
+export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat, onOpenList }) {
+  const toast = useToast();
+  const { chatId, other } = api;
+  const [notes, setNotes] = useState(null);
+  const [books, setBooks] = useState(null);
+  const [log, setLog] = useState(null);
+  useEffect(() => (chatId ? watchNotes(chatId, setNotes, () => setNotes([])) : undefined), [chatId]);
+  useEffect(() => (chatId ? watchNotebooks(chatId, setBooks, () => setBooks([])) : undefined), [chatId]);
+  useEffect(() => (chatId ? watchNoteLog(chatId, setLog, () => setLog([])) : undefined), [chatId]);
+  const [pad, setPad] = useState(null);
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+
+  const taskLists = useMemo(() => chatListsFor(lists, other), [lists, other]);
+  const [listPick, setListPick] = useState(null);
+  useEffect(() => { try { setListPick(localStorage.getItem(LIST_KEY)); } catch { /* not kept */ } }, []);
+  const addTo = taskLists.find((l) => l.id === listPick) || taskLists.find((l) => /couple/i.test(l.title || '')) || taskLists[0] || null;
+
+  if (api.chat === undefined) return <div className="board-wrap"><Loading variant="page" hint="Opening your notebooks" /></div>;
+  const name = nicks?.mine || nickOf(other) || api.chat?.names?.[other] || (other || '').split('@')[0];
+  const theirFirst = (name || '').split(' ')[0];
+  const myFirst = nicks?.theirs || nameOf(user).split(' ')[0];
+
+  if (!api.chat) {
+    return (
+      <div className="board-wrap letters-wrap nbp">
+        <header className="bar"><div className="bar-left"><h1>Notebooks</h1>
+          <div className="meta">Notebooks are shared in your private chat.</div></div></header>
+        <div className="page-body">
+          <p className="muted letters-empty">Start your chat first; then the two of you can write in shared notebooks.</p>
+          <button type="button" className="btn primary" onClick={onOpenChat}>Open Chat</button>
+        </div>
+      </div>
+    );
+  }
+
+  async function addFromPad({ title, notes: taskNotes, due, listId }) {
+    const list = taskLists.find((l) => l.id === listId) || addTo;
+    if (!list) throw new Error(`Share a list with ${theirFirst} first.`);
+    setListPick(list.id);
+    try { localStorage.setItem(LIST_KEY, list.id); } catch { /* not kept */ }
+    const id = await addTask(list, user, title, due, taskNotes);
+    try {
+      await sendTaskCard(chatId, user, { listId: list.id, id, text: title });
+    } catch (er) {
+      toast(`Added to ${list.title}, but its card didn't reach the chat: ${friendlyError(er)}`, 'err');
+    }
+    return { listId: list.id, id };
+  }
+
+  const allBooks = [{ id: MAIN_BOOK, title: MAIN_TITLE, color: 'mint' }, ...(books || [])];
+  const textOf = (n) => (n.pages || []).join('\n').trim();
+  const matches = (n) => !q || (n.title || '').toLowerCase().includes(q) || textOf(n).toLowerCase().includes(q);
+  const shown = (notes || []).filter(matches);
+  const me = emailOf(user);
+  const whoOf = (email, whoName) => (email === me ? 'You' : (whoName || theirFirst).split(' ')[0]);
+  const loading = notes === null || books === null;
+
+  const card = (n) => {
+    const body = textOf(n);
+    const when = n.updatedAt ? toDate(n.updatedAt) : null;
+    return (
+      <article key={n.id} className={`nb-page ink-${n.ink || 'blue'}`}>
+        <button type="button" className="nb-open" onClick={() => setPad({ noteId: n.id, bookId: bookOfNote(n) })}
+          aria-label={`Open ${n.title || 'untitled page'}`}>
+          <span className="nb-date">{when ? padDate(when) : ''}</span>
+          <b className="nb-title">{n.title || body.split('\n')[0] || 'Untitled'}</b>
+          <span className="nb-body">{n.title ? body : body.split('\n').slice(1).join('\n')}</span>
+        </button>
+        <footer className="nb-f">
+          <span>{whoOf(n.updatedBy, n.updatedByName)}{when ? ` · ${dayLabel(when)}` : ''}</span>
+          {n.task && <span className="nb-task" title="It's a shared task"><Svg name="check" size={12} sw={3} />Task</span>}
+        </footer>
+      </article>
+    );
+  };
+
+  return (
+    <div className="board-wrap letters-wrap nbp">
+      <header className="bar">
+        <div className="bar-left">
+          <h1>Notebooks</h1>
+          <div className="meta">Shared by {myFirst} &amp; {theirFirst}. You both see every page, and what each of you did.</div>
+        </div>
+        <div className="bar-right">
+          <button className="btn" type="button" onClick={() => setPad({ view: 'book' })}>
+            <Svg name="book" size={16} />All notebooks
+          </button>
+          <button className="btn primary" type="button" onClick={() => setPad({ title: '' })}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            New page
+          </button>
+        </div>
+      </header>
+
+      <div className="page-body">
+        {(notes || []).length > 0 && (
+          <div className="letters-tools">
+            <label className="nbp-search">
+              <Svg name="search" size={16} />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search pages" aria-label="Search pages" />
+            </label>
+          </div>
+        )}
+        {loading && <Loading variant="inline" />}
+        {q && !shown.length && <p className="muted letters-empty">No page matches “{query.trim()}”.</p>}
+
+        {!loading && allBooks.map((b) => {
+          const ps = shown.filter((n) => bookOfNote(n) === b.id);
+          if (q && !ps.length) return null;
+          return (
+            <section key={b.id} className={`letters-sec nbp-sec c-${b.color || 'mint'}`} aria-label={b.title}>
+              <h2 className="letters-h">
+                <span className="nb-dot" aria-hidden="true" />
+                <button type="button" className="nbp-book" onClick={() => setPad({ view: 'pages', bookId: b.id })}>{b.title}</button>
+                <span className="count">{ps.length}</span>
+                {b.id !== MAIN_BOOK && <span className="nbp-by">started by {whoOf(b.createdBy, b.createdByName)}</span>}
+              </h2>
+              <div className="nb-grid">
+                {!q && (
+                  <button type="button" className="nb-new" onClick={() => setPad({ title: '', bookId: b.id })}>
+                    <span aria-hidden="true">＋</span>{ps.length ? 'New page' : 'Write the first page'}
+                  </button>
+                )}
+                {ps.map(card)}
+              </div>
+            </section>
+          );
+        })}
+
+        {!q && !loading && (
+          <section className="letters-sec" aria-label="Activity">
+            <h2 className="letters-h">Activity <span className="count">{(log || []).length}</span>
+              {(log || []).length > 6 && <button type="button" className="nbp-book nbp-more" onClick={() => setPad({ view: 'log' })}>See all</button>}
+            </h2>
+            {(log || []).length ? (
+              <ol className="nb-log">
+                {log.slice(0, 6).map((l) => {
+                  const when = l.at ? toDate(l.at) : null;
+                  return (
+                    <li key={l.id} className={l.who === me ? 'mine' : ''}>
+                      <span className={`nb-log-ic k-${l.kind}`} aria-hidden="true">
+                        <Svg name={l.kind === 'page-task' ? 'check' : l.kind.endsWith('tear') || l.kind.endsWith('delete') ? 'trash' : 'book'} size={14} sw={l.kind === 'page-task' ? 3 : 2} />
+                      </span>
+                      <span className="nb-log-t"><b>{whoOf(l.who, l.whoName)}</b> {(LOG_TEXT[l.kind] || (() => 'did something'))(l)}</span>
+                      <span className="nb-log-when">{when ? `${dayLabel(when) === 'Today' ? '' : `${dayLabel(when)} · `}${clock(when)}` : ''}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : <p className="muted letters-empty">When either of you writes a page or starts a notebook, it shows here.</p>}
+          </section>
+        )}
+      </div>
+
+      {pad && (
+        <div className="chat-shell nbp-pad">
+        <TaskNotepad start={pad} notes={notes} books={books} log={log} chatId={chatId} user={user} onOpenList={onOpenList}
+          lists={taskLists} listId={addTo?.id} me={myFirst} name={theirFirst} reply={null} replyName=""
+          onClose={() => setPad(null)} onAdd={addFromPad} />
+        </div>
+      )}
+    </div>
   );
 }

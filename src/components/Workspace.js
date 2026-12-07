@@ -45,7 +45,7 @@ import { pausePush, refreshPush } from '@/lib/push';
 import { Avatar, colorFor, displayName, nickOf, setNickname, toDate } from '@/lib/people';
 import Board from './Board';
 import Unplaced from './Unplaced';
-import Chat from './Chat';
+import Chat, { NotebooksPage } from './Chat';
 import { useChat } from '@/lib/useChat';
 import { useAlarms } from '@/lib/useAlarms';
 import { AlarmProvider, AlarmScreen } from './Alarm';
@@ -82,7 +82,7 @@ export default function Workspace(props) {
 function initialView() {
   const q = new URLSearchParams(window.location.search);
   if (q.get('chat') === '1') return 'chat'; // opened from a chat message's device notification
-  if (['calendar', 'notifications', 'letters', 'music', 'chat', 'partner'].includes(q.get('view'))) return q.get('view');
+  if (['calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(q.get('view'))) return q.get('view');
   return q.get('view') === 'board' || !q.get('list') ? 'board' : 'list';
 }
 
@@ -351,7 +351,7 @@ function WorkspaceInner({ user }) {
     url.searchParams.delete('answer');
     url.searchParams.delete('alarm'); // an alarm's notification (useAlarms reads them on the first render)
     url.searchParams.delete('alarmDo');
-    if (['board', 'calendar', 'notifications', 'letters', 'music', 'chat', 'partner'].includes(view)) url.searchParams.set('view', view);
+    if (['board', 'calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(view)) url.searchParams.set('view', view);
     else url.searchParams.delete('view');
     const n = nav.current;
     const moved = n.ready && !n.popping && (view !== n.view || (view === 'list' && activeId !== n.list && n.list));
@@ -487,7 +487,7 @@ function WorkspaceInner({ user }) {
   const active = lists?.find((l) => l.id === activeId) || null;
   // the ‹ back link above an open list's (or letter's) name: named after the page Back returns to,
   // or the page it belongs to when it was opened straight from a link
-  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', chat: 'Chat', music: 'Music', notifications: 'Notifications', partner: 'Partner' };
+  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', notebooks: 'Notebooks', chat: 'Chat', music: 'Music', notifications: 'Notifications', partner: 'Partner' };
   const backLabel = active?.kind === 'letter' ? 'Love letters' // a letter always goes back to the Love letters page
     : PAGE_NAMES[backFrom] || (backFrom === 'list' ? 'Back' : 'My List');
   const back = { label: backLabel, onClick: goBack };
@@ -619,6 +619,11 @@ function WorkspaceInner({ user }) {
                 <Icon name="heart" /><span className="lbl">Love letters</span>
                 {letters.length > 0 && <span className="count">{letters.filter((l) => !l.archived).length}</span>}
               </button>
+              <button type="button" className={view === 'notebooks' ? 'nav-i on' : 'nav-i'} title="Notebooks"
+                aria-current={view === 'notebooks' ? 'page' : undefined}
+                onClick={() => { setView('notebooks'); setMenuOpen(false); }}>
+                <Icon name="book" /><span className="lbl">Notebooks</span>
+              </button>
               <button type="button" className={view === 'chat' ? 'nav-i on' : 'nav-i'} title="Chat"
                 aria-current={view === 'chat' ? 'page' : undefined}
                 onClick={() => { setView('chat'); setMenuOpen(false); }}>
@@ -692,12 +697,16 @@ function WorkspaceInner({ user }) {
           <Calendar lists={calLists} byList={allTasks} user={user} onOpen={pick}
             shares={calShares} withMe={calsWithMe} contacts={contacts} />
         ) : view === 'chat' ? (
-          <Chat api={chatApi} calls={callApi} user={user} contacts={contacts} back={back} lists={lists || []} onOpenList={pick} />
+          <Chat api={chatApi} calls={callApi} user={user} contacts={contacts} back={back} lists={lists || []} onOpenList={pick}
+            nicks={partner && chatApi.other === partner.email ? partnerApiNick : null} />
         ) : view === 'music' ? (
           <Music user={user} music={music} nowPlaying={nowPlaying || ''}
             partner={partner ? { name: partnerFirst, music: partnerMusic } : null} />
         ) : view === 'partner' ? (
           <Partner user={user} api={partnerApi} contacts={contacts} nick={partnerApiNick} />
+        ) : view === 'notebooks' ? (
+          <NotebooksPage api={chatApi} user={user} lists={lists || []} onOpenList={pick} onOpenChat={() => setView('chat')}
+            nicks={partner && chatApi.other === partner.email ? partnerApiNick : null} />
         ) : view === 'letters' ? (
           <Letters letters={letters} contacts={contacts} favorites={favorites} actions={actions} onOpen={pick} me={email}
             onNew={() => setCreating('letter')} />
@@ -839,6 +848,7 @@ const ICONS = {
   heart: <path d="M12 20s-7-4.4-9-8.8C1.6 8 3.6 4.5 7 4.5c2 0 3.4 1.1 5 2.8 1.6-1.7 3-2.8 5-2.8 3.4 0 5.4 3.5 4 6.7C19 15.6 12 20 12 20z" />,
   bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
   chat: <><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z" /></>,
+  book: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6M9 10.5h6" /></>,
   music: <><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></>,
   pencil: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   partner: <><circle cx="8" cy="8" r="3" /><circle cx="16" cy="8" r="3" /><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0" /></>,

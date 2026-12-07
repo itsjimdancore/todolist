@@ -576,13 +576,25 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/chats/$(chatId)/calls/$(d.call.callId))
             && get(/databases/$(database)/documents/chats/$(chatId)/calls/$(d.call.callId)).data.from == myEmail());
         }
+        // a shared task's card: { listId, id, text } of a task that exists on its list (the card shows the live task,
+        // and only people who can open that list see it). It's the whole message, like a sticker.
+        function validTaskCard(d) {
+          return !('task' in d) || (d.task is map && d.task.keys().hasOnly(['listId', 'id', 'text'])
+            && d.task.keys().hasAll(['listId', 'id', 'text'])
+            && d.task.listId is string && d.task.listId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.task.id is string && d.task.id.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.task.text is string && d.task.text.size() >= 1 && d.task.text.size() <= 300
+            && d.text == '' && !('audio' in d) && !('sticker' in d) && !('call' in d)
+            && exists(/databases/$(database)/documents/lists/$(d.task.listId)/tasks/$(d.task.id)));
+        }
         allow read: if inChat();
         allow create: if inChat()
-          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'reply', 'audio', 'sticker', 'call'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'reply', 'audio', 'sticker', 'call', 'task'])
           && request.resource.data.from == myEmail()
           && request.resource.data.text is string && request.resource.data.text.size() <= 4000
           && (request.resource.data.text.size() >= 1 || 'audio' in request.resource.data || 'sticker' in request.resource.data
-            || 'call' in request.resource.data)
+            || 'call' in request.resource.data || 'task' in request.resource.data)
+          && validTaskCard(request.resource.data)
           // a sticker is the whole message: no text or audio with it
           && (!('sticker' in request.resource.data) || (request.resource.data.text == '' && !('audio' in request.resource.data)))
           && request.resource.data.createdAt == request.time
@@ -594,17 +606,77 @@ service cloud.firestore {
         // (it stays as "This message was deleted")
         allow update: if inChat() && resource.data.from == myEmail() && resource.data.get('deleted', false) == false && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
-            && !('audio' in resource.data) && !('sticker' in resource.data) && !('call' in resource.data)
+            && !('audio' in resource.data) && !('sticker' in resource.data) && !('call' in resource.data) && !('task' in resource.data)
             && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 4000
             && request.resource.data.editedAt == request.time
             && request.time < resource.data.createdAt + duration.value(3, 'h'))
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted', 'reply', 'editedAt', 'audio', 'sticker', 'call'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted', 'reply', 'editedAt', 'audio', 'sticker', 'call', 'task'])
             && request.resource.data.deleted == true && request.resource.data.text == ''
             && !('reply' in request.resource.data) && !('editedAt' in request.resource.data)
             && !('audio' in request.resource.data) && !('sticker' in request.resource.data)
-            && !('call' in request.resource.data))
+            && !('call' in request.resource.data) && !('task' in request.resource.data))
         );
         allow delete: if false;
+      }
+
+      // chats/{chatId}/notes/{noteId}: the chat's shared notebook. Each page is a notepad sheet either of the two can
+      // write in: { title, pages: [text of each sheet], ink, who wrote it and when, task: { listId, id } once it's a task }.
+      // Either can tear one out (delete it).
+      match /notes/{noteId} {
+        function inThisChat() { return hasEmail() && myEmail() in get(/databases/$(database)/documents/chats/$(chatId)).data.members; }
+        function validNote(d) {
+          return d.keys().hasOnly(['title', 'pages', 'ink', 'book', 'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByName', 'task'])
+            && d.title is string && d.title.size() <= 300
+            && (!('book' in d) || (d.book is string && d.book.matches('^[A-Za-z0-9_-]{1,128}$')))
+            && d.pages is list && d.pages.size() >= 1 && d.pages.size() <= 30
+            && d.ink in ['blue', 'black', 'red']
+            && d.createdBy is string && d.createdByName is string && d.createdByName.size() <= 120
+            && d.updatedAt == request.time && d.updatedBy == myEmail()
+            && d.updatedByName is string && d.updatedByName.size() <= 120
+            && (!('task' in d) || (d.task is map && d.task.keys().hasOnly(['listId', 'id']) && d.task.keys().hasAll(['listId', 'id'])
+              && d.task.listId is string && d.task.listId.size() <= 128 && d.task.id is string && d.task.id.size() <= 128));
+        }
+        allow read: if inThisChat();
+        allow create: if inThisChat() && validNote(request.resource.data)
+          && request.resource.data.createdBy == myEmail() && request.resource.data.createdAt == request.time;
+        allow update: if inThisChat() && validNote(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if inThisChat();
+      }
+
+      // chats/{chatId}/notebooks/{bookId}: the notebooks the two of you have started ({ title, color, who and when }).
+      // A page with no book (or book 'main') is in "Our notebook", which every chat has. Either of you can throw one away.
+      match /notebooks/{bookId} {
+        function inBookChat() { return hasEmail() && myEmail() in get(/databases/$(database)/documents/chats/$(chatId)).data.members; }
+        function validBook(d) {
+          return d.keys().hasOnly(['title', 'color', 'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByName'])
+            && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
+            && d.color in ['mint', 'amber', 'rose', 'sky', 'violet', 'sand']
+            && d.createdBy is string && d.createdByName is string && d.createdByName.size() <= 120
+            && d.updatedAt == request.time && d.updatedBy == myEmail() && d.updatedByName is string && d.updatedByName.size() <= 120;
+        }
+        allow read: if inBookChat();
+        allow create: if bookId != 'main' && inBookChat() && validBook(request.resource.data)
+          && request.resource.data.createdBy == myEmail() && request.resource.data.createdAt == request.time;
+        allow update: if inBookChat() && validBook(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if inBookChat();
+      }
+
+      // chats/{chatId}/noteLog/{id}: what each of you did in the notebooks, for both to see. Written once, by the one who
+      // did it, and never changed.
+      match /noteLog/{logId} {
+        function inLogChat() { return hasEmail() && myEmail() in get(/databases/$(database)/documents/chats/$(chatId)).data.members; }
+        allow read: if inLogChat();
+        allow create: if inLogChat()
+          && request.resource.data.keys().hasOnly(['kind', 'book', 'page', 'who', 'whoName', 'at'])
+          && request.resource.data.kind in ['book-new', 'book-delete', 'page-new', 'page-edit', 'page-task', 'page-tear']
+          && request.resource.data.book is string && request.resource.data.book.size() <= 80
+          && request.resource.data.page is string && request.resource.data.page.size() <= 300
+          && request.resource.data.who == myEmail()
+          && request.resource.data.whoName is string && request.resource.data.whoName.size() <= 120
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
       }
 
       // ---------- voice and video calls (WebRTC) ----------

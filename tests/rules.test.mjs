@@ -747,6 +747,155 @@ describe('chat messages', () => {
       await assertSucceeds(updateDoc(msg('s19'), { text: '', deleted: true, sticker: deleteField() }));
     });
   });
+
+  describe('the shared notebook', () => {
+    const note = (who, id) => doc(as(who), 'chats', CHAT, 'notes', id);
+    const page = (who, over = {}) => ({
+      title: 'Brunch plan', pages: ['☐ book a table'], ink: 'blue',
+      createdBy: people[who].email, createdByName: 'W', createdAt: serverTimestamp(),
+      updatedBy: people[who].email, updatedByName: 'W', updatedAt: serverTimestamp(), ...over,
+    });
+    const seedChat = () => env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'chats', CHAT), { members: [people.writer.email, people.reader.email] }));
+
+    test('either of the two can write a page, read it and keep writing in it', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(note('writer', 'n1'), page('writer')));
+      await assertSucceeds(getDoc(note('reader', 'n1')));
+      await assertSucceeds(updateDoc(note('reader', 'n1'), { pages: ['☑ book a table', 'p2'], ink: 'red',
+        updatedBy: people.reader.email, updatedByName: 'R', updatedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(note('writer', 'n1'), { task: { listId: 'l1', id: 't1' },
+        updatedBy: people.writer.email, updatedByName: 'J', updatedAt: serverTimestamp() }));
+    });
+    test('a stranger cannot read or write in it', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(note('writer', 'n2'), page('writer')));
+      await assertFails(getDoc(note('stranger', 'n2')));
+      await assertFails(setDoc(note('stranger', 'n3'), page('stranger')));
+      await assertFails(deleteDoc(note('stranger', 'n2')));
+    });
+    test('the page is checked', async () => {
+      await seedChat();
+      await assertFails(setDoc(note('writer', 'n4'), page('writer', { createdBy: people.reader.email }))); // as someone else
+      await assertFails(setDoc(note('writer', 'n5'), page('writer', { updatedBy: people.reader.email })));
+      await assertFails(setDoc(note('writer', 'n6'), page('writer', { ink: 'green' })));
+      await assertFails(setDoc(note('writer', 'n7'), page('writer', { pages: [] })));
+      await assertFails(setDoc(note('writer', 'n8'), page('writer', { pages: Array(31).fill('x') })));
+      await assertFails(setDoc(note('writer', 'n9'), page('writer', { title: 'a'.repeat(301) })));
+      await assertFails(setDoc(note('writer', 'n10'), page('writer', { extra: 1 })));
+      await assertFails(setDoc(note('writer', 'n11'), page('writer', { task: { listId: 'l1' } })));
+    });
+    test('who started it and when stay as they were', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(note('writer', 'n12'), page('writer')));
+      await assertFails(updateDoc(note('reader', 'n12'), { createdBy: people.reader.email,
+        updatedBy: people.reader.email, updatedByName: 'R', updatedAt: serverTimestamp() }));
+    });
+    test('either can tear a page out', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(note('writer', 'n13'), page('writer')));
+      await assertSucceeds(deleteDoc(note('reader', 'n13')));
+    });
+    test('a page can go in a notebook', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(note('writer', 'n14'), page('writer', { book: 'b1' })));
+      await assertFails(setDoc(note('writer', 'n15'), page('writer', { book: '../x' })));
+    });
+
+    const bookRef = (who, id) => doc(as(who), 'chats', CHAT, 'notebooks', id);
+    const bookData = (who, over = {}) => ({ title: 'Wedding plans', color: 'rose', createdBy: people[who].email, createdByName: 'W',
+      createdAt: serverTimestamp(), updatedBy: people[who].email, updatedByName: 'W', updatedAt: serverTimestamp(), ...over });
+    test('either of the two can start a notebook, and throw it away', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(bookRef('writer', 'b1'), bookData('writer')));
+      await assertSucceeds(getDoc(bookRef('reader', 'b1')));
+      await assertSucceeds(deleteDoc(bookRef('reader', 'b1')));
+    });
+    test('a notebook is checked, and a stranger cannot see or start one', async () => {
+      await seedChat();
+      await assertFails(setDoc(bookRef('writer', 'b2'), bookData('writer', { title: '' })));
+      await assertFails(setDoc(bookRef('writer', 'b3'), bookData('writer', { color: 'black' })));
+      await assertFails(setDoc(bookRef('writer', 'main'), bookData('writer'))); // "Our notebook" has no document
+      await assertFails(setDoc(bookRef('writer', 'b4'), bookData('writer', { createdBy: people.reader.email })));
+      await assertFails(setDoc(bookRef('stranger', 'b5'), bookData('stranger')));
+      await assertSucceeds(setDoc(bookRef('writer', 'b6'), bookData('writer')));
+      await assertFails(getDoc(bookRef('stranger', 'b6')));
+    });
+
+    const logRef = (who, id) => doc(as(who), 'chats', CHAT, 'noteLog', id);
+    const entry = (who, over = {}) => ({ kind: 'page-new', book: 'Our notebook', page: 'Brunch plan', who: people[who].email, whoName: 'W', at: serverTimestamp(), ...over });
+    test('what each of us did: both can read it, each writes only their own, and nobody changes it', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(logRef('writer', 'g1'), entry('writer')));
+      await assertSucceeds(getDoc(logRef('reader', 'g1')));
+      await assertFails(setDoc(logRef('writer', 'g2'), entry('writer', { who: people.reader.email })));
+      await assertFails(setDoc(logRef('writer', 'g3'), entry('writer', { kind: 'hack' })));
+      await assertFails(setDoc(logRef('stranger', 'g4'), entry('stranger')));
+      await assertFails(getDoc(logRef('stranger', 'g1')));
+      await assertFails(updateDoc(logRef('writer', 'g1'), { page: 'changed' }));
+      await assertFails(deleteDoc(logRef('reader', 'g1')));
+    });
+  });
+
+  describe('shared task cards', () => {
+    const card = (over = {}) => ({ listId: 'tl1', id: 'tt1', text: 'Book the brunch spot', ...over });
+    const taskMsg = (c, over = {}) => ({ from: people.writer.email, text: '', task: c, createdAt: serverTimestamp(), ...over });
+    const seedTask = () => env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'chats', CHAT), { members: [people.writer.email, people.reader.email] });
+      await setDoc(doc(db, 'lists', 'tl1', 'tasks', 'tt1'), { text: 'Book the brunch spot', done: false });
+    });
+    const seedCardMsg = (id) => env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'chats', CHAT, 'messages', id),
+        { from: people.writer.email, text: '', task: card(), createdAt: Timestamp.fromMillis(Date.now() - 60000) });
+    });
+
+    test('can send a card for a task that exists', async () => {
+      await seedTask();
+      await assertSucceeds(setDoc(msg('k1'), taskMsg(card())));
+    });
+    test('can answer a message with one', async () => {
+      await seed('seed', 1);
+      await seedTask();
+      await assertSucceeds(setDoc(msg('k2'), taskMsg(card(), { reply: { id: 'seed', text: 'hi', from: people.reader.email } })));
+    });
+    test('the task has to exist', async () => {
+      await seedTask();
+      await assertFails(setDoc(msg('k3'), taskMsg(card({ id: 'nope' }))));
+      await assertFails(setDoc(msg('k4'), taskMsg(card({ listId: 'other' }))));
+    });
+    test('the card is checked', async () => {
+      await seedTask();
+      await assertFails(setDoc(msg('k5'), taskMsg(card({ text: '' }))));
+      await assertFails(setDoc(msg('k6'), taskMsg(card({ text: 'a'.repeat(301) }))));
+      await assertFails(setDoc(msg('k7'), taskMsg(card({ listId: '../x' }))));
+      await assertFails(setDoc(msg('k8'), taskMsg(card({ done: true })))); // an extra key
+      await assertFails(setDoc(msg('k9'), taskMsg({ listId: 'tl1', id: 'tt1' }))); // no text
+      await assertFails(setDoc(msg('k10'), taskMsg('tt1')));
+    });
+    test('a card comes alone: no text, sticker or audio with it', async () => {
+      await seedTask();
+      await assertFails(setDoc(msg('k11'), taskMsg(card(), { text: 'hi' })));
+      await assertFails(setDoc(msg('k12'), taskMsg(card(), { sticker: { pack: 'us', id: 'hug' } })));
+      await assertFails(setDoc(msg('k13'), taskMsg(card(), { audio: { data: 'AAAA', mime: 'audio/webm', duration: 3 } })));
+    });
+    test('cannot send one as someone else, and a stranger cannot send one', async () => {
+      await seedTask();
+      await assertFails(setDoc(msg('k14'), taskMsg(card(), { from: people.reader.email })));
+      await assertFails(setDoc(doc(as('stranger'), 'chats', CHAT, 'messages', 'k15'), taskMsg(card(), { from: people.stranger.email })));
+    });
+    test('a card cannot be edited into text', async () => {
+      await seedTask();
+      await seedCardMsg('k16');
+      await assertFails(edit(msg('k16')));
+    });
+    test('delete for everyone must remove the card', async () => {
+      await seedTask();
+      await seedCardMsg('k17');
+      await assertFails(updateDoc(msg('k17'), { text: '', deleted: true }));
+      await assertSucceeds(updateDoc(msg('k17'), { text: '', deleted: true, task: deleteField() }));
+    });
+  });
 });
 
 describe('calls', () => {

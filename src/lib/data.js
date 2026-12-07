@@ -405,6 +405,10 @@ export const VOICE_PREVIEW = '🎤 Voice message';
 // { data: base64 (no "data:" prefix), mime: image/webp | image/png, hash: SHA-256 of data, hex } for a made one
 export const MAX_STICKER_B64 = 80000;
 export const STICKER_PREVIEW = '🖼️ Sticker';
+// a shared task in the chat: { listId, id, text }, a card for a task on a list you both have. text is its name when it
+// was sent; the card shows the live task, which stays on its list (ticking it in the chat ticks it there)
+export const MAX_TASK_TEXT = 300;
+export const taskPreview = (t) => `✅ ${t.text}`.slice(0, 200);
 
 // my chats (live). The app uses the one private chat: the first.
 export function watchMyChats(email, onData, onError) {
@@ -479,6 +483,92 @@ export async function sendSticker(chatId, user, sticker, reply = null) {
   return ref.id;
 }
 
+// a task card (see taskPreview above), for a task that's already on its list: the whole message, like a sticker
+export async function sendTaskCard(chatId, user, task, reply = null) {
+  const me = emailOf(user);
+  const ref = doc(msgsCol(chatId));
+  const b = writeBatch(db());
+  const card = { listId: task.listId, id: task.id, text: task.text.slice(0, MAX_TASK_TEXT) };
+  b.set(ref, { from: me, text: '', task: card, createdAt: serverTimestamp(), ...(reply ? { reply } : {}) });
+  b.update(chatRef(chatId),
+    'last', { text: taskPreview(card), from: me, at: serverTimestamp() },
+    new FieldPath('readAt', me), serverTimestamp(),
+    new FieldPath('deliveredAt', me), serverTimestamp(),
+    new FieldPath('typing', me), deleteField(),
+    new FieldPath('names', me), nameOf(user).slice(0, 120));
+  await b.commit();
+  pushChat(chatId, ref.id);
+  return ref.id;
+}
+
+// ---- the chat's shared notebook: chats/{chatId}/notes/{id}, one notepad sheet per note (see firestore.rules)
+const notesCol = (chatId) => collection(db(), 'chats', chatId, 'notes');
+export const newNoteId = (chatId) => doc(notesCol(chatId)).id;
+export function watchNotes(chatId, onData, onError) {
+  return onSnapshot(query(notesCol(chatId), orderBy('updatedAt', 'desc')),
+    (s) => onData(s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), onError);
+}
+// note: { title, pages, ink, task? }. created: whether it's already in the notebook (else it's created now)
+export function saveNote(chatId, id, user, note, created) {
+  const me = emailOf(user);
+  const who = nameOf(user).slice(0, 120);
+  const data = {
+    title: (note.title || '').slice(0, 300),
+    pages: (note.pages?.length ? note.pages : ['']).slice(0, 30),
+    ink: note.ink || 'blue',
+    updatedAt: serverTimestamp(), updatedBy: me, updatedByName: who,
+    ...(note.task ? { task: { listId: note.task.listId, id: note.task.id } } : {}),
+    ...(note.book && note.book !== MAIN_BOOK ? { book: note.book } : {}),
+  };
+  return created
+    ? updateDoc(doc(notesCol(chatId), id), note.task ? data : { ...data, task: deleteField() })
+    : setDoc(doc(notesCol(chatId), id), { ...data, createdBy: me, createdByName: who, createdAt: serverTimestamp() });
+}
+// tearing a page out of the notebook, for both of you
+export const deleteNote = (chatId, id) => deleteDoc(doc(notesCol(chatId), id));
+
+// the notebooks: chats/{chatId}/notebooks/{id}. "Our notebook" (MAIN_BOOK) is every chat's own and has no document;
+// a page with no book is in it.
+export const MAIN_BOOK = 'main';
+export const BOOK_COLORS = ['mint', 'amber', 'rose', 'sky', 'violet', 'sand'];
+const booksCol = (chatId) => collection(db(), 'chats', chatId, 'notebooks');
+export function watchNotebooks(chatId, onData, onError) {
+  return onSnapshot(query(booksCol(chatId), orderBy('createdAt', 'asc')),
+    (s) => onData(s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), onError);
+}
+export async function createNotebook(chatId, user, title, color) {
+  const ref = doc(booksCol(chatId));
+  const me = emailOf(user);
+  const who = nameOf(user).slice(0, 120);
+  await setDoc(ref, { title: title.slice(0, 80), color, createdBy: me, createdByName: who, createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(), updatedBy: me, updatedByName: who });
+  logNote(chatId, user, 'book-new', title);
+  return ref.id;
+}
+// throwing a notebook away takes its pages with it, for both of you
+export async function deleteNotebook(chatId, user, book, pageIds) {
+  for (let i = 0; i < pageIds.length; i += 400) {
+    const b = writeBatch(db());
+    pageIds.slice(i, i + 400).forEach((id) => b.delete(doc(notesCol(chatId), id)));
+    if (i + 400 >= pageIds.length) b.delete(doc(booksCol(chatId), book.id));
+    await b.commit();
+  }
+  if (!pageIds.length) await deleteDoc(doc(booksCol(chatId), book.id));
+  logNote(chatId, user, 'book-delete', book.title);
+}
+
+// what each of us did in the notebooks, for both to see: chats/{chatId}/noteLog (newest 60)
+const noteLogCol = (chatId) => collection(db(), 'chats', chatId, 'noteLog');
+export function watchNoteLog(chatId, onData, onError) {
+  return onSnapshot(query(noteLogCol(chatId), orderBy('at', 'desc'), limit(60)),
+    (s) => onData(s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), onError);
+}
+// kind: book-new, book-delete, page-new, page-edit, page-task, page-tear. Never in the way: a failure is ignored.
+export function logNote(chatId, user, kind, book, page = '') {
+  return addDoc(noteLogCol(chatId), { kind, book: String(book || '').slice(0, 80), page: String(page || '').slice(0, 300),
+    who: emailOf(user), whoName: nameOf(user).slice(0, 120), at: serverTimestamp() }).catch(() => {});
+}
+
 // a device notification for the other person (and a reply box on it, where the system has one)
 function pushChat(chatId, messageId) {
   const me = fb().auth.currentUser;
@@ -497,7 +587,7 @@ export const editMessage = (chatId, id, text) =>
   updateDoc(doc(msgsCol(chatId), id), { text, editedAt: serverTimestamp() });
 // for everyone: it stays in the chat as "This message was deleted"
 export const deleteMessage = (chatId, id) =>
-  updateDoc(doc(msgsCol(chatId), id), { text: '', deleted: true, reply: deleteField(), editedAt: deleteField(), audio: deleteField(), sticker: deleteField(), call: deleteField() });
+  updateDoc(doc(msgsCol(chatId), id), { text: '', deleted: true, reply: deleteField(), editedAt: deleteField(), audio: deleteField(), sticker: deleteField(), call: deleteField(), task: deleteField() });
 
 // read (blue ticks) also counts as delivered
 export const markChatRead = (chatId, user) =>
@@ -591,7 +681,8 @@ const stamp = (user) => ({ updatedAt: serverTimestamp(), updatedBy: user.uid, up
 export function addTask(list, user, text, due = null, notes = '', time = null, extra = {}) {
   const listId = list.id;
   const b = writeBatch(db());
-  b.set(doc(tasksCol(listId)), {
+  const ref = doc(tasksCol(listId));
+  b.set(ref, {
     text,
     done: !!extra.done,
     archived: false,
@@ -607,7 +698,7 @@ export function addTask(list, user, text, due = null, notes = '', time = null, e
   });
   b.update(listRef(listId), { updatedAt: serverTimestamp() });
   notify(b, list, user, 'task-add', { text, detail: due || '' });
-  return send(b);
+  return send(b).then(() => ref.id); // the new task's id (a chat task card points at it)
 }
 
 // What a change to a task was, for the notification
