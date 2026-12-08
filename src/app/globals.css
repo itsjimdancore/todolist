@@ -3778,8 +3778,23 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .chat-shell .chat-h-who { gap: 8px; }
   .chat-shell .chat-under { padding-left: 10px; }
 }
+/* phones: All / Tasks only / Unchecked share the row under the name evenly, and the status keeps only "Last seen …" */
+@media (max-width: 560px) {
+  .chat-shell .chat-status-tag { display: none; }
+  .chat-shell .chat-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; padding: 2px 4px 2px 6px; }
+  .chat-shell .chat-filters .wa-chip { width: 100%; height: 30px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+  /* the message box gets the width: + Task inside it goes, since "Add shared task" right under it does the same */
+  .chat-shell .chat-pill .task-chip { display: none; }
+  .chat-shell .chat-pill { padding: 4px 4px 4px 2px; }
+  .chat-shell .chat-pill .chat-in { padding-left: 2px !important; }
+  .chat-shell .chat-row { gap: 6px; }
+  .chat-shell .chat-send { width: 42px !important; height: 42px !important; }
+  .chat-shell .chat-compose { gap: 2px; }
+  .chat-shell .chat-under { min-height: 28px; padding: 0 0 0 4px; }
+  .chat-shell .cu-add { height: 28px; padding: 0 10px; font-size: 12.5px; }
+}
 @media (max-width: 360px) {
-  .chat-shell .chat-filters .wa-chip { padding: 0 10px; font-size: 13px; }
+  .chat-shell .chat-filters .wa-chip { font-size: 12.5px; }
 }
 /* the task popup over the chat sits above the drawer and the notepad */
 .chat-task-scrim { z-index: 80; }

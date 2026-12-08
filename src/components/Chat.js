@@ -1644,7 +1644,10 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
           <span className="chat-h-b">
             <b>{name}</b>
             <span className={typing ? 'chat-status typing' : 'chat-status'}>
-              {typing ? status : `${status ? `${status.charAt(0).toUpperCase()}${status.slice(1)} · ` : ''}Private partner space`}
+              {typing ? status : status ? (
+                // phones drop "· Private partner space" so "Last seen …" isn't cut off
+                <>{`${status.charAt(0).toUpperCase()}${status.slice(1)}`}<span className="chat-status-tag"> · Private partner space</span></>
+              ) : 'Private partner space'}
             </span>
           </span>
         </button>
