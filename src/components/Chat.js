@@ -374,7 +374,7 @@ const LOG_TEXT = {
   'page-tear': (l) => <>tore <b>{l.page || 'a page'}</b> out of {l.book}</>,
 };
 
-function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me, name, reply, replyName, onClose, onAdd, onOpenList }) {
+function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me, name, reply, replyName, onClose, onAdd, onOpenList, inline = false }) {
   const toast = useToast();
   // write: the notepad · pages: one notebook's pages · shelf: all the notebooks · log: what each of us did
   const [view, setView] = useState(start.view === 'book' ? 'shelf' : start.view === 'log' ? 'log' : start.view === 'pages' ? 'pages' : 'write');
@@ -602,9 +602,12 @@ function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me
     shelf: ['Notebooks', `${allBooks.length} notebook${allBooks.length === 1 ? '' : 's'} · ${(notes || []).length} pages · ${me} & ${name}`],
     log: ['Activity', `What ${me} & ${name} did in the notebooks`],
   };
+  // inline (the Notebooks page on computers): the notebook is a page of its own, not a box over the page
+  const wrapProps = inline ? { className: 'pad-page' } : { className: 'pad-wrap', role: 'presentation', onPointerDown: (e) => { if (e.target === e.currentTarget) onClose(); } };
   return (
-    <div className="pad-wrap" role="presentation" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section className={`pad ink-${ink}`} role="dialog" aria-modal="true" aria-label={heads[view][0]}
+    <div {...wrapProps}>
+      <section className={`pad pad-v-${view === 'write' ? 'write' : 'list'} ink-${ink}${inline ? ' pad-inline' : ''}`}
+        {...(inline ? { 'aria-label': heads[view][0] } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': heads[view][0] })}
         onKeyDown={(e) => { if (view === 'write' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); savePage(); } }}>
         <header className="pad-h">
           <span className="pad-ic" aria-hidden="true"><Svg name={view === 'write' ? 'addTask' : view === 'log' ? 'clock' : 'book'} size={18} /></span>
@@ -617,7 +620,7 @@ function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me
             <button type="button" role="tab" aria-selected={view === 'shelf' || view === 'pages'} onClick={async () => { await flush(); setView('shelf'); }}>Notebooks</button>
             <button type="button" role="tab" aria-selected={view === 'log'} onClick={async () => { await flush(); setView('log'); }}>Activity</button>
           </span>
-          <button type="button" className="wa-ic" onClick={onClose} aria-label="Close" title="Close (it's saved)"><Svg name="close" /></button>
+          {!inline && <button type="button" className="wa-ic" onClick={onClose} aria-label="Close" title="Close (it's saved)"><Svg name="close" /></button>}
         </header>
 
         {view === 'shelf' ? (
@@ -2050,9 +2053,33 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
   useEffect(() => (chatId ? watchNotes(chatId, setNotes, () => setNotes([])) : undefined), [chatId]);
   useEffect(() => (chatId ? watchNotebooks(chatId, setBooks, () => setBooks([])) : undefined), [chatId]);
   useEffect(() => (chatId ? watchNoteLog(chatId, setLog, () => setLog([])) : undefined), [chatId]);
-  const [pad, setPad] = useState(null);
+  const [pad, setPadState] = useState(null);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
+
+  // computers: an open notebook is a page of its own (‹ Notebooks goes back); phones and tablets: a modal over the page
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 861px)');
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  // an open notebook is a step in the history, so the browser's / phone's Back closes it
+  useEffect(() => {
+    const onPop = () => { if (!window.history.state?.nbPad) setPadState(null); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const setPad = (p) => {
+    if (p && !window.history.state?.nbPad) {
+      const st = window.history.state || {};
+      window.history.pushState({ ...st, depth: (st.depth || 0) + 1, nbPad: true }, '', window.location.href);
+    }
+    if (!p && window.history.state?.nbPad) { window.history.back(); return; }
+    setPadState(p);
+  };
 
   const taskLists = useMemo(() => chatListsFor(lists, other), [lists, other]);
   const [listPick, setListPick] = useState(null);
@@ -2098,6 +2125,25 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
   const me = emailOf(user);
   const whoOf = (email, whoName) => (email === me ? 'You' : (whoName || theirFirst).split(' ')[0]);
   const loading = notes === null || books === null;
+
+  const padProps = {
+    start: pad, notes, books, log, chatId, user, onOpenList, lists: taskLists, listId: addTo?.id, me: myFirst, name: theirFirst,
+    reply: null, replyName: '', onClose: () => setPad(null), onAdd: addFromPad,
+  };
+  if (pad && wide) {
+    return (
+      <div className="board-wrap letters-wrap nbp nbp-open">
+        <header className="bar nbp-open-bar">
+          <BackLink back={{ label: 'Notebooks', onClick: () => setPad(null) }} />
+        </header>
+        <div className="page-body nbp-open-body">
+          <div className="chat-shell nbp-inline">
+            <TaskNotepad {...padProps} inline />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const card = (n) => {
     const body = textOf(n);
@@ -2198,9 +2244,7 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
 
       {pad && (
         <div className="chat-shell nbp-pad">
-        <TaskNotepad start={pad} notes={notes} books={books} log={log} chatId={chatId} user={user} onOpenList={onOpenList}
-          lists={taskLists} listId={addTo?.id} me={myFirst} name={theirFirst} reply={null} replyName=""
-          onClose={() => setPad(null)} onAdd={addFromPad} />
+          <TaskNotepad {...padProps} />
         </div>
       )}
     </div>
