@@ -197,9 +197,16 @@ function DotsMenu({ items, label }) {
       <button type="button" className="wa-ic" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}><Svg name="dots" /></button>
       {open && (
         <span className="wa-menu-pop" role="menu">
-          {items.filter(Boolean).map((it) => (
-            <button key={it.label} type="button" role="menuitem" onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>
-          ))}
+          {items.filter(Boolean).map((it) => (it.heading ? (
+            <span key={`h-${it.heading}`} className={['wa-menu-h', it.className].filter(Boolean).join(' ')} role="presentation">{it.heading}</span>
+          ) : it.checked !== undefined ? (
+            <button key={it.label} type="button" role="menuitemradio" aria-checked={it.checked} className={['wa-menu-pick', it.className].filter(Boolean).join(' ')}
+              onClick={() => { setOpen(false); it.onClick(); }}>
+              <span>{it.label}</span>{it.checked && <Svg name="check" size={16} />}
+            </button>
+          ) : (
+            <button key={it.label} type="button" role="menuitem" className={it.className} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>
+          )))}
         </span>
       )}
     </span>
@@ -1669,6 +1676,12 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
           <button type="button" className={finding ? 'wa-ic hide-xs on' : 'wa-ic hide-xs'} onClick={() => (finding ? closeFind() : setFinding(true))}
             aria-label="Search messages" title="Search messages"><Svg name="search" /></button>
           <DotsMenu label="Chat menu" items={[
+            // phones: All / Tasks only / Unchecked live here, first, instead of under the name
+            { heading: 'Show', className: 'xs-only' },
+            ...[['all', 'All'], ['tasks', 'Tasks only'], ['open', 'Unchecked']].map(([k, label]) => (
+              { label, checked: show === k, className: 'xs-only', onClick: () => setShow(k) })),
+            { heading: 'Chat', className: 'xs-only' },
+            { label: 'Add shared task', className: 'xs-only', onClick: openPad },
             { label: 'Contact info', onClick: onInfo },
             { label: 'Shared tasks', onClick: () => setRailOpen(true) },
             { label: 'Notebooks', onClick: () => setPad({ view: 'book' }) },
@@ -1763,7 +1776,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
           </div>
         )}
         <div className="chat-row">
-          <div className="chat-pill">
+          <div className={text ? 'chat-pill has-text' : 'chat-pill'}>
             {rec ? (
               <div className="rec-row">
                 <span className="rec-dot" aria-hidden="true" />
