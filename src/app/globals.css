@@ -3762,7 +3762,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .nbp .nb-log li:hover { background: var(--sunk); }
 .nbp .nb-log-t b { color: var(--fg); }
 /* the notepad over the whole page */
-.nbp-pad { position: fixed; inset: 0; z-index: 60; display: block; background: none; }
+.nbp-pad { position: fixed; inset: 0; z-index: 60; display: block; margin: 0 !important; background: none; } /* not the page column's side margins */
 .nbp-pad > .pad-wrap { position: absolute; inset: 0; }
 /* computers: an open notebook is its own page, filling the space under ‹ Notebooks */
 .nbp-open { gap: 10px; }
@@ -3805,6 +3805,188 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .nbp .bar-right .btn { flex: 1; justify-content: center; }
   .nbp-search { max-width: none; }
 }
+
+/* ---------- A notebook page (design/new-page-design.md), in the app's own colours ---------- */
+.npg { --npg-bg: var(--bg); --npg-surface: var(--surface); --npg-text: var(--fg); --npg-muted: var(--muted); --npg-line: var(--line);
+  --npg-hover: var(--sunk); --npg-card: var(--sunk); --npg-accent: var(--accent);
+  flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--npg-bg); color: var(--npg-text);
+  font-family: 'Inter', system-ui, sans-serif; font-size: 15px; line-height: 1.5; animation: npg-in .3s ease-out both; }
+@keyframes npg-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .npg { animation: none; } .npg-acts, .npg-cover-acts { transition: none; } }
+.npg button { font-family: inherit; cursor: pointer; }
+/* computers: the page fills the Notebooks page, top bar at the top */
+@media (min-width: 861px) { .main > .nbp-page { margin-top: -24px; } }
+.nbp-page > .page-body { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
+.page-body > .npg { flex: 1 1 auto; }
+
+/* top bar */
+.npg-top { flex: none; height: 44px; display: flex; align-items: center; gap: 6px; padding: 8px 14px; }
+.npg-crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; font-size: 14px; }
+.npg-crumb { flex: none; height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: none; border-radius: 6px;
+  background: none; color: var(--npg-muted); font-size: 14px; }
+.npg-crumb:hover { background: var(--npg-hover); color: var(--npg-text); }
+.npg-crumb-b { flex: 0 1 auto; max-width: 30%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--npg-muted); }
+.npg-crumb-p { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; }
+.npg-crumb-p > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npg-sep { flex: none; color: var(--npg-muted); opacity: .6; }
+.npg-tile { flex: none; display: inline-grid; place-items: center; color: var(--accent-ink); font-weight: 700; }
+.npg-tile.s18 { width: 18px; height: 18px; border-radius: 4px; font-size: 11px; line-height: 1; }
+.npg-when { flex: none; margin-right: 4px; font-size: 13px; color: var(--npg-muted); white-space: nowrap; }
+.npg-when.err { color: var(--danger); }
+.npg-txt { flex: none; height: 32px; padding: 0 10px; border: none; border-radius: 6px; background: none; color: var(--npg-text); font-size: 14px; }
+.npg-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: none; border-radius: 6px; background: none; color: var(--npg-muted); }
+.npg-txt:hover, .npg-ic:hover, .npg-txt[aria-expanded="true"], .npg-ic[aria-expanded="true"] { background: var(--npg-hover); color: var(--npg-text); }
+.npg-pop-at { position: relative; flex: none; }
+.npg-pop { position: absolute; z-index: 8; top: calc(100% + 6px); right: 0; width: 280px; padding: 14px; border: 1px solid var(--npg-line); border-radius: 10px;
+  background: var(--npg-surface); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+.npg-pop-t { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.npg-pop-s { margin: 0 0 10px; font-size: 13px; color: var(--npg-muted); }
+.npg-pop-btn { width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--npg-line); border-radius: 8px; background: none; color: var(--npg-text); font-size: 14px; }
+.npg-pop-btn:hover { background: var(--npg-hover); }
+.npg-pop-btn.primary { border-color: var(--npg-accent); background: var(--npg-accent); color: var(--accent-ink); font-weight: 600; }
+.npg-pop-btn:disabled { opacity: .6; }
+.npg-pop.npg-menu { width: 230px; padding: 6px; display: flex; flex-direction: column; }
+.npg-menu button { height: 36px; padding: 0 10px; border: none; border-radius: 6px; background: none; color: var(--npg-text); font-size: 14px; text-align: left; }
+.npg-menu button:hover { background: var(--npg-hover); }
+.npg-menu button.danger { color: var(--danger); }
+
+/* cover, icon, page actions */
+.npg-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.npg-cover { position: relative; height: 200px; }
+.npg-cover-acts { position: absolute; right: 16px; bottom: 12px; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+.npg-cover:hover .npg-cover-acts, .npg-cover-acts:focus-within { opacity: 1; }
+.npg-cover-acts button { height: 32px; padding: 0 10px; border: none; border-radius: 6px; background: rgba(0, 0, 0, .45); color: #fff; font-size: 13px; }
+.npg-cover-acts button:hover { background: rgba(0, 0, 0, .6); }
+.npg-col { box-sizing: content-box; max-width: 760px; margin: 0 auto; padding: 72px clamp(20px, 6vw, 56px) 160px; }
+.npg-col.has-cover { padding-top: 28px; }
+.npg-icon { position: relative; display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 10px; padding: 0; border: none; border-radius: 16px;
+  color: var(--accent-ink); font-size: 36px; font-weight: 700; line-height: 1; }
+.npg-icon.on-cover { margin-top: -66px; box-shadow: 0 0 0 4px var(--npg-bg); } /* overlaps the cover by 38px */
+.npg-acts { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 6px -8px; opacity: 0; transition: opacity .15s; }
+.npg:hover .npg-acts, .npg-acts:focus-within, .npg-acts.always { opacity: 1; }
+.npg-acts button { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: none; border-radius: 6px; background: none;
+  color: var(--npg-muted); font-size: 14px; }
+.npg-acts button:hover { background: var(--npg-hover); color: var(--npg-text); }
+@media (hover: none) { .npg-acts, .npg-cover-acts { opacity: 1; } } /* touch: nothing to hover */
+
+/* title */
+.npg .npg-title { display: block; width: 100%; height: auto; margin: 0; padding: 0 !important; border: none !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none; outline: none; color: var(--npg-text); font-size: 40px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+.npg-title::placeholder, .npg-add-in::placeholder { color: var(--npg-muted); opacity: .7; }
+
+/* Get started with */
+.npg-start { margin-top: 28px; }
+.npg-start-l { margin: 0 0 8px; font-size: 13px; color: var(--npg-muted); }
+.npg-start-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.npg-card { height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: none; border-radius: 8px; background: var(--npg-card);
+  color: var(--npg-text); font-size: 14px; }
+.npg-card svg { color: var(--npg-muted); }
+.npg-card:hover { box-shadow: inset 0 0 0 1px var(--npg-line); }
+
+/* blocks */
+.npg-blocks { display: flex; flex-direction: column; margin-top: 14px; }
+.npg-b { display: flex; align-items: flex-start; gap: 10px; }
+.npg .npg-in { flex: 1; min-width: 0; display: block; width: 100%; min-height: 0; margin: 0; padding: 3px 0 !important; overflow: hidden; resize: none;
+  border: none !important; border-radius: 0 !important; background: none !important; box-shadow: none; outline: none; color: inherit; font: inherit; line-height: 1.5; }
+.npg-in::placeholder { color: var(--npg-muted); opacity: 0; }
+.npg-in:focus::placeholder { opacity: .7; }
+.npg-b.t-h1 { margin-top: 24px; } .t-h1 .npg-in { font-size: 30px; font-weight: 700; line-height: 1.25; }
+.npg-b.t-h2 { margin-top: 20px; } .t-h2 .npg-in { font-size: 23px; font-weight: 650; line-height: 1.3; }
+.npg-b.t-h3 { margin-top: 12px; } .t-h3 .npg-in { font-size: 18px; font-weight: 600; line-height: 1.35; }
+.npg-blocks > .npg-b:first-child { margin-top: 0; }
+.npg-dot { flex: none; width: 6px; height: 6px; margin: 11px 0 0 6px; border-radius: 50%; background: currentColor; }
+.npg-check { flex: none; width: 16px; height: 16px; margin: 6px 0 0 1px; accent-color: var(--npg-accent); cursor: pointer; }
+.npg-b.done .npg-in { color: var(--npg-muted); text-decoration: line-through; }
+.npg-b.t-callout { margin: 6px 0; padding: 14px 16px; border-radius: 8px; background: var(--npg-card); gap: 12px; }
+.npg-callout-i { flex: none; width: 22px; height: 22px; margin-top: 3px; display: grid; place-items: center; border-radius: 50%; background: var(--npg-accent);
+  color: var(--accent-ink); font-size: 13px; font-weight: 700; line-height: 1; }
+.npg-b-div { padding: 14px 0; border-radius: 4px; }
+.npg-b-div hr { margin: 0; border: none; border-top: 1px solid var(--npg-line); }
+
+/* the line under the blocks, and its "/" menu */
+.npg-add { position: relative; margin-top: 4px; }
+.npg .npg-add-in { display: block; width: 100%; height: 34px; margin: 0; padding: 0 !important; border: none !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none; outline: none; color: var(--npg-text); font-size: 15px; }
+.npg-menu-pop { position: absolute; z-index: 8; top: calc(100% + 4px); left: 0; width: 320px; max-width: calc(100vw - 32px); max-height: 340px; overflow-y: auto;
+  padding: 6px; border: 1px solid var(--npg-line); border-radius: 10px; background: var(--npg-surface); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); scrollbar-width: thin; }
+.npg-menu-h { margin: 4px 8px 6px; font-size: 12px; font-weight: 600; color: var(--npg-muted); }
+.npg-menu-pop ul { list-style: none; margin: 0; padding: 0; }
+.npg-menu-pop li { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.npg-menu-pop li.on { background: var(--npg-hover); }
+.npg-glyph { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--npg-line); border-radius: 6px;
+  background: var(--npg-bg); font-size: 14px; font-weight: 600; }
+.npg-opt-b { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.npg-opt-b b { font-size: 14px; font-weight: 500; }
+.npg-opt-b span { font-size: 12px; color: var(--npg-muted); }
+.npg-none { margin: 6px 8px 8px; font-size: 13px; color: var(--npg-muted); }
+.npg-err { margin: 12px 0 0; font-size: 13px; color: var(--danger); }
+
+/* phones and tablets: the page in the modal card */
+.npg-modal { flex: none; width: min(680px, 100%); height: min(100%, 820px); max-height: 100%; border: 1px solid var(--npg-line); border-radius: 20px;
+  overflow: hidden; box-shadow: 0 24px 60px rgb(0 0 0 / .55); }
+.npg-modal .npg-top { padding: 8px 8px 8px 10px; border-bottom: 1px solid var(--npg-line); }
+.npg-modal .npg-col { padding-top: 36px; padding-bottom: 120px; }
+.npg-modal .npg-col.has-cover { padding-top: 24px; }
+.npg-modal .npg-cover { height: 140px; }
+.npg-modal .npg-icon.on-cover { margin-top: -62px; }
+/* small computers and landscape tablets: a bit less air at the top */
+@media (min-width: 861px) and (max-width: 1099px) {
+  .npg-col { padding-top: 56px; }
+}
+/* tablets (portrait): the card is roomier, and tall enough to write in */
+@media (min-width: 561px) and (max-width: 860px) {
+  .npg-modal { width: min(720px, 100%); height: min(100%, 960px); }
+}
+/* phones */
+@media (max-width: 560px) {
+  .npg-modal { height: min(100%, 760px); border-radius: 18px; }
+  .npg-modal .npg-crumb-b, .npg-modal .npg-crumb-b + .npg-sep { display: none; }
+  .npg-modal .npg-col { padding: 24px 18px 96px; }
+  .npg-modal .npg-col.has-cover { padding-top: 20px; }
+  .npg-modal .npg-cover { height: 120px; }
+  .npg-icon { width: 64px; height: 64px; border-radius: 14px; font-size: 30px; }
+  .npg-modal .npg-icon.on-cover { margin-top: -52px; } /* still overlaps the cover by half */
+  .npg .npg-title { font-size: 30px; }
+  .npg-start { margin-top: 20px; }
+  .npg-start-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .npg-card { min-width: 0; height: 44px; padding: 0 12px; }
+  .npg-acts button, .npg-txt, .npg-cover-acts button { height: 36px; }
+  .npg-ic { width: 36px; height: 36px; }
+  /* no zoom-in on focus (iOS): body text at 16px; headings a step smaller */
+  .npg :is(.t-text, .t-bullet, .t-todo, .t-callout) .npg-in, .npg .npg-add-in { font-size: 16px; }
+  .npg .t-h1 .npg-in { font-size: 26px; }
+  .npg .t-h2 .npg-in { font-size: 21px; }
+  .npg .t-h3 .npg-in { font-size: 17px; }
+  .npg-dot { margin-top: 12px; }
+  .npg-check { width: 18px; height: 18px; margin-top: 6px; }
+  .npg-b.t-callout { padding: 12px 14px; }
+  .npg-add-in { height: 40px; }
+  .npg-menu-pop { width: min(320px, calc(100vw - 56px)); max-height: min(340px, 45vh); }
+  /* the popovers hang from the top bar, so they never run off the screen's edge */
+  .npg-top { position: relative; }
+  .npg-top .npg-pop-at { position: static; }
+  .npg-pop { right: 8px; width: min(280px, calc(100% - 16px)); }
+}
+/* small phones */
+@media (max-width: 400px) {
+  .npg-modal .npg-when { display: none; }
+  /* the page's own name gets the room; ✕ closes it */
+  .npg-modal .npg-crumb, .npg-modal .npg-crumb + .npg-sep { display: none; }
+  .npg-modal .npg-col { padding-left: 14px; padding-right: 14px; }
+  .npg .npg-title { font-size: 27px; }
+  .npg-card { gap: 6px; padding: 0 10px; font-size: 13px; }
+}
+@media (max-width: 340px) { .npg-start-row { grid-template-columns: minmax(0, 1fr); } }
+/* short screens (landscape phones, small laptops): the cover and the top space shrink, so there's room to write */
+@media (max-height: 560px) {
+  .npg-cover, .npg-modal .npg-cover { height: 110px; }
+  .npg-col, .npg-modal .npg-col { padding-top: 24px; padding-bottom: 80px; }
+  .npg-col.has-cover, .npg-modal .npg-col.has-cover { padding-top: 16px; }
+  .npg-icon.on-cover, .npg-modal .npg-icon.on-cover { margin-top: -50px; }
+  .npg .npg-title { font-size: 30px; }
+  .npg-menu-pop { max-height: min(340px, 55vh); }
+}
+@media (max-height: 520px) and (max-width: 860px) { .npg-modal { width: 100%; height: 100%; border-radius: 14px; } }
 /* phones: the conversation header keeps the name readable: Shared tasks, Notebooks and Search are in ⋮ */
 @media (max-width: 560px) {
   .chat-shell .chat-h .hide-xs { display: none !important; }

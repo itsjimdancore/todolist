@@ -4,7 +4,7 @@ import {
   MAX_MESSAGE, MAX_TASK_TEXT, MAX_VOICE_B64, MAX_VOICE_SECS, STICKER_PREVIEW, VOICE_PREVIEW,
   BOOK_COLORS, MAIN_BOOK, addTask, createNotebook, deleteMessage, deleteNote, deleteNotebook, editMessage, emailOf, logNote,
   watchNoteLog, watchNotebooks, addTaskLink, deleteTask, removeTaskLink, isUnplaced, markChatRead, myPartnerEmail, nameOf, sendMessage, sendSticker,
-  newNoteId, saveNote, sendTaskCard, sendVoiceNote, setTyping, startChat, taskPreview, updateTask, watchNotes, watchPerson, watchTasks,
+  newNoteId, sendTaskCard, sendVoiceNote, setTyping, startChat, taskPreview, updateTask, watchNotes, watchPerson, watchTasks,
 } from '@/lib/data';
 import { addDays, byDue, dueLabel, isOverdue, monthLabel, rangeLabel, time12, todayKey } from '@/lib/dates';
 import { stepsPatch } from '@/lib/steps';
@@ -21,6 +21,8 @@ import BackLink from './BackLink';
 import EmojiPicker from './EmojiPicker';
 import Loading, { Spinner } from './Loading';
 import { useToast } from './Toast';
+import useNoteSaver from './useNoteSaver';
+import NotebookPage from './NotebookPage';
 
 const EDIT_MINS = 180; // your own messages can be edited for 3 hours, read (blue ✓✓) or not; firestore.rules agrees
 const TYPING_MS = 6000; // "typing…" shows while their last keystroke is this recent
@@ -339,7 +341,6 @@ function ChatWelcome({ name, onOpen, onAddTask }) {
 // Add task turns the page into a shared task (its title, and the rest as the task's notes); the page stays in the Notebook.
 // Ctrl+Enter adds; Esc closes.
 const MAX_NOTES = 2000;
-const SAVE_MS = 700;
 const INKS = [['blue', 'Blue ink'], ['black', 'Black ink'], ['red', 'Red ink']];
 const PREFIX = /^(☐ |☑ |• |\d+\. )/;
 const lineAt = (v, pos) => {
@@ -364,6 +365,8 @@ const hasWriting = (n) => !!(n.title.trim() || n.pages.some((p) => p.trim()));
 const BOOK_KEY = 'chat-notebook'; // the notebook open last, on this device
 const MAIN_TITLE = 'Our notebook';
 const bookOfNote = (n) => n.book || MAIN_BOOK;
+// a page's text for its card: a page written as blocks keeps # / > / --- markers in its text; the card shows them plainly
+const cardText = (n) => (n.pages || []).join('\n').trim().split('\n').map((l) => (l.trim() === '---' ? '—' : l.replace(/^#{1,3} /, '').replace(/^> /, ''))).join('\n');
 // what each of us did, as a line: "Wifey wrote “Brunch plan” in Our notebook"
 const LOG_TEXT = {
   'book-new': (l) => <>started the notebook <b>{l.book}</b></>,
@@ -374,7 +377,7 @@ const LOG_TEXT = {
   'page-tear': (l) => <>tore <b>{l.page || 'a page'}</b> out of {l.book}</>,
 };
 
-function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me, name, reply, replyName, onClose, onAdd, onOpenList, inline = false }) {
+function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me, name, reply, replyName, onClose, onAdd, onOpenList, onOpenPage, inline = false }) {
   const toast = useToast();
   // write: the notepad · pages: one notebook's pages · shelf: all the notebooks · log: what each of us did
   const [view, setView] = useState(start.view === 'book' ? 'shelf' : start.view === 'log' ? 'log' : start.view === 'pages' ? 'pages' : 'write');
@@ -397,7 +400,6 @@ function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me
   });
   const [page, setPage] = useState(0);
   const [torn, setTorn] = useState(null); // the sheet just torn off: { text, at } (for Undo)
-  const [saveState, setSaveState] = useState('idle'); // idle · saving · saved · error
   const [tearing, setTearing] = useState(null); // the notebook page asked to be torn out (tap again to do it)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -408,43 +410,10 @@ function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me
   const total = pages.join('\n\n').trim().length;
 
   // ---- saving into the Notebook, a moment after each change (and straight away on leaving the page)
-  const dirty = useRef(false);
-  const latest = useRef(note);
-  latest.current = note;
-  const told = useRef(new Set()); // pages whose "wrote more" is already in Activity, this time round
-  // what goes in Activity is said once you leave the page, so it carries the page's final name, not its first letters
-  const pending = useRef(new Map()); // id → { kind, book, name }
-  const tellPending = () => {
-    for (const p of pending.current.values()) logNote(chatId, user, p.kind, p.book, p.name);
-    pending.current.clear();
-  };
-  const flush = async () => {
-    const n = latest.current;
-    if (!dirty.current || !hasWriting(n)) return;
-    dirty.current = false;
-    setSaveState('saving');
-    try {
-      await saveNote(chatId, n.id, user, n, n.created);
-      const pageName = n.title.trim() || n.pages.join('\n').trim().split('\n')[0];
-      if (!told.current.has(n.id)) {
-        told.current.add(n.id);
-        pending.current.set(n.id, { kind: n.created ? 'page-edit' : 'page-new', book: bookOf(n.book).title, name: pageName });
-      } else if (pending.current.has(n.id)) pending.current.get(n.id).name = pageName;
-      if (!n.created) setNote((x) => (x.id === n.id ? { ...x, created: true } : x));
-      latest.current = { ...latest.current, created: latest.current.id === n.id ? true : latest.current.created };
-      setSaveState('saved');
-    } catch (er) {
-      dirty.current = true;
-      setSaveState('error');
-      setErr(`Not saved in the Notebook: ${friendlyError(er)}`);
-    }
-  };
-  useEffect(() => {
-    if (!dirty.current) return undefined;
-    const t = setTimeout(flush, SAVE_MS);
-    return () => clearTimeout(t);
-  }, [note]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { flush().then(tellPending); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { dirty, latest, flush, tellPending, saveState, setSaveState } = useNoteSaver({
+    chatId, user, note, setNote, bookTitle: (id) => bookOf(id).title, hasWriting,
+    pageName: (n) => n.title.trim() || n.pages.join('\n').trim().split('\n')[0], onError: setErr,
+  });
   const change = (patch) => { dirty.current = true; setErr(''); setNote((n) => ({ ...n, ...patch })); };
 
   useEffect(() => { if (view === 'write') (title ? notesEl : titleEl).current?.focus(); }, [view, note.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -536,8 +505,8 @@ function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me
   };
 
   // ---- the Notebook: open a page, start a new one, tear one out
-  const openNote = async (n) => { await flush(); tellPending(); setBookId(bookOfNote(n)); setNote(fromNote(n)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
-  const newPage = async (b = bookId) => { await flush(); tellPending(); setBookId(b); setNote(blank('', b)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
+  const openNote = async (n) => { if (onOpenPage) { onOpenPage({ noteId: n.id, bookId: bookOfNote(n) }); return; } await flush(); tellPending(); setBookId(bookOfNote(n)); setNote(fromNote(n)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
+  const newPage = async (b = bookId) => { if (onOpenPage) { onOpenPage({ title: '', bookId: typeof b === 'string' ? b : bookId }); return; } await flush(); tellPending(); setBookId(b); setNote(blank('', b)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
   const tearOut = async (n) => {
     if (tearing !== n.id) { setTearing(n.id); return; }
     setTearing(null);
@@ -616,7 +585,7 @@ function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me
             <p>{heads[view][1]}</p>
           </div>
           <span className="pad-views" role="tablist" aria-label="Notepad, notebooks or activity">
-            <button type="button" role="tab" aria-selected={view === 'write'} onClick={() => setView('write')}>Write</button>
+            <button type="button" role="tab" aria-selected={view === 'write'} onClick={() => (onOpenPage ? onOpenPage({ title: '', bookId }) : setView('write'))}>Write</button>
             <button type="button" role="tab" aria-selected={view === 'shelf' || view === 'pages'} onClick={async () => { await flush(); setView('shelf'); }}>Notebooks</button>
             <button type="button" role="tab" aria-selected={view === 'log'} onClick={async () => { await flush(); setView('log'); }}>Activity</button>
           </span>
@@ -680,7 +649,7 @@ function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me
             <div className="nb-grid">
               <button type="button" className="nb-new" onClick={() => newPage(book.id)}><span aria-hidden="true">＋</span>New page</button>
               {shown.map((n) => {
-                const body = (n.pages || []).join('\n').trim();
+                const body = cardText(n);
                 const when = n.updatedAt ? toDate(n.updatedAt) : null;
                 return (
                   <article key={n.id} className={`nb-page ink-${n.ink || 'blue'}${n.id === note.id ? ' on' : ''}`}>
@@ -2119,7 +2088,7 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
   }
 
   const allBooks = [{ id: MAIN_BOOK, title: MAIN_TITLE, color: 'mint' }, ...(books || [])];
-  const textOf = (n) => (n.pages || []).join('\n').trim();
+  const textOf = cardText;
   const matches = (n) => !q || (n.title || '').toLowerCase().includes(q) || textOf(n).toLowerCase().includes(q);
   const shown = (notes || []).filter(matches);
   const me = emailOf(user);
@@ -2129,17 +2098,28 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
   const padProps = {
     start: pad, notes, books, log, chatId, user, onOpenList, lists: taskLists, listId: addTo?.id, me: myFirst, name: theirFirst,
     reply: null, replyName: '', onClose: () => setPad(null), onAdd: addFromPad,
+    onOpenPage: (p) => setPad(p), // a page picked in All notebooks opens as a page (NotebookPage)
   };
+  // a page (or a new one) opens as NotebookPage; All notebooks, a notebook's pages and Activity stay in the notepad
+  const isPage = pad && !pad.view;
+  const pageEl = isPage && (
+    <NotebookPage key={JSON.stringify(pad)} start={pad} notes={notes} books={books} chatId={chatId} user={user} name={theirFirst}
+      lists={taskLists} onAdd={addFromPad} onOpenList={onOpenList} onBack={() => setPad(null)} modal={!wide} />
+  );
   if (pad && wide) {
     return (
-      <div className="board-wrap letters-wrap nbp nbp-open">
-        <header className="bar nbp-open-bar">
-          <BackLink back={{ label: 'Notebooks', onClick: () => setPad(null) }} />
-        </header>
+      <div className={`board-wrap letters-wrap nbp nbp-open${isPage ? ' nbp-page' : ''}`}>
+        {!isPage && (
+          <header className="bar nbp-open-bar">
+            <BackLink back={{ label: 'Notebooks', onClick: () => setPad(null) }} />
+          </header>
+        )}
         <div className="page-body nbp-open-body">
-          <div className="chat-shell nbp-inline">
-            <TaskNotepad {...padProps} inline />
-          </div>
+          {isPage ? pageEl : (
+            <div className="chat-shell nbp-inline">
+              <TaskNotepad {...padProps} inline />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -2244,7 +2224,9 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
 
       {pad && (
         <div className="chat-shell nbp-pad">
-          <TaskNotepad {...padProps} />
+          {isPage ? (
+            <div className="pad-wrap" role="presentation" onPointerDown={(e) => { if (e.target === e.currentTarget) setPad(null); }}>{pageEl}</div>
+          ) : <TaskNotepad {...padProps} />}
         </div>
       )}
     </div>

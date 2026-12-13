@@ -77,9 +77,26 @@ export async function saveProfile(user) {
 
 // ---------- people/{email}: my name, photo and when I was last here, for the people I share lists with ----------
 // (users/{uid} stays private; this small card is all anyone else can see, and only if they know my email)
-export function savePresence(user, online = true) {
+// When I was last here before this visit: read once, before this visit's first "last active" is saved over it
+// (savePresence waits for it), so the app can welcome me back after a long time away. null if never, or unknown.
+let lastVisit = null;
+export function previousVisit(user) {
   const email = emailOf(user);
-  if (!email) return Promise.resolve();
+  if (!lastVisit || lastVisit.email !== email) {
+    lastVisit = {
+      email,
+      at: getDoc(doc(db(), 'people', email))
+        .then((s) => { const t = s.exists() ? s.data().lastSeen : null; return t?.toDate ? t.toDate() : null; })
+        .catch(() => null),
+    };
+  }
+  return lastVisit.at;
+}
+
+export async function savePresence(user, online = true) {
+  const email = emailOf(user);
+  if (!email) return;
+  await previousVisit(user);
   return setDoc(doc(db(), 'people', email), {
     email,
     displayName: nameOf(user).slice(0, 120),
@@ -508,10 +525,22 @@ export function watchNotes(chatId, onData, onError) {
   return onSnapshot(query(notesCol(chatId), orderBy('updatedAt', 'desc')),
     (s) => onData(s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), onError);
 }
-// note: { title, pages, ink, task? }. created: whether it's already in the notebook (else it's created now)
+// note: { title, pages, ink, task?, blocks?, cover?, icon? }. created: whether it's already in the notebook (else it's
+// created now). A page written as blocks (the Notebooks page) also keeps its text in pages, so the page cards and the
+// chat's notepad still show it; a save without blocks (the chat's notepad) drops them, keeping the text it shows.
+export const NOTE_BLOCK_TYPES = ['text', 'h1', 'h2', 'h3', 'bullet', 'todo', 'callout', 'divider'];
+const cleanBlocks = (blocks) => blocks.slice(0, 200).map((b) => ({
+  id: String(b.id).slice(0, 40), type: NOTE_BLOCK_TYPES.includes(b.type) ? b.type : 'text', text: String(b.text || '').slice(0, 2000),
+  ...(b.type === 'todo' ? { done: !!b.done } : {}),
+}));
+const colorIndex = (n) => (Number.isInteger(n) && n >= 0 && n <= 4 ? n : null);
 export function saveNote(chatId, id, user, note, created) {
   const me = emailOf(user);
   const who = nameOf(user).slice(0, 120);
+  const blocks = Array.isArray(note.blocks) ? cleanBlocks(note.blocks) : null;
+  const cover = blocks ? colorIndex(note.cover) : null;
+  const icon = blocks ? colorIndex(note.icon) : null;
+  const gone = created ? deleteField() : undefined;
   const data = {
     title: (note.title || '').slice(0, 300),
     pages: (note.pages?.length ? note.pages : ['']).slice(0, 30),
@@ -519,6 +548,9 @@ export function saveNote(chatId, id, user, note, created) {
     updatedAt: serverTimestamp(), updatedBy: me, updatedByName: who,
     ...(note.task ? { task: { listId: note.task.listId, id: note.task.id } } : {}),
     ...(note.book && note.book !== MAIN_BOOK ? { book: note.book } : {}),
+    ...(blocks ? { blocks } : gone ? { blocks: gone } : {}),
+    ...(cover !== null ? { cover } : gone ? { cover: gone } : {}),
+    ...(icon !== null ? { icon } : gone ? { icon: gone } : {}),
   };
   return created
     ? updateDoc(doc(notesCol(chatId), id), note.task ? data : { ...data, task: deleteField() })

@@ -785,6 +785,17 @@ describe('chat messages', () => {
       await assertFails(setDoc(note('writer', 'n10'), page('writer', { extra: 1 })));
       await assertFails(setDoc(note('writer', 'n11'), page('writer', { task: { listId: 'l1' } })));
     });
+    test('a page can have blocks, a cover and an icon', async () => {
+      await seedChat();
+      const blocks = [{ id: 'b1', type: 'h2', text: 'Overview' }, { id: 'b2', type: 'todo', text: 'Book it', done: false }];
+      await assertSucceeds(setDoc(note('writer', 'nb1'), page('writer', { blocks, cover: 2, icon: 0 })));
+      await assertSucceeds(updateDoc(note('reader', 'nb1'), { blocks: deleteField(), cover: deleteField(), icon: deleteField(),
+        updatedBy: people.reader.email, updatedByName: 'R', updatedAt: serverTimestamp() }));
+      await assertFails(setDoc(note('writer', 'nb2'), page('writer', { blocks: Array(201).fill({ id: 'x', type: 'text', text: '' }) })));
+      await assertFails(setDoc(note('writer', 'nb3'), page('writer', { cover: 9 })));
+      await assertFails(setDoc(note('writer', 'nb4'), page('writer', { icon: -1 })));
+      await assertFails(setDoc(note('writer', 'nb5'), page('writer', { blocks: 'not a list' })));
+    });
     test('who started it and when stay as they were', async () => {
       await seedChat();
       await assertSucceeds(setDoc(note('writer', 'n12'), page('writer')));

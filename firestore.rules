@@ -620,13 +620,19 @@ service cloud.firestore {
       }
 
       // chats/{chatId}/notes/{noteId}: the chat's shared notebook. Each page is a notepad sheet either of the two can
-      // write in: { title, pages: [text of each sheet], ink, who wrote it and when, task: { listId, id } once it's a task }.
+      // write in: { title, pages: [text of each sheet], ink, who wrote it and when, task: { listId, id } once it's a task },
+      // and, when written on the Notebooks page, blocks: [{ id, type, text, done? }], cover and icon (colour indexes 0-4).
       // Either can tear one out (delete it).
       match /notes/{noteId} {
         function inThisChat() { return hasEmail() && myEmail() in get(/databases/$(database)/documents/chats/$(chatId)).data.members; }
         function validNote(d) {
-          return d.keys().hasOnly(['title', 'pages', 'ink', 'book', 'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByName', 'task'])
+          return d.keys().hasOnly(['title', 'pages', 'ink', 'book', 'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByName', 'task',
+              'blocks', 'cover', 'icon'])
             && d.title is string && d.title.size() <= 300
+            // the page's blocks (headings, bullets, to-dos…), its cover and icon colours (indexes): pages written as blocks
+            && (!('blocks' in d) || (d.blocks is list && d.blocks.size() <= 200))
+            && (!('cover' in d) || (d.cover is int && d.cover >= 0 && d.cover <= 4))
+            && (!('icon' in d) || (d.icon is int && d.icon >= 0 && d.icon <= 4))
             && (!('book' in d) || (d.book is string && d.book.matches('^[A-Za-z0-9_-]{1,128}$')))
             && d.pages is list && d.pages.size() >= 1 && d.pages.size() <= 30
             && d.ink in ['blue', 'black', 'red']

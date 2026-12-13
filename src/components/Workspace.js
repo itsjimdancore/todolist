@@ -40,6 +40,7 @@ import {
   ungroupTask,
 } from '@/lib/data';
 import { usePartner } from '@/lib/partner';
+import useAwayNotices from '@/lib/useAwayNotices';
 import { canWrite, roleLabel } from '@/lib/permissions';
 import { pausePush, refreshPush } from '@/lib/push';
 import { Avatar, colorFor, displayName, nickOf, setNickname, toDate } from '@/lib/people';
@@ -277,6 +278,16 @@ function WorkspaceInner({ user }) {
   const partnerPerson = useMemo(() => (partner ? { email: partner.email, displayName: partner.name } : null), [partner]);
   // a nickname is said whole ("My Love's lists"); a real name by its first word
   const partnerFirst = partner ? nickName || displayName(partnerPerson).split(' ')[0] : '';
+
+  // ---- after 48 hours away: "It's been a minute" when I come back, and a word when my partner hasn't been here
+  //      (my partner, or else the person I chat with)
+  const awayEmail = partner?.email || chatApi.other || null;
+  const awayName = partner ? partnerFirst
+    : awayEmail ? (nickOf(awayEmail) || chatApi.chat?.names?.[awayEmail] || awayEmail.split('@')[0]).split(' ')[0] : '';
+  useAwayNotices({
+    user, toast, myFirst: myDisplay.split(' ')[0], partnerEmail: awayEmail, partnerName: awayName,
+    onMessage: () => { setView('chat'); setMenuOpen(false); },
+  });
 
   const lists = useMemo(() => {
     // wait for both, so "where I left off" can be a list someone shared with me
