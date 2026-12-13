@@ -7,8 +7,8 @@ import { ICON_COLORS } from './NotebookPage';
 import { useToast } from './Toast';
 
 // The Notebooks dashboard (design/library-recents-design.md), in the app's own colours: tabs (Recents, Favorites,
-// Notebooks, Activity), and for Recents and Favorites a table of pages you can sort, filter, search, select and
-// manage from a right-click / "…" menu. Notebooks and Activity come from NotebooksPage (children(tab)).
+// Activity), and for Recents and Favorites a table of pages you can sort, filter, search, select and manage from a
+// right-click / "…" menu. Activity is a "Recent activity" card: what each of you did in the notebooks.
 
 const PATHS = {
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
@@ -30,6 +30,8 @@ const PATHS = {
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   move: <><path d="M4 19v-5a5 5 0 0 1 5-5h11" /><path d="m16 5 4 4-4 4" /></>,
   check: <path d="m5 12 5 5 9-10" />,
+  pen: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></>,
+  docplus: <><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M13 12v6M10 15h6" /></>,
   minus: <path d="M6 12h12" />,
   up: <path d="M12 19V5m-6 6 6-6 6 6" />,
   down: <path d="M12 5v14m-6-6 6 6 6-6" />,
@@ -71,7 +73,6 @@ function countOf(text) {
 const TABS = [
   { id: 'recents', label: 'Recents', icon: 'clock' },
   { id: 'favorites', label: 'Favorites', icon: 'star' },
-  { id: 'books', label: 'Notebooks', icon: 'books' },
   { id: 'activity', label: 'Activity', icon: 'activity' },
 ];
 const COLS = [
@@ -217,9 +218,76 @@ function ActionMenu({ at, rows, allFav, canPeek, onRun, onClose, me, myName }) {
   );
 }
 
+// ---- Activity: a "Recent activity" card. Each row: an icon for what happened, the page (or notebook), who did it,
+//      what they did, and how long ago ("15H"). Phones: what they did goes under the name.
+const LOG_ICON = { 'book-new': 'books', 'book-delete': 'trash', 'page-new': 'docplus', 'page-edit': 'pen', 'page-task': 'check', 'page-tear': 'trash' };
+const LOG_SAYS = {
+  'book-new': (w) => `${w} started this notebook`,
+  'book-delete': (w) => `${w} threw this notebook away`,
+  'page-new': (w, l) => `${w} wrote it in ${l.book}`,
+  'page-edit': (w, l) => `${w} added to it in ${l.book}`,
+  'page-task': (w) => `${w} made it a shared task`,
+  'page-tear': (w, l) => `${w} tore it out of ${l.book}`,
+};
+function ago(d) {
+  const s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  if (s < 60) return `${s}S`;
+  if (s < 3600) return `${Math.floor(s / 60)}M`;
+  if (s < 86400) return `${Math.floor(s / 3600)}H`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}D`;
+  if (s < 365 * 86400) return `${Math.floor(s / (7 * 86400))}W`;
+  return `${Math.floor(s / (365 * 86400))}Y`;
+}
+function Chip({ children, title }) {
+  return <span className="nba-chip" title={title}>{children}</span>;
+}
+function ActivityFeed({ log, whoOf, canOpen, onOpen }) {
+  const items = log || [];
+  return (
+    <section className="nba" aria-labelledby="nba-h">
+      <div className="nba-card">
+        <header className="nba-h">
+          <I name="activity" />
+          <h2 id="nba-h">Recent activity</h2>
+          {items.length > 0 && <span className="nba-n">{items.length}</span>}
+        </header>
+        {!items.length ? (
+          <p className="nba-empty">When either of you writes a page or starts a notebook, it shows here.</p>
+        ) : (
+          <ol className="nba-rows">
+            {items.map((l, i) => {
+              const when = l.at ? toDate(l.at) : null;
+              const who = whoOf(l.who, l.whoName);
+              const says = (LOG_SAYS[l.kind] || ((w) => `${w} did something`))(who, l);
+              const name = (l.kind.startsWith('book-') ? l.book : l.page) || 'A page';
+              const open = canOpen(l);
+              const Row = open ? 'button' : 'div';
+              return (
+                <li key={l.id} style={{ '--i': Math.min(i, 20) }}>
+                  <Row {...(open ? { type: 'button', onClick: () => onOpen(l), title: `Open ${name}` } : {})} className={`nba-row k-${l.kind}`}>
+                    <span className="nba-l">
+                      <span className="nba-ic" aria-hidden="true"><I name={LOG_ICON[l.kind] || 'doc'} size={12} sw={2} /></span>
+                      <span className="nba-t">{name}</span>
+                      <span className="nba-who"><span className="nbl-av sm" aria-hidden="true">{who.charAt(0).toUpperCase()}</span>{who}</span>
+                    </span>
+                    <span className="nba-r">
+                      <span className="nba-d">{says}</span>
+                      {when && <Chip title={longDate(when)}><I name="clock" size={12} />{ago(when)}</Chip>}
+                    </span>
+                  </Row>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function NotebooksLibrary({
   notes, books, visits, chatId, user, me, myName, theirName, textOf, loading,
-  tab, setTab, canPeek, onOpen, onPeek, onOpenBook, onNewPage, children,
+  tab, setTab, canPeek, onOpen, onPeek, onOpenBook, onNewPage, onAllBooks, log, whoOf, onOpenLog,
 }) {
   const toast = useToast();
   const [gone, setGone] = useState(() => new Set()); // torn out, waiting for the Undo toast to go
@@ -417,7 +485,10 @@ export default function NotebooksLibrary({
     <div className="board-wrap nbl">
       <header className="nbl-head">
         <h1>Notebooks</h1>
-        <button type="button" className="btn primary nbl-new" onClick={onNewPage}><I name="plus" size={15} sw={2.4} />New page</button>
+        <div className="nbl-head-r">
+          <button type="button" className="btn nbl-new" onClick={onAllBooks}><I name="books" size={15} />All notebooks</button>
+          <button type="button" className="btn primary nbl-new" onClick={onNewPage}><I name="plus" size={15} sw={2.4} />New page</button>
+        </div>
       </header>
 
       <div className="nbl-bar">
@@ -456,7 +527,12 @@ export default function NotebooksLibrary({
       </div>
 
       <div className="page-body nbl-body">
-        {!table ? children(tab) : loading ? null : !rows.length ? (
+        {!table ? (
+          <ActivityFeed log={log} whoOf={whoOf} onOpen={onOpenLog}
+            canOpen={(l) => !l.kind.endsWith('tear') && !l.kind.endsWith('delete') && (l.kind.startsWith('book-')
+              ? books.some((b) => b.title === l.book)
+              : all.some((r) => r.name === l.page))} />
+        ) : loading ? null : !rows.length ? (
           <p className="nbl-empty">
             {q ? `No page matches “${query.trim()}”.`
               : filtered ? 'No pages match these filters.'

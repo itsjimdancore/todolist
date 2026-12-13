@@ -4173,3 +4173,55 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .nbl-t .nbl-cb-c { width: 38px; }
   .nbl-more { width: 32px; height: 32px; }
 }
+
+/* ---------- Notebooks › Activity: a "Recent activity" card (an outer frame, a card inside it, hairline rows) ---------- */
+.nbl-head-r { display: flex; align-items: center; gap: 8px; }
+.nba { padding: 6px; border: .5px solid var(--line); border-radius: 26px; background: var(--sunk); font-family: 'Inter', system-ui, sans-serif; }
+.nba-card { overflow: hidden; border: .5px solid var(--line); border-radius: 20px; background: var(--surface); }
+.nba-h { display: flex; align-items: center; gap: 6px; padding: 19px 18px; border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent); color: var(--fg); }
+.nba-h svg { color: var(--accent); }
+.nba-h h2 { margin: 0; font-family: inherit; font-size: 16px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+.nba-n { margin-left: auto; font-size: 12px; color: var(--muted); }
+.nba-empty { margin: 0; padding: 28px 18px; font-size: 13px; color: var(--muted); }
+.nba-rows { margin: 0; padding: 0; list-style: none; }
+.nba-rows li { animation: nba-in .35s ease-out both; animation-delay: calc(var(--i) * 30ms); }
+.nba-rows li + li { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+@keyframes nba-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nba-rows li { animation: none; } }
+.nba-row { width: 100%; height: 41px; display: flex; align-items: center; padding: 0 18px; border: none; background: none; color: var(--fg);
+  font: inherit; text-align: left; transition: background-color .15s; }
+button.nba-row { cursor: pointer; }
+.nba-row:hover { background: color-mix(in srgb, var(--sunk) 70%, transparent); }
+button.nba-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.nba-l { flex: none; width: 300px; min-width: 0; display: flex; align-items: center; gap: 6px; padding-right: 12px; }
+.nba-ic { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); }
+.k-page-new .nba-ic, .k-book-new .nba-ic { color: var(--accent); }
+.k-page-tear .nba-ic, .k-book-delete .nba-ic { color: var(--danger); }
+.nba-t { min-width: 0; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; letter-spacing: -.02em; }
+.nba-who { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; margin-left: auto; padding: 0 6px 0 3px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); font-size: 10px; font-weight: 500; color: color-mix(in srgb, var(--fg) 80%, transparent); }
+.nba-r { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 12px; padding-left: 16px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.nba-d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--muted); }
+.nba-chip { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 5px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); font-size: 10px; font-weight: 500; line-height: 1; color: color-mix(in srgb, var(--fg) 80%, transparent); }
+.nba-chip svg { color: var(--muted); }
+/* phones: two lines a row, what they did under the name; the time stays on the right */
+@media (max-width: 640px) {
+  .nba { padding: 4px; border-radius: 20px; }
+  .nba-card { border-radius: 16px; }
+  .nba-h { padding: 16px 14px; }
+  .nba-row { height: auto; min-height: 52px; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    column-gap: 10px; row-gap: 2px; padding: 8px 14px; }
+  .nba-l, .nba-r { display: contents; }
+  .nba-ic { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+  .nba-t { grid-column: 2; grid-row: 1; margin-left: 0; font-size: 13px; }
+  .nba-who { display: none; }
+  .nba-d { grid-column: 2; grid-row: 2; border: none; font-size: 12px; }
+  .nba-chip { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+}
+@media (max-width: 560px) {
+  .nbl-head { flex-wrap: wrap; }
+  .nbl-head-r { width: 100%; }
+  .nbl-head-r .btn { flex: 1; }
+}

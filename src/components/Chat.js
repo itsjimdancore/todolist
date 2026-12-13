@@ -2024,13 +2024,11 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
   useEffect(() => (chatId ? watchNotebooks(chatId, setBooks, () => setBooks([])) : undefined), [chatId]);
   useEffect(() => (chatId ? watchNoteLog(chatId, setLog, () => setLog([])) : undefined), [chatId]);
   const [pad, setPadState] = useState(null);
-  const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
   // my own record of the pages I opened (Recents, Favorites), the dashboard's tab, and a page in side peek
   const [visits, setVisits] = useState(null);
   useEffect(() => watchNoteVisits(user.uid, setVisits, () => setVisits({})), [user.uid]);
   const [tab, setTabState] = useState('recents');
-  useEffect(() => { try { const t = localStorage.getItem('notebooks-tab'); if (t) setTabState(t); } catch { /* not kept */ } }, []);
+  useEffect(() => { try { const t = localStorage.getItem('notebooks-tab'); if (['recents', 'favorites', 'activity'].includes(t)) setTabState(t); } catch { /* not kept */ } }, []);
   const setTab = (t) => { setTabState(t); try { localStorage.setItem('notebooks-tab', t); } catch { /* not kept */ } };
   const [peek, setPeek] = useState(null);
   // a link to a page (Copy link, Open in new tab): ?view=notebooks&page=<id> opens it once the pages are in
@@ -2116,8 +2114,6 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
 
   const allBooks = [{ id: MAIN_BOOK, title: MAIN_TITLE, color: 'mint' }, ...(books || [])];
   const textOf = cardText;
-  const matches = (n) => !q || (n.title || '').toLowerCase().includes(q) || textOf(n).toLowerCase().includes(q);
-  const shown = (notes || []).filter(matches);
   const me = emailOf(user);
   const whoOf = (email, whoName) => (email === me ? 'You' : (whoName || theirFirst).split(' ')[0]);
   const loading = notes === null || books === null;
@@ -2153,72 +2149,6 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
     );
   }
 
-  const card = (n) => {
-    const body = textOf(n);
-    const when = n.updatedAt ? toDate(n.updatedAt) : null;
-    return (
-      <article key={n.id} className={`nb-page ink-${n.ink || 'blue'}`}>
-        <button type="button" className="nb-open" onClick={() => setPad({ noteId: n.id, bookId: bookOfNote(n) })}
-          aria-label={`Open ${n.title || 'untitled page'}`}>
-          <span className="nb-date">{when ? padDate(when) : ''}</span>
-          <b className="nb-title">{n.title || body.split('\n')[0] || 'Untitled'}</b>
-          <span className="nb-body">{n.title ? body : body.split('\n').slice(1).join('\n')}</span>
-        </button>
-        <footer className="nb-f">
-          <span>{whoOf(n.updatedBy, n.updatedByName)}{when ? ` · ${dayLabel(when)}` : ''}</span>
-          {n.task && <span className="nb-task" title="It's a shared task"><Svg name="check" size={12} sw={3} />Task</span>}
-        </footer>
-      </article>
-    );
-  };
-
-  // the Notebooks tab: every notebook with its pages as paper cards
-  const booksTab = (
-    <>
-      <div className="nbl-books-top">
-        <p className="muted">Shared by {myFirst} &amp; {theirFirst}. You both see every page, and what each of you did.</p>
-        <button className="btn" type="button" onClick={() => setPad({ view: 'book' })}><Svg name="book" size={16} />All notebooks</button>
-      </div>
-      {loading && <Loading variant="inline" />}
-      {!loading && allBooks.map((b) => {
-        const ps = shown.filter((n) => bookOfNote(n) === b.id);
-        return (
-          <section key={b.id} className={`letters-sec nbp-sec c-${b.color || 'mint'}`} aria-label={b.title}>
-            <h2 className="letters-h">
-              <span className="nb-dot" aria-hidden="true" />
-              <button type="button" className="nbp-book" onClick={() => setPad({ view: 'pages', bookId: b.id })}>{b.title}</button>
-              <span className="count">{ps.length}</span>
-              {b.id !== MAIN_BOOK && <span className="nbp-by">started by {whoOf(b.createdBy, b.createdByName)}</span>}
-            </h2>
-            <div className="nb-grid">
-              <button type="button" className="nb-new" onClick={() => setPad({ title: '', bookId: b.id })}>
-                <span aria-hidden="true">＋</span>{ps.length ? 'New page' : 'Write the first page'}
-              </button>
-              {ps.map(card)}
-            </div>
-          </section>
-        );
-      })}
-    </>
-  );
-  // the Activity tab: what each of you did in the notebooks
-  const activityTab = (log || []).length ? (
-    <ol className="nb-log">
-      {log.map((l) => {
-        const when = l.at ? toDate(l.at) : null;
-        return (
-          <li key={l.id} className={l.who === me ? 'mine' : ''}>
-            <span className={`nb-log-ic k-${l.kind}`} aria-hidden="true">
-              <Svg name={l.kind === 'page-task' ? 'check' : l.kind.endsWith('tear') || l.kind.endsWith('delete') ? 'trash' : 'book'} size={14} sw={l.kind === 'page-task' ? 3 : 2} />
-            </span>
-            <span className="nb-log-t"><b>{whoOf(l.who, l.whoName)}</b> {(LOG_TEXT[l.kind] || (() => 'did something'))(l)}</span>
-            <span className="nb-log-when">{when ? `${dayLabel(when) === 'Today' ? '' : `${dayLabel(when)} · `}${clock(when)}` : ''}</span>
-          </li>
-        );
-      })}
-    </ol>
-  ) : <p className="muted letters-empty">When either of you writes a page or starts a notebook, it shows here.</p>;
-
   const peekNote = peek && wide && (notes || []).find((n) => n.id === peek);
   return (
     <>
@@ -2226,9 +2156,17 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
         myName={nameOf(user)} theirName={name || theirFirst} textOf={textOf} loading={loading}
         tab={tab} setTab={setTab} canPeek={wide}
         onOpen={(id) => { setPeek(null); setPad({ noteId: id, bookId: bookOfNote((notes || []).find((n) => n.id === id) || {}) }); }}
-        onPeek={setPeek} onOpenBook={(id) => setPad({ view: 'pages', bookId: id })} onNewPage={() => setPad({ title: '' })}>
-        {(t) => (t === 'books' ? booksTab : activityTab)}
-      </NotebooksLibrary>
+        onPeek={setPeek} onOpenBook={(id) => setPad({ view: 'pages', bookId: id })} onNewPage={() => setPad({ title: '' })}
+        onAllBooks={() => setPad({ view: 'book' })} log={log} whoOf={whoOf}
+        onOpenLog={(l) => {
+          if (l.kind.startsWith('book-')) {
+            const b = allBooks.find((x) => x.title === l.book);
+            if (b) setPad({ view: 'pages', bookId: b.id });
+            return;
+          }
+          const n = (notes || []).find((x) => ((x.title || '').trim() || textOf(x).split('\n')[0].trim()) === l.page);
+          if (n) setPad({ noteId: n.id, bookId: bookOfNote(n) });
+        }} />
       {peekNote && (
         <aside className="nbl-peek" aria-label="Page in side peek">
           <NotebookPage key={`peek-${peek}`} start={{ noteId: peek, bookId: bookOfNote(peekNote) }} notes={notes} books={books} chatId={chatId}
