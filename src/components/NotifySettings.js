@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { NOTIFY_GROUPS } from '@/lib/activityText';
+import { IN_APP_NOTICES, NOTIFY_GROUPS } from '@/lib/activityText';
 import { saveNotifyPref, watchNotifyPrefs } from '@/lib/data';
 import { friendlyError } from '@/lib/firebase';
 import { sendTestPush } from '@/lib/push';
@@ -135,6 +135,16 @@ export default function NotifySettings({ user, onClose }) {
             <h3>Notify me about</h3>
             <p className="ns-sub">For every device you&apos;ve turned on. Everything still shows here on the Notifications page.</p>
             {NOTIFY_GROUPS.map((g) => (
+              <Row key={g.key} title={g.label} hint={g.hint}>
+                <Switch on={prefs ? prefs[g.key] !== false : true} disabled={!prefs} label={g.label} onChange={(v) => setGroup(g.key, v)} />
+              </Row>
+            ))}
+          </section>
+
+          <section className="ns-sec">
+            <h3>In the app</h3>
+            <p className="ns-sub">Notices that pop up while you&apos;re using the app, on every device.</p>
+            {IN_APP_NOTICES.map((g) => (
               <Row key={g.key} title={g.label} hint={g.hint}>
                 <Switch on={prefs ? prefs[g.key] !== false : true} disabled={!prefs} label={g.label} onChange={(v) => setGroup(g.key, v)} />
               </Row>

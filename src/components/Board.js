@@ -72,7 +72,14 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
   // the tab counts what's still to do again
   const redoneCount = (redoneList ? (tasksByList[redoneList.id] || []).filter((t) => !t.archived && !t.done).length : 0) + marked.filter((e) => !e.t.done).length;
   const count = (k) => (k === 'redone' ? redoneCount : lists.filter(pick[k]).length);
-  const shown = lists.filter(pick[tab]); // already in my order
+  // in my order, except that a finished list (it has tasks and every one is done) goes to the bottom,
+  // below the ones still in progress (finished ones keep my order among themselves)
+  const finished = (l) => {
+    const open = (tasksByList[l.id] || []).filter((t) => !t.archived);
+    return open.length > 0 && open.every((t) => t.done);
+  };
+  const inTab = lists.filter(pick[tab]);
+  const shown = [...inTab.filter((l) => !finished(l)), ...inTab.filter(finished)];
   const shownIds = shown.map((l) => l.id);
   const shownKey = shownIds.join();
   const canDrag = !q && tab === 'active' && shown.length > 1;

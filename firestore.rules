@@ -193,7 +193,7 @@ service cloud.firestore {
         && request.resource.data.get('reminders', {}).get('gone', []).size() <= 300
         // which kinds of device notifications I want: { share, tasks, comments, members, lists, music, chat } → true/false
         && request.resource.data.get('notify', {}) is map
-        && request.resource.data.get('notify', {}).keys().hasOnly(['share', 'tasks', 'comments', 'members', 'lists', 'music', 'chat'])
+        && request.resource.data.get('notify', {}).keys().hasOnly(['share', 'tasks', 'comments', 'members', 'lists', 'music', 'chat', 'partnerAway'])
         && request.resource.data.get('notify', {}).get('share', true) is bool
         && request.resource.data.get('notify', {}).get('tasks', true) is bool
         && request.resource.data.get('notify', {}).get('comments', true) is bool
@@ -201,6 +201,8 @@ service cloud.firestore {
         && request.resource.data.get('notify', {}).get('lists', true) is bool
         && request.resource.data.get('notify', {}).get('music', true) is bool
         && request.resource.data.get('notify', {}).get('chat', true) is bool
+        // "My partner has been away" (a notice inside the app, not on the device)
+        && request.resource.data.get('notify', {}).get('partnerAway', true) is bool
         && request.resource.data.get('favorites', []) is list
         && request.resource.data.get('favorites', []).size() <= 500
         && request.resource.data.get('listOrder', []) is list
@@ -237,6 +239,20 @@ service cloud.firestore {
     // ---------- users/{uid}/alarms/{listId__taskId}: task alarms I turned on (they ring only for me) ----------
     // stopped: the 'YYYY-MM-DDTHH:MM' it last rang for and was stopped or snoozed ('' = not yet);
     // snooze: when to ring again (ms since 1970), or null
+    // users/{uid}/noteVisits/{noteId}: the notebook pages I've opened, which I've starred, and which I took out of
+    // Recents ({ chatId, at, fav, hidden }). Only mine.
+    match /users/{uid}/noteVisits/{noteId} {
+      function validVisit(d) {
+        return d.keys().hasOnly(['chatId', 'at', 'fav', 'hidden'])
+          && d.chatId is string && d.chatId.size() >= 1 && d.chatId.size() <= 600
+          && (!('at' in d) || d.at is timestamp)
+          && d.get('fav', false) is bool
+          && d.get('hidden', false) is bool;
+      }
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && validVisit(request.resource.data);
+    }
+
     match /users/{uid}/alarms/{key} {
       function validAlarm(d) {
         return d.keys().hasOnly(['listId', 'taskId', 'stopped', 'snooze', 'updatedAt'])

@@ -345,7 +345,7 @@ describe('profiles and invitations', () => {
   test("cannot change someone else's reminder state", () =>
     assertFails(setDoc(doc(as('reader'), 'users', 'writer'), { reminders: { read: [], gone: [] } }, { merge: true })));
   test('save your own notification settings', () =>
-    assertSucceeds(setDoc(doc(as('reader'), 'users', 'reader'), { notify: { comments: false, tasks: true }, updatedAt: serverTimestamp() }, { merge: true })));
+    assertSucceeds(setDoc(doc(as('reader'), 'users', 'reader'), { notify: { comments: false, tasks: true, partnerAway: false }, updatedAt: serverTimestamp() }, { merge: true })));
   test('notification settings only take the known kinds', () =>
     assertFails(setDoc(doc(as('reader'), 'users', 'reader'), { notify: { spam: true } }, { merge: true })));
   test('notification settings are on/off only', () =>
@@ -795,6 +795,25 @@ describe('chat messages', () => {
       await assertFails(setDoc(note('writer', 'nb3'), page('writer', { cover: 9 })));
       await assertFails(setDoc(note('writer', 'nb4'), page('writer', { icon: -1 })));
       await assertFails(setDoc(note('writer', 'nb5'), page('writer', { blocks: 'not a list' })));
+    });
+    test('my own record of pages I opened, starred or took out of Recents is only mine', async () => {
+      const visit = (who, as2 = who) => doc(as(as2), 'users', people[who].uid, 'noteVisits', 'n1');
+      await assertSucceeds(setDoc(visit('writer'), { chatId: CHAT, at: serverTimestamp(), hidden: false }));
+      await assertSucceeds(setDoc(visit('writer'), { chatId: CHAT, fav: true }, { merge: true }));
+      await assertSucceeds(getDoc(visit('writer')));
+      await assertFails(getDoc(visit('writer', 'reader')));
+      await assertFails(setDoc(visit('writer', 'reader'), { chatId: CHAT, fav: true }));
+      await assertFails(setDoc(visit('writer'), { chatId: CHAT, fav: 'yes' }));
+      await assertFails(setDoc(visit('writer'), { chatId: CHAT, extra: 1 }));
+      await assertSucceeds(deleteDoc(visit('writer')));
+    });
+    test('either of the two can rename a page, move it or change its icon', async () => {
+      await seedChat();
+      await assertSucceeds(setDoc(note('writer', 'nr1'), page('writer')));
+      const stamp2 = { updatedBy: people.reader.email, updatedByName: 'R', updatedAt: serverTimestamp() };
+      await assertSucceeds(updateDoc(note('reader', 'nr1'), { title: 'Brunch', ...stamp2 }));
+      await assertSucceeds(updateDoc(note('reader', 'nr1'), { book: 'b1', icon: 3, ...stamp2 }));
+      await assertSucceeds(updateDoc(note('reader', 'nr1'), { book: deleteField(), icon: deleteField(), ...stamp2 }));
     });
     test('who started it and when stay as they were', async () => {
       await seedChat();

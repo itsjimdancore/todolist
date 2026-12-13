@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { previousVisit, watchPerson } from './data';
+import { previousVisit, watchNotifyPrefs, watchPerson } from './data';
 import { toDate } from './people';
 
 // Two notices in the app, each shown once per time away:
@@ -58,7 +58,9 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
   useEffect(() => {
     if (!partnerEmail) return undefined;
     let person = null;
+    let prefs = null; // Notification settings › In the app › My partner has been away (on unless turned off)
     const check = () => {
+      if (!prefs || prefs.partnerAway === false) return;
       if (!person?.lastSeen) return; // never opened the app: nothing to say yet
       const last = toDate(person.lastSeen);
       const gap = Date.now() - last.getTime();
@@ -75,7 +77,8 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
       });
     };
     const stop = watchPerson(partnerEmail, (p) => { person = p; check(); });
+    const stopPrefs = watchNotifyPrefs(user.uid, (p) => { prefs = p; check(); });
     const every = setInterval(check, CHECK_MS);
-    return () => { stop(); clearInterval(every); };
-  }, [partnerEmail, toast]);
+    return () => { stop(); stopPrefs(); clearInterval(every); };
+  }, [partnerEmail, toast, user.uid]);
 }

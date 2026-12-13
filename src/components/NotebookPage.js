@@ -113,7 +113,7 @@ function GrowText({ value, elRef, ...rest }) {
   return <textarea rows={1} value={value} spellCheck ref={(el) => { own.current = el; elRef?.(el); }} {...rest} />;
 }
 
-export default function NotebookPage({ start, notes, books, chatId, user, name, lists = [], onBack, onAdd, onOpenList, modal = false }) {
+export default function NotebookPage({ start, notes, books, chatId, user, name, lists = [], onBack, onAdd, onOpenList, onVisit, modal = false, peek = false }) {
   const toast = useToast();
   const allBooks = useMemo(() => [{ id: MAIN_BOOK, title: MAIN_TITLE }, ...(books || [])], [books]);
   const bookTitle = (id) => (allBooks.find((b) => b.id === id) || allBooks[0]).title;
@@ -130,6 +130,10 @@ export default function NotebookPage({ start, notes, books, chatId, user, name, 
       blocks: [], cover: null, icon: null };
   });
   const [err, setErr] = useState('');
+  // it's in my Recents once it exists (straight away for a page that's there, on its first save for a new one)
+  const visitRef = useRef(onVisit);
+  visitRef.current = onVisit;
+  useEffect(() => { if (note.created) visitRef.current?.(note.id); }, [note.created, note.id]);
   // small phones: the line under the blocks gets the short placeholder, so it isn't cut off
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -338,7 +342,7 @@ export default function NotebookPage({ start, notes, books, chatId, user, name, 
       <header className="npg-top">
         <nav className="npg-crumbs" aria-label="Where this page is">
           <button type="button" className="npg-crumb" onClick={leave}>
-            {!modal && <Ic name="back" size={14} />}Notebooks
+            {!modal && !peek && <Ic name="back" size={14} />}Notebooks
           </button>
           <span className="npg-sep" aria-hidden="true">/</span>
           <span className="npg-crumb-b">{bookTitle(note.book)}</span>
@@ -377,7 +381,7 @@ export default function NotebookPage({ start, notes, books, chatId, user, name, 
             </div>
           )}
         </div>
-        {modal && <button type="button" className="npg-ic" onClick={leave} aria-label="Close (it's saved)"><Ic name="close" size={18} /></button>}
+        {(modal || peek) && <button type="button" className="npg-ic" onClick={leave} aria-label="Close (it's saved)"><Ic name="close" size={18} /></button>}
       </header>
 
       <div className="npg-scroll">

@@ -559,6 +559,36 @@ export function saveNote(chatId, id, user, note, created) {
 // tearing a page out of the notebook, for both of you
 export const deleteNote = (chatId, id) => deleteDoc(doc(notesCol(chatId), id));
 
+// small changes to pages from the Notebooks dashboard (rename, move to another notebook, its icon), several at once
+const stampOf = (user) => ({ updatedAt: serverTimestamp(), updatedBy: emailOf(user), updatedByName: nameOf(user).slice(0, 120) });
+export const renameNote = (chatId, id, user, title) => updateDoc(doc(notesCol(chatId), id), { title: String(title).slice(0, 300), ...stampOf(user) });
+export function moveNotes(chatId, ids, user, book) {
+  const b = writeBatch(db());
+  for (const id of ids) b.update(doc(notesCol(chatId), id), { book: book && book !== MAIN_BOOK ? book : deleteField(), ...stampOf(user) });
+  return b.commit();
+}
+export function setNotesIcon(chatId, ids, user, icon) {
+  const b = writeBatch(db());
+  for (const id of ids) b.update(doc(notesCol(chatId), id), { icon: Number.isInteger(icon) ? icon : deleteField(), ...stampOf(user) });
+  return b.commit();
+}
+
+// ---- my own record of the pages I've opened: users/{uid}/noteVisits/{noteId} = { chatId, at, fav, hidden }
+//      (Recents and Favorites on the Notebooks dashboard; only I can see it)
+const visitsCol = (uid) => collection(db(), 'users', uid, 'noteVisits');
+export function watchNoteVisits(uid, onData, onError) {
+  return onSnapshot(visitsCol(uid), (s) => onData(Object.fromEntries(s.docs.map((d) => [d.id, d.data({ serverTimestamps: 'estimate' })]))), onError);
+}
+// opening a page: it's (back) in Recents, newest first
+export const visitNote = (uid, chatId, id) => setDoc(doc(visitsCol(uid), id), { chatId, at: serverTimestamp(), hidden: false }, { merge: true });
+function setVisits(uid, chatId, ids, patch) {
+  const b = writeBatch(db());
+  for (const id of ids) b.set(doc(visitsCol(uid), id), { chatId, ...patch }, { merge: true });
+  return b.commit();
+}
+export const setNotesFav = (uid, chatId, ids, fav) => setVisits(uid, chatId, ids, { fav: !!fav });
+export const hideFromRecents = (uid, chatId, ids, hidden = true) => setVisits(uid, chatId, ids, { hidden: !!hidden });
+
 // the notebooks: chats/{chatId}/notebooks/{id}. "Our notebook" (MAIN_BOOK) is every chat's own and has no document;
 // a page with no book is in it.
 export const MAIN_BOOK = 'main';

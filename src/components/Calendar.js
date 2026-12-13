@@ -33,9 +33,18 @@ export function useAllTasks(lists) {
   useEffect(() => {
     const ids = key ? key.split(',') : [];
     setByList((prev) => Object.fromEntries(ids.filter((id) => id in prev).map((id) => [id, prev[id]])));
-    const stops = ids.map((id) =>
-      watchTasks(id, (tasks) => setByList((p) => ({ ...p, [id]: tasks })), () => setByList((p) => ({ ...p, [id]: [] }))));
-    return () => stops.forEach((stop) => stop());
+    // a list made a moment ago can be refused at first (its own save hasn't reached the server yet), so a refused
+    // watch tries again a few times instead of showing it empty until the next reload
+    const stops = new Map();
+    const timers = [];
+    const watch = (id, tries) => {
+      stops.set(id, watchTasks(id, (tasks) => setByList((p) => ({ ...p, [id]: tasks })), () => {
+        setByList((p) => ({ ...p, [id]: [] }));
+        if (tries < 4) timers.push(setTimeout(() => watch(id, tries + 1), 1500 * (tries + 1)));
+      }));
+    };
+    ids.forEach((id) => watch(id, 0));
+    return () => { timers.forEach(clearTimeout); stops.forEach((stop) => stop()); };
   }, [key]);
   return byList;
 }

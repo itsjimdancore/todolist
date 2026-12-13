@@ -81,6 +81,10 @@ export const NOTIFY_GROUPS = [
   { key: 'lists', label: 'List & letter changes', hint: 'Created, renamed, archived, deleted, or written in' },
   { key: 'music', label: 'Music', hint: 'Songs added, removed or played' },
 ];
+// Notices shown inside the app (not on the device), also on until turned off
+export const IN_APP_NOTICES = [
+  { key: 'partnerAway', label: 'My partner has been away', hint: "A notice when your partner hasn't opened the app for more than 48 hours" },
+];
 export function notifyGroup(kind) {
   if (kind === 'share') return 'share';
   if (kind === 'chat') return 'chat';
