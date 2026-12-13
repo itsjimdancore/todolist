@@ -612,11 +612,11 @@ export function NotificationsPage({ api, user, onOpen }) {
           <div className="meta">{unread ? `${unread} unread` : 'All caught up'} · shares, changes, comments and task reminders</div>
         </div>
         <div className="bar-right">
-          <button className="btn" type="button" onClick={() => setSettings(true)} title="Notification settings">
+          <button className="btn" type="button" onClick={() => setSettings(true)} title="Notification settings" aria-label="Notification settings">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
             <span>Settings</span>
           </button>
-          <button className="btn" type="button" onClick={api.markAllRead} disabled={!unread}>
+          <button className="btn" type="button" onClick={api.markAllRead} disabled={!unread} aria-label="Mark all as read" title="Mark all as read">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" /></svg>
             <span className="ntp-mark-l">Mark all as read</span><span className="ntp-mark-s">Read all</span>
           </button>

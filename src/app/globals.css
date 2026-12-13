@@ -1625,7 +1625,7 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
   .cal-new { position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
     width: 56px; height: 56px !important; padding: 0; border-radius: 50%; font-size: 0; box-shadow: 0 8px 24px rgb(0 0 0 / .45); }
   .cal-new::before { content: '+'; font-size: 30px; font-weight: 400; line-height: 1; }
-  .cal-hbar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
+  .cal-hbar { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; min-height: 0; }
   .cal-hbar-l { flex-wrap: wrap; row-gap: 8px; }
   .cal-hbar h2 { order: -1; flex-basis: 100%; min-width: 0; margin: 0; font-size: 20px; }
   .cal-hbar .cal-title { margin: -4px 0; padding: 4px 8px 4px 0; }
@@ -1973,6 +1973,13 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
   .ntp-row-side .btn:has(+ .nt-stop) { margin-right: 0; } /* Open task and Stop reminding side by side */
   .ntp-row-side .nt-acts { border: none; padding: 0; background: none; }
   .ntp-bar { top: 12px; bottom: 12px; }
+}
+/* small phones: the two buttons go icon-only, so "Notifications" isn't broken mid-word */
+@media (max-width: 420px) {
+  .ntp > .bar .bar-right { flex: none; display: flex; gap: 6px; }
+  .ntp > .bar .btn { width: 36px; padding: 0; justify-content: center; }
+  .ntp > .bar .btn span { display: none; }
+  .ntp > .bar .bar-left h1 { overflow-wrap: normal; }
 }
 
 /* ---------- Love letters: old paper with burnt edges ---------- */
@@ -3250,6 +3257,12 @@ button.nb-cover:hover { transform: translateY(-3px) rotate(-.6deg); }
   .cal-hbar .cal-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .cal-hbar .cal-today { margin-right: 0; margin-left: 4px; }
 }
+/* the smallest phones: the whole month name still fits beside Today ‹ › */
+@media (max-width: 360px) {
+  .cal-hbar h2 { font-size: 17px; }
+  .cal-hbar .cal-today { padding: 0 10px; }
+  .cal-hbar-l { gap: 4px; }
+}
 
 /* ---------- Partner page: link up with one person to share everything ---------- */
 /* Goes by the page's own width (the sidebar takes a share): two columns when there's room, one under the other when not */
@@ -4222,6 +4235,7 @@ button.nba-row:focus-visible { outline: 2px solid var(--accent); outline-offset:
   border: 1px solid var(--line); border-radius: 14px; }
 .chat-shell.wide .chat-tasks { border: none; border-radius: 0; }
 .chat-tasks > .stp-home { flex: 1; padding: 0 clamp(14px, 4vw, 40px) 40px; }
+.stp-home > .nbl-body { padding-inline: 0; scrollbar-gutter: auto; }
 .chat-tasks > .npg { min-height: 100%; }
 .stp-top { padding-inline: 0; }
 .stp-page > .stp-top { padding-inline: 14px; }

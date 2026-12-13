@@ -174,14 +174,14 @@ export default function Music({ user, music, nowPlaying, partner = null }) {
       <section className="music-sec" aria-labelledby="music-find">
         <h2 id="music-find" className="music-h2">Find a song</h2>
         <div role="search">
-          <input type="search" className="music-q" placeholder="Type a song name, e.g. Suzanna" value={q}
+          <input type="search" className="music-q" placeholder="Song name, e.g. Suzanna" value={q}
             onChange={(e) => setQ(e.target.value)} onKeyDown={searchKey} aria-label="Song name" autoComplete="off"
             aria-controls="music-results" aria-expanded={!!results?.length} />
         </div>
 
         <form className="music-row-f" onSubmit={(e) => { e.preventDefault(); add(link); }}>
           {/* not type="url": a spotify: link isn't a web address */}
-          <input ref={linkInput} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Have a Spotify link already? Paste it here"
+          <input ref={linkInput} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Or paste a Spotify link"
             value={link} maxLength={MAX_SPOTIFY} onChange={(e) => { setLink(e.target.value); setErr(''); }} aria-label="Spotify link" autoComplete="off" />
           <button className="btn" type="submit" disabled={!link.trim() || adding}>{adding ? 'Adding…' : 'Add & play'}</button>
         </form>
