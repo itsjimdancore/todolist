@@ -38,6 +38,7 @@ import {
   watchPartnerLists,
   watchSpotify,
   ungroupTask,
+  startChat,
 } from '@/lib/data';
 import { usePartner } from '@/lib/partner';
 import useAwayNotices from '@/lib/useAwayNotices';
@@ -242,6 +243,15 @@ function WorkspaceInner({ user }) {
   const partnerApi = usePartner(user);
   const partner = partnerApi.partner;
   const partnerUid = partner?.uid || null;
+  // partners share notebooks (and chat) from the start: with a partner and no chat yet, start it, so neither of you has
+  // to open Chat first. Once per session; if they start it at the same moment, theirs arrives and this one is refused.
+  const partnerEmail = partnerApi.added || partner?.email || null;
+  const chatStarted = useRef(false);
+  useEffect(() => {
+    if (chatStarted.current || chatApi.chat !== null || !partnerEmail || partnerEmail === emailOf(user)) return;
+    chatStarted.current = true;
+    startChat(user, partnerEmail).catch(() => { chatStarted.current = false; });
+  }, [chatApi.chat, partnerEmail]); // eslint-disable-line react-hooks/exhaustive-deps
   const [partnerLists, setPartnerLists] = useState([]);
   useEffect(() => {
     setPartnerLists([]);
@@ -716,7 +726,7 @@ function WorkspaceInner({ user }) {
         ) : view === 'partner' ? (
           <Partner user={user} api={partnerApi} contacts={contacts} nick={partnerApiNick} />
         ) : view === 'notebooks' ? (
-          <NotebooksPage api={chatApi} user={user} lists={lists || []} onOpenList={pick} onOpenChat={() => setView('chat')}
+          <NotebooksPage api={chatApi} user={user} lists={lists || []} onOpenList={pick} onOpenChat={() => setView('chat')} withPartner={!!partnerEmail}
             nicks={partner && chatApi.other === partner.email ? partnerApiNick : null} />
         ) : view === 'letters' ? (
           <Letters letters={letters} contacts={contacts} favorites={favorites} actions={actions} onOpen={pick} me={email}

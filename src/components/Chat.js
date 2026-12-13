@@ -1985,7 +1985,7 @@ export function ChatIcon({ size = 18 }) {
 // The Notebooks page (sidebar → Notebooks), laid out like Love letters: every notebook the two of you share, each
 // with its pages as paper cards, newest first, and what each of you did lately. A page opens in the same notepad
 // as in the chat (and Add task there puts its card in the chat too).
-export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat, onOpenList }) {
+export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat, onOpenList, withPartner = false }) {
   const toast = useToast();
   const { chatId, other } = api;
   const [notes, setNotes] = useState(null);
@@ -2056,13 +2056,15 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
   const theirFirst = (name || '').split(' ')[0];
   const myFirst = nicks?.theirs || nameOf(user).split(' ')[0];
 
+  // with a partner, the chat (and so your notebooks) is being started for you: a moment, not a job for you
+  if (!api.chat && withPartner) return <div className="board-wrap"><Loading variant="page" hint="Setting up your shared notebooks" /></div>;
   if (!api.chat) {
     return (
       <div className="board-wrap letters-wrap nbp">
         <header className="bar"><div className="bar-left"><h1>Notebooks</h1>
-          <div className="meta">Notebooks are shared in your private chat.</div></div></header>
+          <div className="meta">Notebooks are shared with your partner.</div></div></header>
         <div className="page-body">
-          <p className="muted letters-empty">Start your chat first; then the two of you can write in shared notebooks.</p>
+          <p className="muted letters-empty">Add your partner, or start a chat with someone, and the two of you can read and write every page here.</p>
           <button type="button" className="btn primary" onClick={onOpenChat}>Open Chat</button>
         </div>
       </div>
@@ -2109,7 +2111,7 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
         myName={nameOf(user)} theirName={name || theirFirst} textOf={textOf} loading={loading}
         tab={tab} setTab={setTab} canPeek={wide}
         onOpen={(id) => { setPeek(null); setPad({ noteId: id, bookId: bookOfNote((notes || []).find((n) => n.id === id) || {}) }); }}
-        onPeek={setPeek} onNewPage={() => setPad({ title: '' })} log={log} whoOf={whoOf}
+        onPeek={setPeek} onNewPage={(bookId) => setPad(bookId ? { title: '', bookId } : { title: '' })} log={log} whoOf={whoOf}
         onOpenLog={(l) => {
           const n = (notes || []).find((x) => ((x.title || '').trim() || textOf(x).split('\n')[0].trim()) === l.page);
           if (n) setPad({ noteId: n.id, bookId: bookOfNote(n) });

@@ -1,30 +1,33 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addTaskLink, deleteTask, removeTaskLink, updateTask } from '@/lib/data';
-import { byDue, dueLabel, isOverdue, monthLabel, rangeLabel, time12 } from '@/lib/dates';
+import { addDays, byDue, dueLabel, fromKey, isOverdue, monthLabel, quickDates, rangeLabel, time12, todayKey, weekday } from '@/lib/dates';
 import { friendlyError } from '@/lib/firebase';
 import { canWrite } from '@/lib/permissions';
 import { colorFor, toDate } from '@/lib/people';
 import { stepsPatch } from '@/lib/steps';
-import { ActivityRows, I, Pop, visitLabel } from './NotebooksLibrary';
+import { ActivityRows, I, visitLabel } from './NotebooksLibrary';
 import { GrowText } from './NotebookPage';
 import TaskDetails from './TaskDetails';
 import { inDropdown } from './Select';
 import { useToast } from './Toast';
 
-// The chat's Shared tasks, in place of the conversation (‹ Chat, or the phone's Back, returns to it), laid out like the
-// Notebooks dashboard: To do / Done tables of every task on the lists the two of you share, and Recent activity.
-// A task opens as a page of its own, and + Task / Add shared task open a new task page like a new notebook page.
+// The chat's Shared tasks, in place of the conversation (‹ Chat, or the phone's Back, returns to it). A look of its own:
+// a summary of what's open, due today, overdue and done this week; the open tasks as cards grouped by when they're due
+// (Overdue, Today, Tomorrow, This week, Later, Someday); what's done grouped by when; and Recent activity.
+// A task opens as a page; + Task / Add shared task open the composer: the task, its day and its list, with a preview
+// of the card that goes into the chat.
 //   page: { view: 'tasks', tab } · { view: 'new', title } · { view: 'task', listId, id }
 
 const ms = (ts) => (ts ? toDate(ts).getTime() : 0);
 const dueOf = (t) => (t.month ? monthLabel(t.month)
-  : t.due ? `${dueLabel(t.due)}${t.start ? ` ${time12(t.start)}` : ''}` : '');
+  : t.due ? `${rangeLabel(t.due, t.until)}${t.start ? ` · ${time12(t.start)}` : ''}` : '');
 const dateText = (d) => {
   if (/^\d{4}-\d{2}$/.test(d)) return monthLabel(d).toLowerCase();
   const [day, time] = d.split(' ');
   return `${dueLabel(day).toLowerCase()}${time ? ` at ${time12(time)}` : ''}`;
 };
+const firstOf = (s) => (s || '').split(' ')[0];
 
 // ---- Recent activity: what each of you did to a shared task (from the lists' own activity)
 const TASK_ICON = {
@@ -45,31 +48,82 @@ const TASK_SAYS = {
   'task-unlink': (w) => `${w} took a link off it`,
 };
 
-function Top({ crumbs }) {
+// ---- when an open task is due: its group
+const GROUPS = [
+  { id: 'late', label: 'Overdue' }, { id: 'today', label: 'Today' }, { id: 'tomorrow', label: 'Tomorrow' },
+  { id: 'week', label: 'This week' }, { id: 'later', label: 'Later' }, { id: 'none', label: 'Someday' },
+];
+function groupOf(t) {
+  if (isOverdue(t)) return 'late';
+  if (t.month) return 'later';
+  if (!t.due) return 'none';
+  const today = todayKey();
+  if (t.due <= today) return 'today'; // runs over several days and has started
+  if (t.due === addDays(today, 1)) return 'tomorrow';
+  return t.due <= addDays(today, 6 - weekday(fromKey(today))) ? 'week' : 'later';
+}
+// when a task was done: its group
+const DONE_GROUPS = [{ id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: 'week', label: 'Earlier this week' }, { id: 'older', label: 'Before that' }];
+function doneGroupOf(t) {
+  if (!t.updatedAt) return 'older';
+  const d = toDate(t.updatedAt);
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const day = 86400000;
+  if (d >= start) return 'today';
+  if (d >= start - day) return 'yesterday';
+  return d >= start - 6 * day ? 'week' : 'older';
+}
+
+function Crumbs({ crumbs }) {
   return (
-    <header className="npg-top stp-top">
-      <nav className="npg-crumbs" aria-label="Where you are">
-        {crumbs.map((c, i) => (
-          <span key={c.label} className="stp-crumb">
-            {i > 0 && <span className="npg-sep" aria-hidden="true">/</span>}
-            {c.onClick ? (
-              <button type="button" className="npg-crumb" onClick={c.onClick}>{i === 0 && <I name="back" size={14} />}{c.label}</button>
-            ) : <span className="npg-crumb-p" aria-current="page"><span>{c.label}</span></span>}
-          </span>
-        ))}
-      </nav>
-    </header>
+    <nav className="stp-crumbs" aria-label="Where you are">
+      {crumbs.map((c, i) => (
+        <span key={c.label} className="stp-crumb">
+          {i > 0 && <span className="stp-sep" aria-hidden="true">/</span>}
+          {c.onClick ? (
+            <button type="button" onClick={c.onClick}>{i === 0 && <I name="back" size={14} />}{c.label}</button>
+          ) : <span aria-current="page">{c.label}</span>}
+        </span>
+      ))}
+    </nav>
   );
 }
 
-// ---- the tables (To do, Done) and Activity
-function Tick({ done, label, disabled, onClick }) {
+// the round tick, ringed in its list's colour
+function Tick({ done, label, disabled, color, onClick, big = false }) {
   return (
-    <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Mark not done' : 'Mark done'}: ${label}`} tabIndex={-1}
-      className={`nbl-cb stp-tick${done ? ' on' : ''}`} disabled={disabled} onClick={(e) => { e.stopPropagation(); onClick(); }}
-      title={disabled ? "You can't change tasks on this list" : undefined}>
-      {done && <I name="check" size={12} sw={3} />}
+    <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Mark not done' : 'Mark done'}: ${label}`}
+      className={`stt-tick${done ? ' on' : ''}${big ? ' big' : ''}`} style={{ '--lc': color }} disabled={disabled}
+      onClick={(e) => { e.stopPropagation(); onClick(); }} title={disabled ? "You can't change tasks on this list" : done ? 'Mark not done' : 'Mark done'}>
+      <I name="check" size={big ? 18 : 14} sw={3} />
     </button>
+  );
+}
+
+// a task as a card: tick, the task, a line of its details, its list, when, and who changed it last
+function TaskTile({ c, uid, name, onToggle, onOpen }) {
+  const t = c.task;
+  const late = !t.done && isOverdue(t);
+  const color = colorFor(c.ref.listId);
+  const by = t.updatedBy === uid ? 'You' : firstOf(t.updatedByName || name);
+  const when = t.done ? (t.updatedAt ? visitLabel(toDate(t.updatedAt)) : '') : dueOf(t);
+  return (
+    <li className={`stt-card${t.done ? ' done' : ''}${late ? ' late' : ''}`} style={{ '--lc': color }}>
+      <Tick done={!!t.done} label={t.text} disabled={!c.canTick} color={color} onClick={() => onToggle(c)} />
+      <button type="button" className="stt-body" onClick={() => onOpen(c)}>
+        <span className="stt-title">{t.text}</span>
+        {t.notes && <span className="stt-notes">{t.notes}</span>}
+        <span className="stt-meta">
+          <span className="stt-list"><i aria-hidden="true" />{c.list?.title || 'Shared list'}</span>
+          {(when || t.done) && (
+            <span className={`stt-when${late ? ' late' : ''}`}><I name={t.done ? 'check' : 'clock'} size={12} />
+              {late ? `Overdue · ${when}` : t.done ? `Done${when ? ` ${when.toLowerCase()}` : ''}` : when}
+            </span>
+          )}
+          <span className="stt-by" title={t.done ? `Done by ${by}` : `Last changed by ${by}`}><b aria-hidden="true">{by.charAt(0).toUpperCase()}</b>{by}</span>
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -77,14 +131,7 @@ function Home({ page, go, toChat, me, name, uid, tasks, loading, shares, onToggl
   const tab = page.tab || 'todo';
   const setTab = (t) => go({ view: 'tasks', tab: t }, true);
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [listId, setListId] = useState('all');
-  const [filterAt, setFilterAt] = useState(null);
-  const [sort, setSort] = useState(null); // null: the tab's own order
-  const [focus, setFocus] = useState(0);
-  const rowEls = useRef([]);
-  useEffect(() => { setSort(null); setFocus(0); }, [tab]);
-
   const open = tasks.filter((c) => !c.task.done);
   const done = tasks.filter((c) => c.task.done);
   const lists = useMemo(() => {
@@ -93,47 +140,24 @@ function Home({ page, go, toChat, me, name, uid, tasks, loading, shares, onToggl
     return [...m.values()];
   }, [tasks]);
   const q = query.trim().toLowerCase();
-  const rows = useMemo(() => {
-    const list = (tab === 'done' ? done : open)
-      .filter((c) => (listId === 'all' || c.list?.id === listId) && (!q || c.task.text.toLowerCase().includes(q)));
-    const byName = (c) => (c.task.updatedBy === uid ? 'You' : (c.task.updatedByName || name).split(' ')[0]);
-    const cmp = {
-      name: (a, b) => a.task.text.localeCompare(b.task.text),
-      list: (a, b) => (a.list?.title || '').localeCompare(b.list?.title || ''),
-      due: (a, b) => byDue(a.task, b.task),
-      by: (a, b) => byName(a).localeCompare(byName(b)),
-      changed: (a, b) => ms(a.task.updatedAt) - ms(b.task.updatedAt),
-    };
-    const s = sort || (tab === 'done' ? { key: 'changed', dir: -1 } : { key: 'due', dir: 1 });
-    return [...list].sort((a, b) => cmp[s.key](a, b) * s.dir);
-  }, [tab, open, done, listId, q, sort, uid, name]); // eslint-disable-line react-hooks/exhaustive-deps
-  const curSort = sort || (tab === 'done' ? { key: 'changed', dir: -1 } : { key: 'due', dir: 1 });
-  const sortBy = (key) => setSort((s) => {
-    const cur = s || curSort;
-    return cur.key === key ? { key, dir: -cur.dir } : { key, dir: key === 'changed' ? -1 : 1 };
-  });
+  const pick = (cs) => cs.filter((c) => (listId === 'all' || c.list?.id === listId)
+    && (!q || c.task.text.toLowerCase().includes(q) || (c.task.notes || '').toLowerCase().includes(q)));
 
-  const openTask = (c) => go({ view: 'task', listId: c.ref.listId, id: c.ref.id });
-  const focusRow = (i) => { setFocus(i); requestAnimationFrame(() => rowEls.current[i]?.focus()); };
-  const onKey = (e) => {
-    if (e.target.closest('input') || !rows.length) return;
-    const c = rows[focus];
-    if (e.key === 'ArrowDown') { e.preventDefault(); focusRow(Math.min(rows.length - 1, focus + 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); focusRow(Math.max(0, focus - 1)); }
-    else if (e.key === 'Enter' && c) { e.preventDefault(); openTask(c); }
-    else if (e.key === ' ' && c) { e.preventDefault(); onToggle(c); }
-  };
-
-  const COLS = [
-    { id: 'name', label: 'Task', icon: 'check', cls: 'nbl-c-name' },
-    { id: 'list', label: 'List', icon: 'books', cls: 'nbl-c-src' },
-    { id: 'by', label: tab === 'done' ? 'Done by' : 'Changed by', icon: 'person', cls: 'nbl-c-by' },
-    { id: 'changed', label: tab === 'done' ? 'Done' : 'Last changed', icon: 'clock', cls: 'nbl-c-edited' },
-    { id: 'due', label: 'Due', icon: 'clock', cls: 'nbl-c-visited' },
+  const today = todayKey();
+  const weekAgo = Date.now() - 7 * 86400000;
+  const stats = [
+    { id: 'open', label: 'Open', n: open.length, go: 'todo' },
+    { id: 'today', label: 'Due today', n: open.filter((c) => !isOverdue(c.task) && c.task.due && c.task.due <= today).length, go: 'todo' },
+    { id: 'late', label: 'Overdue', n: open.filter((c) => isOverdue(c.task)).length, go: 'todo' },
+    { id: 'done', label: 'Done this week', n: done.filter((c) => ms(c.task.updatedAt) >= weekAgo).length, go: 'done' },
   ];
-  const listName = listId === 'all' ? '' : lists.find((l) => l.id === listId)?.title;
 
-  // activity on the shared lists: theirs (sent to me) and mine
+  const sections = tab === 'done'
+    ? DONE_GROUPS.map((g) => ({ ...g, items: pick(done).filter((c) => doneGroupOf(c.task) === g.id).sort((a, b) => ms(b.task.updatedAt) - ms(a.task.updatedAt)) }))
+    : GROUPS.map((g) => ({ ...g, items: pick(open).filter((c) => groupOf(c.task) === g.id).sort((a, b) => byDue(a.task, b.task)) }));
+  const shown = sections.filter((s) => s.items.length);
+  const openTask = (c) => go({ view: 'task', listId: c.ref.listId, id: c.ref.id });
+
   const items = activity.map((n) => {
     const who = n.mine ? 'You' : name;
     const c = tasks.find((x) => x.list?.id === n.listId && x.task.text === n.text);
@@ -146,121 +170,82 @@ function Home({ page, go, toChat, me, name, uid, tasks, loading, shares, onToggl
   });
 
   return (
-    <div className="board-wrap nbl stp-home">
-      <Top crumbs={[{ label: 'Chat', onClick: toChat }, { label: 'Shared tasks' }]} />
-      <header className="nbl-head">
-        <div>
+    <div className="stt">
+      <Crumbs crumbs={[{ label: 'Chat', onClick: toChat }, { label: 'Shared tasks' }]} />
+      <header className="stt-hero">
+        <div className="stt-hero-t">
+          <span className="stt-eyebrow"><I name="check" size={13} sw={2.6} />Just the two of you</span>
           <h1>Shared tasks</h1>
-          <p className="stp-meta">{me} &amp; {name}{shares > 0 && ` · ${shares} shared list${shares > 1 ? 's' : ''}`}</p>
+          <p>{me} &amp; {name}{shares > 0 ? ` · ${shares} shared list${shares > 1 ? 's' : ''}` : ''}</p>
         </div>
-        <button type="button" className="btn primary nbl-new" onClick={onNew}><I name="plus" size={15} sw={2.4} />New task</button>
+        <button type="button" className="btn primary stt-new" onClick={onNew}><I name="plus" size={16} sw={2.4} />New task</button>
       </header>
 
-      <div className="nbl-bar">
-        <div className="nbl-tabs" role="tablist" aria-label="Shared tasks">
-          {[['todo', 'To do', 'clock', open.length], ['done', 'Done', 'check', done.length], ['activity', 'Activity', 'activity', null]].map(([id, label, icon, n]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} className={`nbl-tab${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>
-              <I name={icon} />{label}{n !== null && <span className="stp-n">{n}</span>}
+      <div className="stt-stats">
+        {stats.map((s) => (
+          <button key={s.id} type="button" className={`stt-stat s-${s.id}${s.id === 'late' && s.n ? ' hot' : ''}`} onClick={() => setTab(s.go)}>
+            <span className="stt-stat-n">{loading && !tasks.length ? '–' : s.n}</span>
+            <span className="stt-stat-l">{s.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="stt-bar">
+        <div className="stt-seg" role="tablist" aria-label="Shared tasks">
+          {[['todo', 'To do', open.length], ['done', 'Done', done.length], ['activity', 'Activity', null]].map(([id, label, n]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+              {label}{n !== null && <span>{n}</span>}
             </button>
           ))}
         </div>
         {tab !== 'activity' && (
-          <div className="nbl-tools">
-            {listName && (
-              <button type="button" className="stp-chip" onClick={() => setListId('all')} aria-label={`Show every list, not just ${listName}`}>
-                {listName}<I name="close" size={12} sw={2.2} />
-              </button>
-            )}
-            {searchOpen && (
-              <input className="nbl-q" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks"
-                aria-label="Search tasks" onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); setSearchOpen(false); } }}
-                onBlur={() => { if (!query.trim()) setSearchOpen(false); }} />
-            )}
-            <button type="button" className={`nbl-ib${listName ? ' lit' : ''}`} aria-label="Filter by list" title="Filter by list"
-              onClick={(e) => setFilterAt(filterAt ? null : { rect: e.currentTarget.getBoundingClientRect() })}><I name="filter" /></button>
-            {!searchOpen && <button type="button" className="nbl-ib" aria-label="Search" title="Search" onClick={() => setSearchOpen(true)}><I name="search" /></button>}
-          </div>
+          <label className="stt-search">
+            <I name="search" size={15} />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" aria-label="Search tasks"
+              onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }} />
+          </label>
         )}
       </div>
-
-      <div className="page-body nbl-body">
-        {tab === 'activity' ? (
-          <ActivityRows items={items} empty={`When either of you adds, ticks off or changes a shared task, it shows here.`} />
-        ) : !rows.length ? (
-          <p className="nbl-empty">
-            {q ? `No task matches “${query.trim()}”.`
-              : loading ? 'Getting your shared tasks…'
-                : !shares ? `Share a list with ${name} and its tasks show up here.`
-                  : tab === 'done' ? 'Nothing ticked off yet.' : 'Nothing to do. All caught up.'}
-          </p>
-        ) : (
-          <table className="nbl-t stp-t" role="grid" aria-label={tab === 'done' ? 'Done' : 'To do'} onKeyDown={onKey}>
-            <thead>
-              <tr>
-                <th className="nbl-cb-c" scope="col"><span className="sr-only">Done</span></th>
-                {COLS.map((col) => (
-                  <th key={col.id} scope="col" className={col.cls}
-                    aria-sort={curSort.key === col.id ? (curSort.dir > 0 ? 'ascending' : 'descending') : undefined}>
-                    <button type="button" className="nbl-th" onClick={() => sortBy(col.id)}>
-                      <I name={col.icon} /><span>{col.label}</span>
-                      {curSort.key === col.id && <I name={curSort.dir > 0 ? 'up' : 'down'} size={13} sw={2} />}
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c, i) => {
-                const t = c.task;
-                const late = !t.done && isOverdue(t);
-                const by = t.updatedBy === uid ? 'You' : (t.updatedByName || name).split(' ')[0];
-                const when = t.updatedAt ? toDate(t.updatedAt) : null;
-                return (
-                  <tr key={`${c.ref.listId}/${c.ref.id}`} ref={(el) => { rowEls.current[i] = el; }} tabIndex={i === focus ? 0 : -1}
-                    className={`nbl-row${t.done ? ' stp-done' : ''}`} onClick={() => openTask(c)} onFocus={(e) => { if (e.target === e.currentTarget) setFocus(i); }}>
-                    <td className="nbl-cb-c"><Tick done={!!t.done} label={t.text} disabled={!c.canTick} onClick={() => onToggle(c)} /></td>
-                    <td className="nbl-c-name">
-                      <div className="nbl-name">
-                        <button type="button" className="nbl-open" tabIndex={-1} title={t.text} onClick={(e) => { e.stopPropagation(); openTask(c); }}>{t.text}</button>
-                        {t.notes && <span className="stp-has-notes" title="Has details"><I name="doc" size={13} /></span>}
-                      </div>
-                    </td>
-                    <td className="nbl-c-src">
-                      <button type="button" tabIndex={-1} className="nbl-src" title={`Only ${c.list?.title}`}
-                        onClick={(e) => { e.stopPropagation(); setListId(c.list?.id || 'all'); }}>
-                        <span className="stp-dot" style={{ background: colorFor(c.ref.listId) }} aria-hidden="true" />
-                        <span className="nbl-ell">{c.list?.title || 'Shared list'}</span>
-                      </button>
-                    </td>
-                    <td className="nbl-c-by">
-                      <span className="nbl-who"><span className="nbl-av" aria-hidden="true">{by.charAt(0).toUpperCase()}</span><span className="nbl-ell">{by}</span></span>
-                    </td>
-                    <td className="nbl-c-edited">{when ? visitLabel(when) : '—'}</td>
-                    <td className={`nbl-c-visited${late ? ' stp-late' : ''}`}>{late ? `Overdue · ${dueOf(t)}` : dueOf(t) || '—'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {filterAt && (
-        <Pop at={filterAt} label="Filter by list" className="nbl-moveto" onClose={() => setFilterAt(null)}>
-          <div className="nbl-pop-h">Show tasks on</div>
-          {[{ id: 'all', title: 'Every shared list' }, ...lists].map((l) => (
-            <button key={l.id} type="button" className={`nbl-pop-i${listId === l.id ? ' stp-on' : ''}`} onClick={() => { setListId(l.id); setFilterAt(null); }}>
-              {l.id === 'all' ? <I name="books" size={14} /> : <span className="stp-dot" style={{ background: colorFor(l.id) }} aria-hidden="true" />}
-              {l.title}{listId === l.id && <I name="check" size={14} sw={2.4} />}
+      {tab !== 'activity' && lists.length > 1 && (
+        <div className="stt-chips" role="radiogroup" aria-label="Show tasks on">
+          {[{ id: 'all', title: 'Every list' }, ...lists].map((l) => (
+            <button key={l.id} type="button" role="radio" aria-checked={listId === l.id} className={listId === l.id ? 'on' : ''}
+              style={l.id === 'all' ? undefined : { '--lc': colorFor(l.id) }} onClick={() => setListId(l.id)}>
+              {l.id !== 'all' && <i aria-hidden="true" />}{l.title}
             </button>
           ))}
-        </Pop>
+        </div>
       )}
+
+      <div className="stt-main">
+        {tab === 'activity' ? (
+          <ActivityRows items={items} empty="When either of you adds, ticks off or changes a shared task, it shows here." />
+        ) : !shown.length ? (
+          <div className="stt-empty">
+            <span className="stt-empty-ic" aria-hidden="true"><I name={tab === 'done' ? 'check' : 'activity'} size={26} /></span>
+            <b>{q ? `Nothing matches “${query.trim()}”` : loading ? 'Getting your shared tasks…'
+              : !shares ? 'No shared lists yet' : tab === 'done' ? 'Nothing ticked off yet' : 'All caught up'}</b>
+            <span>{q ? 'Try another word, or every list.' : !shares ? `Share a list with ${name} and its tasks show up here.`
+              : tab === 'done' ? 'Tasks either of you finish land here.' : `Nothing open for you and ${name}. Add one when something comes up.`}</span>
+            {!q && shares > 0 && tab !== 'done' && <button type="button" className="btn" onClick={onNew}><I name="plus" size={14} sw={2.4} />New task</button>}
+          </div>
+        ) : shown.map((s) => (
+          <section key={s.id} className={`stt-group g-${s.id}`} aria-labelledby={`stt-g-${s.id}`}>
+            <h2 id={`stt-g-${s.id}`}>{s.label}<span>{s.items.length}</span></h2>
+            <ul className="stt-cards">
+              {s.items.map((c) => <TaskTile key={`${c.ref.listId}/${c.ref.id}`} c={c} uid={uid} name={name} onToggle={onToggle} onOpen={openTask} />)}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {/* phones: New task as a round button, always in reach */}
+      <button type="button" className="stt-fab" onClick={onNew} aria-label="New task"><I name="plus" size={24} sw={2.4} /></button>
     </div>
   );
 }
 
-// ---- a new shared task, written like a new notebook page: its name, the list, a day, and details
+// ---- a new shared task: the composer, with the card it puts in the chat
 function NewTask({ page, go, back, toChat, me, name, taskLists, addTo, onAdd, reply }) {
   const toast = useToast();
   const [title, setTitle] = useState(page.title || '');
@@ -271,11 +256,15 @@ function NewTask({ page, go, back, toChat, me, name, taskLists, addTo, onAdd, re
   const [err, setErr] = useState('');
   const titleEl = useRef(null);
   const notesEl = useRef(null);
+  const dateEl = useRef(null);
   useEffect(() => {
     const el = titleEl.current;
     if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
   }, []);
   const list = taskLists.find((l) => l.id === listId);
+  const color = list ? colorFor(list.id) : 'var(--accent)';
+  const quick = quickDates().filter((d, i, all) => all.findIndex((x) => x.key === d.key) === i); // "This weekend" is today on a Saturday
+  const isQuick = quick.some((d) => d.key === due);
   async function add() {
     const t = title.trim();
     if (!t) { setErr('Give the task a name first.'); titleEl.current?.focus(); return; }
@@ -293,45 +282,97 @@ function NewTask({ page, go, back, toChat, me, name, taskLists, addTo, onAdd, re
   }
   const key = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } };
   return (
-    <div className="npg stp-page" onKeyDown={key}>
-      <Top crumbs={[{ label: 'Chat', onClick: toChat }, { label: 'Shared tasks', onClick: () => go({ view: 'tasks' }) }, { label: title.trim() || 'New task' }]} />
-      <div className="npg-scroll">
-        <div className="npg-col stp-col">
-          <div className="npg-tile stp-icon" aria-hidden="true"><I name="check" size={34} sw={2.4} /></div>
-          <GrowText elRef={(el) => { titleEl.current = el; }} className="npg-title" value={title} placeholder="Untitled task" aria-label="Task name" maxLength={300}
-            onChange={(e) => { setTitle(e.target.value.replace(/\n/g, ' ')); setErr(''); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); notesEl.current?.focus(); } }} />
-          <dl className="stp-props">
-            <div><dt><I name="books" />List</dt><dd>
-              {taskLists.length ? (
-                <select value={listId} onChange={(e) => setListId(e.target.value)} aria-label="List">
-                  {taskLists.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
-                </select>
-              ) : <span className="stp-muted">Share a list with {name} first</span>}
-            </dd></div>
-            <div><dt><I name="clock" />Due</dt><dd>
-              <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
-              {due && <button type="button" className="stp-clear" onClick={() => setDue('')}>Clear</button>}
-            </dd></div>
-            <div><dt><I name="person" />For</dt><dd>{me} &amp; {name}</dd></div>
-            {reply && <div><dt><I name="undo" />Reply to</dt><dd className="stp-reply">{reply}</dd></div>}
-          </dl>
-          <GrowText elRef={(el) => { notesEl.current = el; }} className="stp-notes" value={notes} placeholder="Add details, steps or anything else…" aria-label="Details"
-            maxLength={2000} onChange={(e) => setNotes(e.target.value)} />
-          {err && <p className="npg-err" role="alert">{err}</p>}
-          <div className="stp-actions">
-            <button type="button" className="btn primary" onClick={add} disabled={busy || !list}>{busy ? 'Adding…' : 'Add shared task'}</button>
-            <button type="button" className="btn" onClick={back}>Cancel</button>
-            <span className="stp-hint">Ctrl + Enter adds it</span>
+    <div className="stt stt-compose" onKeyDown={key} style={{ '--lc': color }}>
+      <Crumbs crumbs={[{ label: 'Chat', onClick: toChat }, { label: 'Shared tasks', onClick: () => go({ view: 'tasks' }) }, { label: 'New task' }]} />
+      <div className="stc-grid">
+        <section className="stc-card" aria-label="New shared task">
+          {reply && <p className="stc-reply"><I name="undo" size={13} />Replying to “{reply}”</p>}
+          <div className="stc-head">
+            <span className="stt-tick big ghost" aria-hidden="true"><I name="check" size={18} sw={3} /></span>
+            <GrowText elRef={(el) => { titleEl.current = el; }} className="stc-title" value={title} placeholder="What needs doing?" aria-label="Task name" maxLength={300}
+              onChange={(e) => { setTitle(e.target.value.replace(/\n/g, ' ')); setErr(''); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); notesEl.current?.focus(); } }} />
           </div>
-        </div>
+          <GrowText elRef={(el) => { notesEl.current = el; }} className="stc-notes" value={notes} placeholder="Add details: where, what to bring, anything else…"
+            aria-label="Details" maxLength={2000} onChange={(e) => setNotes(e.target.value)} />
+
+          <div className="stc-field">
+            <span className="stc-label"><I name="clock" size={14} />When</span>
+            <div className="stc-chips">
+              <button type="button" className={!due ? 'on' : ''} aria-pressed={!due} onClick={() => setDue('')}>No date</button>
+              {quick.map((d) => (
+                <button key={d.label} type="button" className={due === d.key ? 'on' : ''} aria-pressed={due === d.key} onClick={() => setDue(d.key)} title={dueLabel(d.key)}>{d.label}</button>
+              ))}
+              <span className={`stc-pick${due && !isQuick ? ' on' : ''}`}>
+                <button type="button" aria-pressed={!!due && !isQuick} onClick={() => { try { dateEl.current?.showPicker(); } catch { dateEl.current?.focus(); } }}>
+                  <I name="clock" size={13} />{due && !isQuick ? dueLabel(due) : 'Pick a day'}
+                </button>
+                <input ref={dateEl} type="date" value={due} min={todayKey()} onChange={(e) => setDue(e.target.value)} aria-label="Pick a day" tabIndex={-1} />
+              </span>
+            </div>
+          </div>
+
+          <div className="stc-field">
+            <span className="stc-label"><I name="books" size={14} />List</span>
+            {taskLists.length ? (
+              <div className="stc-chips" role="radiogroup" aria-label="List">
+                {taskLists.map((l) => (
+                  <button key={l.id} type="button" role="radio" aria-checked={listId === l.id} className={`stc-list${listId === l.id ? ' on' : ''}`}
+                    style={{ '--lc': colorFor(l.id) }} onClick={() => setListId(l.id)}><i aria-hidden="true" />{l.title}</button>
+                ))}
+              </div>
+            ) : <span className="stc-muted">Share a list with {name} first</span>}
+          </div>
+
+          <div className="stc-field">
+            <span className="stc-label"><I name="person" size={14} />For</span>
+            <span className="stc-for"><b aria-hidden="true">{me.charAt(0).toUpperCase()}</b><b aria-hidden="true">{name.charAt(0).toUpperCase()}</b>{me} &amp; {name}</span>
+          </div>
+          {err && <p className="stc-err" role="alert">{err}</p>}
+        </section>
+
+        <aside className="stc-preview" aria-label="How it shows in the chat">
+          <span className="stc-label">In the chat</span>
+          <div className="stc-bubble">
+            <span className="stt-tick" aria-hidden="true" style={{ '--lc': color }}><I name="check" size={14} sw={3} /></span>
+            <span className="stc-bubble-b">
+              <b>{title.trim() || 'Your task'}</b>
+              {notes.trim() && <span className="stc-bubble-n">{notes.trim()}</span>}
+              <span className="stc-bubble-s">{list?.title || 'A shared list'} · For {me} &amp; {name}</span>
+              <span className="stc-bubble-w"><I name="clock" size={12} />{due ? dueLabel(due) : 'No date'}</span>
+            </span>
+          </div>
+          <p>Either of you can tick it off: here, in the chat, or on {list?.title || 'its list'}.</p>
+        </aside>
+      </div>
+
+      <div className="stc-actions">
+        <span className="stc-hint">Ctrl + Enter adds it</span>
+        <button type="button" className="btn" onClick={back}>Cancel</button>
+        <button type="button" className="btn primary" onClick={add} disabled={busy || !list}><I name="plus" size={15} sw={2.4} />{busy ? 'Adding…' : 'Add shared task'}</button>
       </div>
     </div>
   );
 }
 
-// ---- a task, opened from its card, the tables or Activity: everything about it, as a page, kept live
-function TaskPage({ page, go, back, toChat, byList, lists, user, onOpenList }) {
+// the task's name in its page's header: click (or Enter) to rename it, Enter or leaving saves, Esc puts it back
+function TaskName({ text, canEdit, onSave }) {
+  const [edit, setEdit] = useState(null);
+  if (!canEdit) return <h1>{text}</h1>;
+  if (edit === null) {
+    return <h1><button type="button" className="stk-name" onClick={() => setEdit(text)} title="Rename the task">{text}<I name="pen" size={14} /></button></h1>;
+  }
+  const done = (save) => { const v = edit.trim(); setEdit(null); if (save && v && v !== text) onSave(v.slice(0, 300)); };
+  return (
+    <h1>
+      <input className="stk-name-in" autoFocus value={edit} maxLength={300} aria-label="Task name" onChange={(e) => setEdit(e.target.value)}
+        onBlur={() => done(true)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); done(true); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } }} />
+    </h1>
+  );
+}
+
+// ---- a task, opened from its card, the cards here or Activity: a header in its list's colour, then everything about it
+function TaskPage({ page, go, back, toChat, byList, lists, user, uid, name, onOpenList }) {
   const toast = useToast();
   const list = (lists || []).find((l) => l.id === page.listId) || null;
   const e = byList[page.listId];
@@ -350,9 +391,9 @@ function TaskPage({ page, go, back, toChat, byList, lists, user, onOpenList }) {
   const crumbs = [{ label: 'Chat', onClick: toChat }, { label: 'Shared tasks', onClick: () => go({ view: 'tasks' }) }, { label: t?.text || 'Task' }];
   if (!list || !t) {
     return (
-      <div className="npg stp-page">
-        <Top crumbs={crumbs} />
-        <p className="nbl-empty">Opening the task…</p>
+      <div className="stt">
+        <Crumbs crumbs={crumbs} />
+        <p className="stt-loading">Opening the task…</p>
       </div>
     );
   }
@@ -380,14 +421,30 @@ function TaskPage({ page, go, back, toChat, byList, lists, user, onOpenList }) {
     archive: () => { back(); save({ archived: !t.archived }, t.archived ? 'Task restored' : 'Task archived'); },
     remove: () => { back(); run(deleteTask(list, t, user), 'Task deleted'); },
   };
+  const color = colorFor(list.id);
+  const late = isOverdue(t);
+  const by = t.updatedBy === uid ? 'you' : firstOf(t.updatedByName || name);
+  const status = t.done ? { cls: 'done', label: 'Done', sub: `Ticked off by ${by}${t.updatedAt ? ` · ${visitLabel(toDate(t.updatedAt)).toLowerCase()}` : ''}` }
+    : late ? { cls: 'late', label: 'Overdue', sub: `Was due ${dueOf(t).toLowerCase()}` }
+      : { cls: 'open', label: 'Open', sub: dueOf(t) ? `Due ${dueOf(t).toLowerCase()}` : 'No date yet' };
   return (
-    <div className="npg stp-page">
-      <Top crumbs={crumbs} />
-      <div className="npg-scroll">
-        <div className="stp-detail">
-          <TaskDetails task={t} list={list} write={write} on={on} onClose={back}
-            footer={onOpenList ? <button type="button" className="btn block" onClick={() => onOpenList(list.id)}>Open “{list.title}”</button> : null} />
+    <div className="stt stt-task" style={{ '--lc': color }}>
+      <Crumbs crumbs={crumbs} />
+      <header className="stk-head">
+        <Tick big done={!!t.done} label={t.text} disabled={!write} color={color} onClick={on.toggle} />
+        <div className="stk-head-b">
+          <span className={`stk-status ${status.cls}`}>{status.label}</span>
+          <TaskName key={t.text} text={t.text} canEdit={write && !t.archived} onSave={on.text} />
+          <p>{status.sub}</p>
         </div>
+        {onOpenList && (
+          <button type="button" className="btn stk-list" onClick={() => onOpenList(list.id)} title={`Open ${list.title}`}>
+            <i aria-hidden="true" />{list.title}
+          </button>
+        )}
+      </header>
+      <div className="stk-body">
+        <TaskDetails task={t} list={list} write={write} on={on} onClose={back} />
       </div>
     </div>
   );

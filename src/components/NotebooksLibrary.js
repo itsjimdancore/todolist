@@ -34,6 +34,7 @@ const PATHS = {
   undo: <><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></>,
   archive: <><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9M10 13h4" /></>,
   pen: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></>,
+  bookplus: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M12 7v7M8.5 10.5h7" /></>,
   docplus: <><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M13 12v6M10 15h6" /></>,
   minus: <path d="M6 12h12" />,
   up: <path d="M12 19V5m-6 6 6-6 6 6" />,
@@ -156,6 +157,38 @@ export function Pop({ at, onClose, className = '', label, children }) {
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       {children}
     </div>
+  );
+}
+
+// New notebook: its name and colour; Create starts its first page
+const COLOR_NAMES = { mint: 'Mint', amber: 'Amber', rose: 'Rose', sky: 'Sky', violet: 'Violet', sand: 'Sand' };
+function NewBookPop({ at, books, onCreate, onClose }) {
+  const [title, setTitle] = useState('');
+  const [color, setColor] = useState(BOOK_COLORS[books.length % BOOK_COLORS.length]);
+  const [busy, setBusy] = useState(false);
+  const t = title.trim();
+  const taken = t && books.some((b) => b.title.trim().toLowerCase() === t.toLowerCase());
+  const go = async () => {
+    if (!t || taken || busy) return;
+    setBusy(true);
+    if (!(await onCreate(t.slice(0, 80), color))) setBusy(false);
+  };
+  return (
+    <Pop at={at} label="New notebook" className="nbl-newpop" onClose={onClose}>
+      <div className="nbl-pop-h">New notebook</div>
+      <input className="nbl-menu-q" autoFocus value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Name it, e.g. Trip plans"
+        aria-label="Notebook name" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } }} />
+      <div className="nbl-colors" role="radiogroup" aria-label="Colour">
+        {BOOK_COLORS.map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={COLOR_NAMES[c]} title={COLOR_NAMES[c]}
+            className={`nb-color c-${c}${color === c ? ' on' : ''}`} onClick={() => setColor(c)} />
+        ))}
+      </div>
+      {taken && <p className="nbl-pop-hint">You already have a notebook called “{t}”.</p>}
+      <button type="button" className="btn primary block nbl-newpop-go" onClick={go} disabled={!t || taken || busy}>
+        {busy ? 'Creating…' : 'Create and write the first page'}
+      </button>
+    </Pop>
   );
 }
 
@@ -308,6 +341,7 @@ export default function NotebooksLibrary({
   const gridEl = useRef(null);
   const [menu, setMenu] = useState(null); // { ids, at }
   const [iconPick, setIconPick] = useState(null); // { id, at }
+  const [newBookAt, setNewBookAt] = useState(null); // New notebook, open under its button
   const [movePick, setMovePick] = useState(null); // { ids, at }
   const [moveQ, setMoveQ] = useState('');
   const [renaming, setRenaming] = useState(null);
@@ -497,7 +531,13 @@ export default function NotebooksLibrary({
     <div className="board-wrap nbl">
       <header className="nbl-head">
         <h1>Notebooks</h1>
-        <button type="button" className="btn primary nbl-new" onClick={onNewPage}><I name="plus" size={15} sw={2.4} />New page</button>
+        <div className="nbl-head-r">
+          <button type="button" className="btn nbl-new nbl-newbook-btn" aria-label="New notebook" title="Start a new notebook" aria-expanded={!!newBookAt}
+            onClick={(e) => setNewBookAt(newBookAt ? null : { rect: e.currentTarget.getBoundingClientRect() })}>
+            <I name="bookplus" size={16} /><span>New notebook</span>
+          </button>
+          <button type="button" className="btn primary nbl-new" onClick={() => onNewPage()}><I name="plus" size={15} sw={2.4} />New page</button>
+        </div>
       </header>
 
       <div className="nbl-bar">
@@ -684,6 +724,19 @@ export default function NotebooksLibrary({
             <I name="close" size={14} />Remove icon
           </button>
         </Pop>
+      )}
+
+      {newBookAt && (
+        <NewBookPop at={newBookAt} books={books} onClose={() => setNewBookAt(null)}
+          onCreate={async (title, color) => {
+            try {
+              const id = await createNotebook(chatId, user, title, color);
+              setNewBookAt(null);
+              toast(`Notebook “${title}” started`);
+              onNewPage(id);
+              return true;
+            } catch (er) { toast(`Not created: ${friendlyError(er)}`, 'err'); return false; }
+          }} />
       )}
 
       {movePick && (
