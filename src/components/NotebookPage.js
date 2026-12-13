@@ -92,7 +92,7 @@ function Ic({ name, size = 16 }) {
 }
 
 // a block's text, growing with what's written in it
-function GrowText({ value, elRef, ...rest }) {
+export function GrowText({ value, elRef, ...rest }) {
   const own = useRef(null);
   const fit = () => {
     const el = own.current;

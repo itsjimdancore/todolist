@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { deleteNote, hideFromRecents, logNote, moveNotes, renameNote, setNotesFav, setNotesIcon } from '@/lib/data';
+import { BOOK_COLORS, createNotebook, deleteNote, hideFromRecents, logNote, moveNotes, renameNote, setNotesFav, setNotesIcon } from '@/lib/data';
 import { friendlyError } from '@/lib/firebase';
 import { toDate } from '@/lib/people';
 import { ICON_COLORS } from './NotebookPage';
@@ -30,6 +30,9 @@ const PATHS = {
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   move: <><path d="M4 19v-5a5 5 0 0 1 5-5h11" /><path d="m16 5 4 4-4 4" /></>,
   check: <path d="m5 12 5 5 9-10" />,
+  back: <path d="m15 18-6-6 6-6" />,
+  undo: <><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></>,
+  archive: <><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9M10 13h4" /></>,
   pen: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></>,
   docplus: <><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M13 12v6M10 15h6" /></>,
   minus: <path d="M6 12h12" />,
@@ -38,7 +41,7 @@ const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
 };
-function I({ name, size = 16, sw = 1.8 }) {
+export function I({ name, size = 16, sw = 1.8 }) {
   if (name === 'more') {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -54,16 +57,16 @@ function I({ name, size = 16, sw = 1.8 }) {
 
 // ---- dates: "Just now", "5m ago", "2h ago" (visits in the last day); "Jun 17" this year; "Nov 28, 2025" before
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const shortDate = (d) => (d.getFullYear() === new Date().getFullYear()
+export const shortDate = (d) => (d.getFullYear() === new Date().getFullYear()
   ? `${MON[d.getMonth()]} ${d.getDate()}` : `${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`);
-function visitLabel(d) {
+export function visitLabel(d) {
   const ms = Date.now() - d.getTime();
   if (ms < 60000) return 'Just now';
   if (ms < 3600000) return `${Math.floor(ms / 60000)}m ago`;
   if (ms < 86400000) return `${Math.floor(ms / 3600000)}h ago`;
   return shortDate(d);
 }
-const longDate = (d) => `${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
+export const longDate = (d) => `${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function countOf(text) {
   const t = (text || '').trim();
@@ -143,7 +146,7 @@ function useOutside(ref, onClose) {
 }
 
 // a small popover (icon colours, notebooks to move to, filter, view settings)
-function Pop({ at, onClose, className = '', label, children }) {
+export function Pop({ at, onClose, className = '', label, children }) {
   const ref = useRef(null);
   const pos = usePlace(ref, at, [at]);
   useOutside(ref, onClose);
@@ -229,7 +232,7 @@ const LOG_SAYS = {
   'page-task': (w) => `${w} made it a shared task`,
   'page-tear': (w, l) => `${w} tore it out of ${l.book}`,
 };
-function ago(d) {
+export function ago(d) {
   const s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
   if (s < 60) return `${s}S`;
   if (s < 3600) return `${Math.floor(s / 60)}M`;
@@ -241,8 +244,9 @@ function ago(d) {
 function Chip({ children, title }) {
   return <span className="nba-chip" title={title}>{children}</span>;
 }
-function ActivityFeed({ log, whoOf, canOpen, onOpen }) {
-  const items = log || [];
+// The "Recent activity" list, for the notebooks and for the chat's shared tasks.
+// items: [{ id, icon, kind (a class for its colour), name, who, says, at (Date), onOpen? }]
+export function ActivityRows({ items, empty }) {
   return (
     <section className="nba" aria-labelledby="nba-h">
       <div className="nba-card">
@@ -251,28 +255,21 @@ function ActivityFeed({ log, whoOf, canOpen, onOpen }) {
           <h2 id="nba-h">Recent activity</h2>
           {items.length > 0 && <span className="nba-n">{items.length}</span>}
         </header>
-        {!items.length ? (
-          <p className="nba-empty">When either of you writes a page or starts a notebook, it shows here.</p>
-        ) : (
+        {!items.length ? <p className="nba-empty">{empty}</p> : (
           <ol className="nba-rows">
-            {items.map((l, i) => {
-              const when = l.at ? toDate(l.at) : null;
-              const who = whoOf(l.who, l.whoName);
-              const says = (LOG_SAYS[l.kind] || ((w) => `${w} did something`))(who, l);
-              const name = (l.kind.startsWith('book-') ? l.book : l.page) || 'A page';
-              const open = canOpen(l);
-              const Row = open ? 'button' : 'div';
+            {items.map((it, i) => {
+              const Row = it.onOpen ? 'button' : 'div';
               return (
-                <li key={l.id} style={{ '--i': Math.min(i, 20) }}>
-                  <Row {...(open ? { type: 'button', onClick: () => onOpen(l), title: `Open ${name}` } : {})} className={`nba-row k-${l.kind}`}>
+                <li key={it.id} style={{ '--i': Math.min(i, 20) }}>
+                  <Row {...(it.onOpen ? { type: 'button', onClick: it.onOpen, title: `Open ${it.name}` } : {})} className={`nba-row k-${it.kind}`}>
                     <span className="nba-l">
-                      <span className="nba-ic" aria-hidden="true"><I name={LOG_ICON[l.kind] || 'doc'} size={12} sw={2} /></span>
-                      <span className="nba-t">{name}</span>
-                      <span className="nba-who"><span className="nbl-av sm" aria-hidden="true">{who.charAt(0).toUpperCase()}</span>{who}</span>
+                      <span className="nba-ic" aria-hidden="true"><I name={it.icon || 'doc'} size={16} /></span>
+                      <span className="nba-t">{it.name}</span>
+                      <span className="nba-who"><span className="nbl-av sm" aria-hidden="true">{it.who.charAt(0).toUpperCase()}</span>{it.who}</span>
                     </span>
                     <span className="nba-r">
-                      <span className="nba-d">{says}</span>
-                      {when && <Chip title={longDate(when)}><I name="clock" size={12} />{ago(when)}</Chip>}
+                      <span className="nba-d">{it.says}</span>
+                      {it.at && <span className="nba-chip" title={longDate(it.at)}><I name="clock" size={12} />{ago(it.at)}</span>}
                     </span>
                   </Row>
                 </li>
@@ -284,10 +281,23 @@ function ActivityFeed({ log, whoOf, canOpen, onOpen }) {
     </section>
   );
 }
+function ActivityFeed({ log, whoOf, canOpen, onOpen }) {
+  const items = (log || []).map((l) => {
+    const who = whoOf(l.who, l.whoName);
+    return {
+      id: l.id, icon: LOG_ICON[l.kind] || 'doc', kind: l.kind, who,
+      name: (l.kind.startsWith('book-') ? l.book : l.page) || 'A page',
+      says: (LOG_SAYS[l.kind] || ((w) => `${w} did something`))(who, l),
+      at: l.at ? toDate(l.at) : null,
+      onOpen: canOpen(l) ? () => onOpen(l) : undefined,
+    };
+  });
+  return <ActivityRows items={items} empty="When either of you writes a page or starts a notebook, it shows here." />;
+}
 
 export default function NotebooksLibrary({
   notes, books, visits, chatId, user, me, myName, theirName, textOf, loading,
-  tab, setTab, canPeek, onOpen, onPeek, onOpenBook, onNewPage, onAllBooks, log, whoOf, onOpenLog,
+  tab, setTab, canPeek, onOpen, onPeek, onNewPage, log, whoOf, onOpenLog,
 }) {
   const toast = useToast();
   const [gone, setGone] = useState(() => new Set()); // torn out, waiting for the Undo toast to go
@@ -318,6 +328,8 @@ export default function NotebooksLibrary({
   useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ sort, hide })); } catch { /* not kept */ } }, [sort, hide]);
 
   const bookOf = (id) => books.find((b) => b.id === id) || books[0];
+  // a notebook's pages: Recents, filtered to that notebook
+  const onOpenBook = (id) => { setFilter((f) => ({ ...f, book: id })); setQuery(''); setSearchOpen(false); if (tab !== 'recents') setTab('recents'); };
   const all = useMemo(() => (notes || []).filter((n) => !gone.has(n.id)).map((n) => {
     const v = visits?.[n.id] || null;
     const text = textOf(n);
@@ -485,10 +497,7 @@ export default function NotebooksLibrary({
     <div className="board-wrap nbl">
       <header className="nbl-head">
         <h1>Notebooks</h1>
-        <div className="nbl-head-r">
-          <button type="button" className="btn nbl-new" onClick={onAllBooks}><I name="books" size={15} />All notebooks</button>
-          <button type="button" className="btn primary nbl-new" onClick={onNewPage}><I name="plus" size={15} sw={2.4} />New page</button>
-        </div>
+        <button type="button" className="btn primary nbl-new" onClick={onNewPage}><I name="plus" size={15} sw={2.4} />New page</button>
       </header>
 
       <div className="nbl-bar">
@@ -528,7 +537,8 @@ export default function NotebooksLibrary({
 
       <div className="page-body nbl-body">
         {!table ? (
-          <ActivityFeed log={log} whoOf={whoOf} onOpen={onOpenLog}
+          <ActivityFeed log={log} whoOf={whoOf}
+            onOpen={(l) => { if (l.kind.startsWith('book-')) { const b = books.find((x) => x.title === l.book); if (b) onOpenBook(b.id); } else onOpenLog(l); }}
             canOpen={(l) => !l.kind.endsWith('tear') && !l.kind.endsWith('delete') && (l.kind.startsWith('book-')
               ? books.some((b) => b.title === l.book)
               : all.some((r) => r.name === l.page))} />
@@ -678,7 +688,8 @@ export default function NotebooksLibrary({
 
       {movePick && (
         <Pop at={movePick.at} label="Move to a notebook" className="nbl-moveto" onClose={() => setMovePick(null)}>
-          <input className="nbl-menu-q" autoFocus value={moveQ} onChange={(e) => setMoveQ(e.target.value)} placeholder="Move to a notebook…" aria-label="Find a notebook" />
+          <input className="nbl-menu-q" autoFocus value={moveQ} onChange={(e) => setMoveQ(e.target.value)} placeholder="Move to a notebook…" aria-label="Find a notebook, or name a new one"
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.parentElement.querySelector('.nbl-pop-i')?.click(); } }} />
           {books.filter((b) => !moveQ.trim() || b.title.toLowerCase().includes(moveQ.trim().toLowerCase())).map((b) => (
             <button key={b.id} type="button" className={`nbl-pop-i c-${b.color || 'mint'}`}
               onClick={async () => {
@@ -692,6 +703,21 @@ export default function NotebooksLibrary({
               <span className="nb-dot" aria-hidden="true" />{b.title}
             </button>
           ))}
+          {moveQ.trim() && !books.some((b) => b.title.trim().toLowerCase() === moveQ.trim().toLowerCase()) ? (
+            <button type="button" className="nbl-pop-i nbl-newbook"
+              onClick={async () => {
+                const ids = movePick.ids;
+                const title = moveQ.trim().slice(0, 80);
+                setMovePick(null);
+                try {
+                  const id = await createNotebook(chatId, user, title, BOOK_COLORS[books.length % BOOK_COLORS.length]);
+                  await moveNotes(chatId, ids, user, id);
+                  toast(ids.length === 1 ? `Moved to the new notebook “${title}”` : `${ids.length} pages moved to the new notebook “${title}”`);
+                } catch (er) { toast(`Not moved: ${friendlyError(er)}`, 'err'); }
+              }}>
+              <I name="plus" size={14} sw={2.2} />New notebook “{moveQ.trim()}”
+            </button>
+          ) : !moveQ.trim() && <p className="nbl-pop-hint">Type a name to start a new notebook.</p>}
         </Pop>
       )}
 

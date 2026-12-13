@@ -709,7 +709,7 @@ function WorkspaceInner({ user }) {
             shares={calShares} withMe={calsWithMe} contacts={contacts} />
         ) : view === 'chat' ? (
           <Chat api={chatApi} calls={callApi} user={user} contacts={contacts} back={back} lists={lists || []} onOpenList={pick}
-            nicks={partner && chatApi.other === partner.email ? partnerApiNick : null} />
+            activity={activity} myLog={log} nicks={partner && chatApi.other === partner.email ? partnerApiNick : null} />
         ) : view === 'music' ? (
           <Music user={user} music={music} nowPlaying={nowPlaying || ''}
             partner={partner ? { name: partnerFirst, music: partnerMusic } : null} />

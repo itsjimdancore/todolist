@@ -3,12 +3,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   MAX_MESSAGE, MAX_TASK_TEXT, MAX_VOICE_B64, MAX_VOICE_SECS, STICKER_PREVIEW, VOICE_PREVIEW,
   BOOK_COLORS, MAIN_BOOK, addTask, createNotebook, deleteMessage, deleteNote, deleteNotebook, editMessage, emailOf, logNote, visitNote, watchNoteVisits,
-  watchNoteLog, watchNotebooks, addTaskLink, deleteTask, removeTaskLink, isUnplaced, markChatRead, myPartnerEmail, nameOf, sendMessage, sendSticker,
+  watchNoteLog, watchNotebooks, isUnplaced, markChatRead, myPartnerEmail, nameOf, sendMessage, sendSticker,
   newNoteId, sendTaskCard, sendVoiceNote, setTyping, startChat, taskPreview, updateTask, watchNotes, watchPerson, watchTasks,
 } from '@/lib/data';
-import { addDays, byDue, dueLabel, isOverdue, monthLabel, rangeLabel, time12, todayKey } from '@/lib/dates';
-import { stepsPatch } from '@/lib/steps';
-import TaskDetails from './TaskDetails';
+import { addDays, byDue, dueLabel, isOverdue, monthLabel, time12, todayKey } from '@/lib/dates';
 import Select, { inDropdown } from './Select';
 import { friendlyError } from '@/lib/firebase';
 import { EMAIL_RE, roleLabel } from '@/lib/permissions';
@@ -24,6 +22,7 @@ import { useToast } from './Toast';
 import useNoteSaver from './useNoteSaver';
 import NotebookPage from './NotebookPage';
 import NotebooksLibrary from './NotebooksLibrary';
+import SharedTasks from './SharedTasks';
 
 const EDIT_MINS = 180; // your own messages can be edited for 3 hours, read (blue ✓✓) or not; firestore.rules agrees
 const TYPING_MS = 6000; // "typing…" shows while their last keystroke is this recent
@@ -221,7 +220,7 @@ function DotsMenu({ items, label }) {
 //   phones: the Chats list, then the conversation as the next page (‹ or the phone's Back returns to the list)
 // lists: my lists and letters (for "Lists you share" in Contact info) · onOpenList(id): open one of them
 // nicks (when the chat is with my partner): { mine: what I saved them as, theirs: what they saved me as }
-export default function Chat({ api, calls, user, contacts, back, lists = [], onOpenList, nicks = null }) {
+export default function Chat({ api, calls, user, contacts, back, lists = [], onOpenList, nicks = null, activity = [], myLog = [] }) {
   const toast = useToast();
   const fromNote = () => new URLSearchParams(window.location.search).get('chat') === '1'; // opened from a notification
   const [inConv, setInConv] = useState(fromNote); // phones: the conversation page is showing
@@ -279,7 +278,7 @@ export default function Chat({ api, calls, user, contacts, back, lists = [], onO
     <Conversation key="conv" api={api} calls={calls} user={user} person={person} name={name} showBack
       back={{ label: 'Chats', onClick: wide ? () => { setSelected(false); setInfo(false); } : closeConv }}
       jumpTo={jumpTo} onJumped={() => setJumpTo(null)} onInfo={() => setInfo(true)}
-      lists={lists} onOpenList={onOpenList} startTask={taskFirst} rail={rail} nicks={nicks} />
+      lists={lists} onOpenList={onOpenList} startTask={taskFirst} rail={rail} nicks={nicks} activity={activity} myLog={myLog} />
   );
   const infoEl = (
     <ContactInfo name={name} other={other} person={person} lists={lists} onClose={() => setInfo(false)}
@@ -803,7 +802,7 @@ function TaskCard({ card, me, uid, name, onToggle, onOpenList, onOpenTask }) {
       <TaskTick done={done} label={title} disabled={!card.canTick} onClick={() => onToggle(card)} />
       <div className="tk-b">
         {(onOpenTask && task) || (onOpenList && list) ? (
-          <button type="button" className="tk-title" aria-haspopup="dialog" onClick={() => (onOpenTask && task ? onOpenTask(ref) : onOpenList(list.id))}
+          <button type="button" className="tk-title" onClick={() => (onOpenTask && task ? onOpenTask(ref) : onOpenList(list.id))}
             title={onOpenTask && task ? 'Open the task' : `Open ${listName}`}>{title}</button>
         ) : <b className="tk-title">{title}</b>}
         {task?.notes && <span className="tk-notes">{task.notes}</span>}
@@ -813,63 +812,6 @@ function TaskCard({ card, me, uid, name, onToggle, onOpenList, onOpenTask }) {
             <Svg name={done ? 'done' : 'clock'} size={14} />{when || 'No date'}
           </span>
         )}
-      </div>
-    </div>
-  );
-}
-
-// A task opened from the chat (its card, or Shared tasks): everything about it in a popup over the chat, a sheet from
-// the bottom on phones, the same details and controls as on its list, kept live
-function ChatTaskPopup({ at, byList, lists, user, onOpenList, onClose }) {
-  const toast = useToast();
-  const list = (lists || []).find((l) => l.id === at.listId) || null;
-  const e = byList[at.listId];
-  const t = e?.map?.get(at.id) || null;
-  const close = useRef(null);
-  close.current = () => { document.activeElement?.blur?.(); onClose(); };
-  useEffect(() => {
-    const onKey = (ev) => { if (ev.key === 'Escape' && !inDropdown(ev.target)) { ev.stopPropagation(); close.current(); } };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
-  // gone from its list (deleted, or no longer shared): say so and close
-  const gone = e && !e.err && !t;
-  useEffect(() => {
-    if (!gone && !e?.err) return undefined;
-    // give a cached first load a moment to catch up before saying it's gone
-    const tm = setTimeout(() => { toast(gone ? 'That task is no longer on its list' : "You can't open that list", 'info'); onClose(); }, 1500);
-    return () => clearTimeout(tm);
-  }, [gone, !!e?.err]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!list || !t) return null;
-  const write = CAN_WRITE.includes(list.role);
-  const run = (p, ok) => p.then(() => ok && toast(ok)).catch((er) => toast(`Not saved: ${friendlyError(er)}`, 'err'));
-  const save = (patch, ok, ...rest) => run(updateTask(list, t, user, patch, ...rest), ok);
-  const on = {
-    toggle: () => save({ done: !t.done }, t.done ? 'Not done yet' : 'Done ✓'),
-    text: (text) => text !== t.text && save({ text }, 'Task renamed'),
-    notes: (notes) => (t.notes || '') !== notes && save({ notes }, 'Notes saved'),
-    location: (location) => (t.location || '') !== location && save({ location }, location ? 'Location saved' : 'Location removed'),
-    steps: (steps) => save(stepsPatch(steps), 'Saved'),
-    due: (due) => save(due ? { due, month: null } : { due: null, start: null, mins: null }, due ? `Due ${dueLabel(due).toLowerCase()}` : 'Due date removed'),
-    until: (until) => (t.until || null) !== until && save({ until: until || null }, until ? `Runs ${rangeLabel(t.due, until).toLowerCase()}` : 'Just the one day now', 'task-due', until || t.due),
-    month: (month) => save(month ? { month, due: null, start: null, mins: null } : { month: null }, month ? `During ${monthLabel(month).toLowerCase()}` : 'Date removed'),
-    rounds: (rounds) => save({ rounds }, 'Saved', 'task-due'),
-    rating: (rating) => save({ rating }, rating ? `Rated ${rating}/10` : 'Rating removed'),
-    schedule: (due, start, mins) => {
-      const patch = { due, start: start || null, mins: start ? mins : null };
-      if ((t.start || null) === patch.start && (t.mins || null) === patch.mins) return;
-      save(patch, start ? 'Time saved' : 'Set to all day');
-    },
-    addLink: (link) => run(addTaskLink(list, t, user, link), 'Link added'),
-    removeLink: (link) => run(removeTaskLink(list, t, user, link), 'Link removed'),
-    archive: () => { close.current(); save({ archived: !t.archived }, t.archived ? 'Task restored' : 'Task archived'); },
-    remove: () => { close.current(); run(deleteTask(list, t, user), 'Task deleted'); },
-  };
-  return (
-    <div className="scrim task-scrim chat-task-scrim" onMouseDown={(ev) => ev.target === ev.currentTarget && close.current()}>
-      <div className="modal task-modal chat-task-modal" role="dialog" aria-modal="true" aria-label={t.text}>
-        <TaskDetails task={t} list={list} write={write} on={on} onClose={() => close.current()}
-          footer={onOpenList ? <button type="button" className="btn block" onClick={() => { close.current(); onOpenList(list.id); }}>Open “{list.title}”</button> : null} />
       </div>
     </div>
   );
@@ -894,11 +836,11 @@ function railTasks(byList, sharedLists, cards, lists) {
   }
   for (let i = cards.length - 1; i >= 0; i -= 1) add(cards[i]); // tasks put in the chat from other lists
   const open = all.filter((c) => !c.task.done).sort((a, b) => byDue(a.task, b.task));
-  const done = all.filter((c) => c.task.done).sort((a, b) => ms(b.task.updatedAt) - ms(a.task.updatedAt)).slice(0, 10);
+  const allDone = all.filter((c) => c.task.done).sort((a, b) => ms(b.task.updatedAt) - ms(a.task.updatedAt));
   const loading = sharedLists.some((l) => !byList[l.id]);
-  return { open, done, loading };
+  return { open, done: allDone.slice(0, 10), all: allDone, loading };
 }
-function TaskRail({ items, me, uid, name, onToggle, onOpenList, onOpenTask, addTo, onAdd, shares, onClose }) {
+function TaskRail({ items, me, uid, name, onToggle, onOpenList, onOpenTask, addTo, onAdd, shares, onAll }) {
   const { open, done, loading } = items;
   const row = (c) => {
     const t = c.task;
@@ -909,7 +851,7 @@ function TaskRail({ items, me, uid, name, onToggle, onOpenList, onOpenTask, addT
       <li key={`${c.ref.listId}/${c.ref.id}`} className={t.done ? 'tr-card done' : 'tr-card'}>
         <TaskTick done={!!t.done} label={t.text} disabled={!c.canTick} onClick={() => onToggle(c)} />
         <div className="tk-b">
-          <button type="button" className="tk-title" aria-haspopup="dialog" onClick={() => (onOpenTask ? onOpenTask(c.ref) : onOpenList?.(c.ref.listId))} title="Open the task">{t.text}</button>
+          <button type="button" className="tk-title" onClick={() => (onOpenTask ? onOpenTask(c.ref) : onOpenList?.(c.ref.listId))} title="Open the task">{t.text}</button>
           <span className="tk-sub">
             {t.done ? `${by} · ${doneWhen(t)}` : (
               <>{c.list?.title || 'Shared list'} · <span className={late ? 'tr-due late' : due ? 'tr-due' : ''}>{late ? `Overdue · ${due}` : due || 'No date'}</span></>
@@ -924,7 +866,7 @@ function TaskRail({ items, me, uid, name, onToggle, onOpenList, onOpenTask, addT
       <header className="tr-h">
         <div><h2>Shared Tasks</h2><p>{me} &amp; {name}{shares > 0 && ` · ${shares} shared list${shares > 1 ? 's' : ''}`}</p></div>
         <span className="tr-count">{loading && !open.length ? '…' : `${open.length} open`}</span>
-        {onClose && <button type="button" className="wa-ic small" onClick={onClose} aria-label="Close shared tasks"><Svg name="close" size={18} /></button>}
+        {onAll && <button type="button" className="tr-all" onClick={onAll} title="Every shared task, and what you've both done">See all</button>}
       </header>
       <div className="tr-body">
         <h3>Up next</h3>
@@ -1136,7 +1078,7 @@ function StartChat({ user, contacts, back }) {
   );
 }
 
-function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, onJumped, onInfo, lists, onOpenList, startTask, rail, nicks }) {
+function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, onJumped, onInfo, lists, onOpenList, startTask, rail, nicks, activity, myLog }) {
   const toast = useToast();
   const { chat, chatId, other, me, messages, hasMore, loadMore } = api;
   // the two of us as we've saved each other: me as they saved me, them as I saved them (else first names)
@@ -1145,14 +1087,35 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
 
   // ---- shared tasks: the notepad (+ Task opens it), the list they go on, the cards' live tasks, and All / Tasks only / Unchecked
   const [pad, setPad] = useState(null); // the notepad, open: { title } to start from, or { view: 'book' } for the Notebook
-  const [railOpen, setRailOpen] = useState(false); // Shared tasks as a drawer (narrower screens)
-  const [openTask, setOpenTask] = useState(null); // a task opened from its card or Shared tasks: { listId, id }
+  // Shared tasks, in place of the conversation: { view: 'tasks', tab } · { view: 'new', title } · { view: 'task', listId, id }.
+  // Each step is a step in the history, so Back (the phone's too) goes back through them to the chat.
+  const [stPage, setStPage] = useState(null);
+  const stDepth = useRef(0);
   useEffect(() => {
-    if (!railOpen) return undefined;
-    const key = (e) => { if (e.key === 'Escape') setRailOpen(false); };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [railOpen]);
+    const onPop = () => {
+      const p = window.history.state?.stPage || null;
+      stDepth.current = window.history.state?.stDepth || 0;
+      setStPage(p);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const goTasks = (page, replace = false) => {
+    const st = window.history.state || {};
+    if (replace && stDepth.current) {
+      window.history.replaceState({ ...st, stPage: page }, '', window.location.href);
+    } else {
+      stDepth.current += 1;
+      window.history.pushState({ ...st, depth: (st.depth || 0) + 1, stPage: page, stDepth: stDepth.current }, '', window.location.href);
+    }
+    setStPage(page);
+  };
+  const tasksBack = () => (stDepth.current ? window.history.back() : setStPage(null));
+  const toChat = () => {
+    const n = stDepth.current;
+    if (n) window.history.go(-n); else setStPage(null);
+  };
+  const openTaskPage = (r) => goTasks({ view: 'task', listId: r.listId, id: r.id });
   const [notes, setNotes] = useState(null); // the shared Notebook's pages, newest first
   useEffect(() => watchNotes(chatId, setNotes, () => setNotes([])), [chatId]);
   const [books, setBooks] = useState(null); // the notebooks we've started (besides "Our notebook")
@@ -1180,10 +1143,10 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     if (seed) { setText(''); lastTyping.current = 0; }
     setEditing(null);
     setEmoji(false);
-    setPad({ title: seed });
+    goTasks({ view: 'new', title: seed }, stPage?.view === 'new');
     return undefined;
   };
-  useEffect(() => { if (startTask && addTo && !pad) setPad({ title: '' }); }, [startTask, !!addTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (startTask && addTo && !stPage) goTasks({ view: 'new', title: '' }); }, [startTask, !!addTo]); // eslint-disable-line react-hooks/exhaustive-deps
   // the notepad's Add: the task (title, notes, day) goes on its list first, then its card into the chat
   // returns the new task ({ listId, id }), which the notebook page keeps; the notepad closes itself once that's saved
   async function addFromPad({ title, notes: taskNotes, due, listId }) {
@@ -1601,9 +1564,17 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     if (sc && atBottom.current) sc.scrollTop = sc.scrollHeight;
   }, [text, rec, reply, editing]);
 
+  const railItems = useMemo(() => railTasks(byList, taskLists, cards, lists), [byList, taskLists, cards, lists]);
+  const railAll = useMemo(() => [...railItems.open, ...railItems.all], [railItems]);
+  const taskActivity = useMemo(() => {
+    const ids = new Set(taskLists.map((l) => l.id));
+    const pick = (n) => n.kind?.startsWith('task-') && ids.has(n.listId);
+    return [...(activity || []).filter((n) => pick(n) && n.fromEmail === other), ...(myLog || []).filter(pick).map((n) => ({ ...n, mine: true }))]
+      .sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 100);
+  }, [activity, myLog, taskLists, other]);
   const railProps = {
-    items: railTasks(byList, taskLists, cards, lists), shares: taskLists.length, me: myFirst, uid: user.uid, name: theirFirst,
-    onToggle: toggleTask, onOpenList, onOpenTask: (r) => { setRailOpen(false); setOpenTask(r); }, addTo, onAdd: openPad,
+    items: railItems, shares: taskLists.length, me: myFirst, uid: user.uid, name: theirFirst,
+    onToggle: toggleTask, onOpenList, onOpenTask: openTaskPage, addTo, onAdd: openPad, onAll: () => goTasks({ view: 'tasks' }),
   };
   const filters = (
     <span className="chat-filters" role="group" aria-label="Show messages">
@@ -1614,7 +1585,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   );
   return (
     <>
-    <div className="chat-conv">
+    <div className="chat-conv" hidden={!!stPage}>
       <header className="chat-h">
         {showBack && (
           <button type="button" className="wa-ic" onClick={back.onClick} aria-label="Back to Chats" title="Chats"><Svg name="back" /></button>
@@ -1642,8 +1613,8 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             </>
           )}
           {/* Shared tasks: a drawer wherever the panel beside the chat doesn't fit (or isn't there) */}
-          <button type="button" className={['wa-ic hide-xs tasks-btn', rail && 'rail-on', railOpen && 'on'].filter(Boolean).join(' ')}
-            onClick={() => setRailOpen((o) => !o)} aria-label="Shared tasks" aria-expanded={railOpen} title="Shared tasks"><Svg name="addTask" /></button>
+          <button type="button" className="wa-ic hide-xs tasks-btn" onClick={() => goTasks({ view: 'tasks' })}
+            aria-label="Shared tasks" title="Shared tasks"><Svg name="addTask" /></button>
           <button type="button" className={pad?.view === 'book' ? 'wa-ic hide-xs on' : 'wa-ic hide-xs'} onClick={() => setPad({ view: 'book' })}
             aria-label="Notebooks" title={`Notebooks${notes?.length ? ` · ${notes.length} page${notes.length === 1 ? '' : 's'}` : ''}`}><Svg name="book" /></button>
           <button type="button" className={finding ? 'wa-ic hide-xs on' : 'wa-ic hide-xs'} onClick={() => (finding ? closeFind() : setFinding(true))}
@@ -1656,7 +1627,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             { heading: 'Chat', className: 'xs-only' },
             { label: 'Add shared task', className: 'xs-only', onClick: openPad },
             { label: 'Contact info', onClick: onInfo },
-            { label: 'Shared tasks', onClick: () => setRailOpen(true) },
+            { label: 'Shared tasks', onClick: () => goTasks({ view: 'tasks' }) },
             { label: 'Notebooks', onClick: () => setPad({ view: 'book' }) },
             { label: 'Search messages', onClick: () => setFinding(true) },
           ]} />
@@ -1694,7 +1665,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
               tick={tickState(r.m, theirDelivered, theirRead)} q={finding ? fq : ''} quoted={r.m.reply ? byId.get(r.m.reply.id) : null} calls={calls} current={current === r.m.id}
               onMenu={(x, y) => setMenu({ id: r.m.id, x, y })} onReply={() => startReply(r.m)} onJump={jump}
               card={r.m.task && !r.m.deleted ? (
-                <TaskCard card={cardFor(r.m)} me={myFirst} uid={user.uid} name={theirFirst} onToggle={toggleTask} onOpenList={onOpenList} onOpenTask={setOpenTask} />
+                <TaskCard card={cardFor(r.m)} me={myFirst} uid={user.uid} name={theirFirst} onToggle={toggleTask} onOpenList={onOpenList} onOpenTask={openTaskPage} />
               ) : null} />
           )))}
           {show !== 'all' && messages && !rows.length && (
@@ -1760,8 +1731,8 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
               </div>
             ) : (
               <>
-                <button type="button" className="task-chip" aria-pressed={!!pad} aria-haspopup="dialog" onClick={openPad} disabled={!!editing}
-                  title="Add a shared task (opens the notepad)"><Svg name="addTask" size={17} /><span>Task</span></button>
+                <button type="button" className="task-chip" onClick={openPad} disabled={!!editing}
+                  title="Add a shared task"><Svg name="addTask" size={17} /><span>Task</span></button>
                 <button type="button" className={emoji ? 'wa-ic on' : 'wa-ic'} onClick={() => setEmoji((o) => !o)}
                   aria-label={emoji ? 'Close emoji' : 'Emoji'} aria-expanded={emoji} title="Emoji and stickers"><Svg name="smile" size={22} /></button>
                 <textarea ref={input} className="chat-in" rows={1} value={text} maxLength={MAX_MESSAGE}
@@ -1789,10 +1760,10 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             </button>
           )}
         </div>
-        {/* under the box: Add shared task (opens the notepad) */}
+        {/* under the box: Add shared task (opens a new task page) */}
         {!rec && !editing && (
           <div className="chat-under">
-            <button type="button" className="cu-add" onClick={openPad} aria-haspopup="dialog">
+            <button type="button" className="cu-add" onClick={openPad}>
               <Svg name="addBox" size={16} />Add shared task
             </button>
           </div>
@@ -1802,16 +1773,16 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
         <TaskNotepad start={pad} notes={notes} books={books} log={noteLog} chatId={chatId} user={user} onOpenList={onOpenList} lists={taskLists} listId={addTo?.id} me={myFirst} name={theirFirst} reply={reply}
           replyName={reply ? (reply.from === me ? 'You' : name) : ''} onClose={() => setPad(null)} onAdd={addFromPad} />
       )}
-      {openTask && (
-        <ChatTaskPopup at={openTask} byList={byList} lists={lists} user={user} onOpenList={onOpenList} onClose={() => setOpenTask(null)} />
-      )}
-      {railOpen && (
-        <div className="rail-drawer" role="presentation" onPointerDown={(e) => { if (e.target === e.currentTarget) setRailOpen(false); }}>
-          <TaskRail {...railProps} onAdd={() => { setRailOpen(false); openPad(); }} onClose={() => setRailOpen(false)} />
-        </div>
-      )}
     </div>
-    {rail && <TaskRail {...railProps} />}
+    {stPage && (
+      <div className="chat-tasks">
+        <SharedTasks page={stPage} go={goTasks} back={tasksBack} toChat={toChat} me={myFirst} name={theirFirst} uid={user.uid} user={user}
+          tasks={railAll} loading={railItems.loading} shares={taskLists.length} onToggle={toggleTask} activity={taskActivity}
+          onNew={() => goTasks({ view: 'new', title: '' })} taskLists={taskLists} addTo={addTo} onAdd={addFromPad}
+          reply={reply ? (reply.text || 'A message') : ''} byList={byList} lists={lists} onOpenList={onOpenList} />
+      </div>
+    )}
+    {rail && !stPage && <TaskRail {...railProps} />}
     </>
   );
 }
@@ -2118,32 +2089,14 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
   const whoOf = (email, whoName) => (email === me ? 'You' : (whoName || theirFirst).split(' ')[0]);
   const loading = notes === null || books === null;
 
-  const padProps = {
-    start: pad, notes, books, log, chatId, user, onOpenList, lists: taskLists, listId: addTo?.id, me: myFirst, name: theirFirst,
-    reply: null, replyName: '', onClose: () => setPad(null), onAdd: addFromPad,
-    onOpenPage: (p) => setPad(p), // a page picked in All notebooks opens as a page (NotebookPage)
-  };
-  // a page (or a new one) opens as NotebookPage; All notebooks, a notebook's pages and Activity stay in the notepad
-  const isPage = pad && !pad.view;
   const visit = (id) => { visitNote(user.uid, chatId, id).catch(() => {}); };
   // a page opens as a page of its own on every screen: ‹ Notebooks (or the browser's / phone's Back) goes back
   if (pad) {
     return (
-      <div className={`board-wrap letters-wrap nbp nbp-open${isPage ? ' nbp-page' : ''}`}>
-        {!isPage && (
-          <header className="bar nbp-open-bar">
-            <BackLink back={{ label: 'Notebooks', onClick: () => setPad(null) }} />
-          </header>
-        )}
+      <div className="board-wrap letters-wrap nbp nbp-open nbp-page">
         <div className="page-body nbp-open-body">
-          {isPage ? (
-            <NotebookPage key={JSON.stringify(pad)} start={pad} notes={notes} books={books} chatId={chatId} user={user} name={theirFirst}
-              lists={taskLists} onAdd={addFromPad} onOpenList={onOpenList} onBack={() => setPad(null)} onVisit={visit} />
-          ) : (
-            <div className="chat-shell nbp-inline">
-              <TaskNotepad {...padProps} inline />
-            </div>
-          )}
+          <NotebookPage key={JSON.stringify(pad)} start={pad} notes={notes} books={books} chatId={chatId} user={user} name={theirFirst}
+            lists={taskLists} onAdd={addFromPad} onOpenList={onOpenList} onBack={() => setPad(null)} onVisit={visit} />
         </div>
       </div>
     );
@@ -2156,14 +2109,8 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
         myName={nameOf(user)} theirName={name || theirFirst} textOf={textOf} loading={loading}
         tab={tab} setTab={setTab} canPeek={wide}
         onOpen={(id) => { setPeek(null); setPad({ noteId: id, bookId: bookOfNote((notes || []).find((n) => n.id === id) || {}) }); }}
-        onPeek={setPeek} onOpenBook={(id) => setPad({ view: 'pages', bookId: id })} onNewPage={() => setPad({ title: '' })}
-        onAllBooks={() => setPad({ view: 'book' })} log={log} whoOf={whoOf}
+        onPeek={setPeek} onNewPage={() => setPad({ title: '' })} log={log} whoOf={whoOf}
         onOpenLog={(l) => {
-          if (l.kind.startsWith('book-')) {
-            const b = allBooks.find((x) => x.title === l.book);
-            if (b) setPad({ view: 'pages', bookId: b.id });
-            return;
-          }
           const n = (notes || []).find((x) => ((x.title || '').trim() || textOf(x).split('\n')[0].trim()) === l.page);
           if (n) setPad({ noteId: n.id, bookId: bookOfNote(n) });
         }} />
