@@ -93,6 +93,8 @@ function initialView() {
   if (q.get('chat') === '1') return 'chat'; // opened from a chat message's device notification
   // Notification settings: a page of their own, under Notifications (?view=notifications&page=settings)
   if (q.get('view') === 'notifications' && q.get('page') === 'settings') return 'notify-settings';
+  // the Partner page's Settings tab (?view=partner&page=settings)
+  if (q.get('view') === 'partner' && q.get('page') === 'settings') return 'partner-settings';
   if (['calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(q.get('view'))) return q.get('view');
   return q.get('view') === 'board' || !q.get('list') ? 'board' : 'list';
 }
@@ -299,6 +301,12 @@ function WorkspaceInner({ user }) {
     setPartnerMusic([]);
     return partnerUid ? watchMusic(partnerUid, setPartnerMusic) : undefined;
   }, [partnerUid]);
+  // what my partner's sidebar player is on (the Partner page shows it)
+  const [partnerNow, setPartnerNow] = useState('');
+  useEffect(() => {
+    setPartnerNow('');
+    return partnerUid ? watchSpotify(partnerUid, setPartnerNow) : undefined;
+  }, [partnerUid]);
   const [partnerLog, setPartnerLog] = useState([]);
   useEffect(() => {
     setPartnerLog([]);
@@ -426,8 +434,9 @@ function WorkspaceInner({ user }) {
     url.searchParams.delete('alarmDo');
     if (['board', 'calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(view)) url.searchParams.set('view', view);
     else if (view === 'notify-settings') url.searchParams.set('view', 'notifications');
+    else if (view === 'partner-settings') url.searchParams.set('view', 'partner');
     else url.searchParams.delete('view');
-    if (view === 'notify-settings') url.searchParams.set('page', 'settings');
+    if (view === 'notify-settings' || view === 'partner-settings') url.searchParams.set('page', 'settings');
     else url.searchParams.delete('page');
     const n = nav.current;
     const moved = n.ready && !n.popping && (view !== n.view || (view === 'list' && activeId !== n.list && n.list));
@@ -563,7 +572,7 @@ function WorkspaceInner({ user }) {
   const active = lists?.find((l) => l.id === activeId) || null;
   // the ‹ back link above an open list's (or letter's) name: named after the page Back returns to,
   // or the page it belongs to when it was opened straight from a link
-  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', notebooks: 'Notebooks', chat: 'Chat', music: 'Music', notifications: 'Notifications', 'notify-settings': 'Notification settings', partner: 'Partner' };
+  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', notebooks: 'Notebooks', chat: 'Chat', music: 'Music', notifications: 'Notifications', 'notify-settings': 'Notification settings', partner: 'Partner', 'partner-settings': 'Partner settings' };
   const backLabel = active?.kind === 'letter' ? 'Love letters' // a letter always goes back to the Love letters page
     : PAGE_NAMES[backFrom] || (backFrom === 'list' ? 'Back' : 'My List');
   const back = { label: backLabel, onClick: goBack };
@@ -612,7 +621,8 @@ function WorkspaceInner({ user }) {
   const notif = useNotifications({ invites, activity, log, me, user, lists, tasksByList: allTasks, uid: user.uid, openListId: view === 'list' ? activeId : null,
     partnerLog, partner: partnerPerson && { ...partnerPerson, nick: nickName }, partnerAway, partnerBacks, noteLog, onMessage: () => { setView('chat'); setMenuOpen(false); },
     partnerAdded: partner ? { ...partnerPerson, uid: partner.uid, at: partner.at, both: partnerApi.both } : null });
-  const showNotifications = () => { setView('notifications'); setMenuOpen(false); };
+  const [notifFilter, setNotifFilter] = useState(null); // a tab to open the Notifications page on, once
+  const showNotifications = () => { setNotifFilter(null); setView('notifications'); setMenuOpen(false); };
   const showNotifySettings = () => { setView('notify-settings'); setMenuOpen(false); };
   const mine = arranged.filter((l) => l.role === 'owner' && !l.archived);
   const others = arranged.filter((l) => l.role !== 'owner' && l.role !== 'partner' && !l.archived);
@@ -718,8 +728,8 @@ function WorkspaceInner({ user }) {
                 <Icon name="music" /><span className="lbl">Music</span>
                 {music.length > 0 && <span className="count">{music.length}</span>}
               </button>
-              <button type="button" className={view === 'partner' ? 'nav-i on' : 'nav-i'} title="Partner"
-                aria-current={view === 'partner' ? 'page' : undefined}
+              <button type="button" className={view === 'partner' || view === 'partner-settings' ? 'nav-i on' : 'nav-i'} title="Partner"
+                aria-current={view === 'partner' || view === 'partner-settings' ? 'page' : undefined}
                 onClick={() => { setView('partner'); setMenuOpen(false); }}>
                 <Icon name="partner" /><span className="lbl">{partner ? `Partner · ${partnerFirst}` : 'Partner'}</span>
                 {/* someone added me and I haven't shared mine back yet */}
@@ -774,7 +784,7 @@ function WorkspaceInner({ user }) {
         {lists === null ? (
           <Loading variant="page" hint="Getting your lists ready" />
         ) : view === 'notifications' ? (
-          <NotificationsPage api={notif} user={user} onOpen={openNote} onSettings={showNotifySettings} />
+          <NotificationsPage key={notifFilter || 'all'} api={notif} user={user} onOpen={openNote} onSettings={showNotifySettings} initialFilter={notifFilter || 'all'} />
         ) : view === 'notify-settings' ? (
           <NotifySettings user={user} page onClose={settingsBack} />
         ) : view === 'calendar' ? (
@@ -786,8 +796,14 @@ function WorkspaceInner({ user }) {
         ) : view === 'music' ? (
           <Music user={user} music={music} nowPlaying={nowPlaying || ''}
             partner={partner ? { name: partnerFirst, music: partnerMusic } : null} />
-        ) : view === 'partner' ? (
-          <Partner user={user} api={partnerApi} contacts={contacts} nick={partnerApiNick} />
+        ) : view === 'partner' || view === 'partner-settings' ? (
+          <Partner user={user} api={partnerApi} contacts={contacts} nick={partnerApiNick}
+            tab={view === 'partner-settings' ? 'settings' : 'together'} onTab={(k) => setView(k === 'settings' ? 'partner-settings' : 'partner')}
+            live={{
+              lists: [...openLists, ...unplacedAll], tasksByList: allTasks, items: notif.items, letters, chat: chatApi, partnerMusic, partnerNow,
+              onOpenList: pick, onMessage: () => setView('chat'), onNewLetter: () => setCreating('letter'), onMusic: () => setView('music'),
+              onAllActivity: () => { setNotifFilter('partner'); setView('notifications'); },
+            }} />
         ) : view === 'notebooks' ? (
           <NotebooksPage api={chatApi} user={user} lists={lists || []} onOpenList={pick} onOpenChat={() => setView('chat')} withPartner={!!partnerEmail}
             nicks={partner && chatApi.other === partner.email ? partnerApiNick : null} />
@@ -839,7 +855,7 @@ function WorkspaceInner({ user }) {
       )}
 
       {/* someone added me as their partner: offer to share mine back in one tap (not on the Partner page itself) */}
-      {lists !== null && view !== 'partner' && <PartnerPrompt user={user} api={partnerApi} />}
+      {lists !== null && view !== 'partner' && view !== 'partner-settings' && <PartnerPrompt user={user} api={partnerApi} />}
 
       {creating && (
         <ListDialog dialog={{ kind: 'create', letter: creating === 'letter' }} contacts={contacts} onCreate={onCreate}

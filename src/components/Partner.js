@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { friendlyError } from '@/lib/firebase';
-import { MAX_NAME, emailOf, nameOf } from '@/lib/data';
+import { emailOf, nameOf } from '@/lib/data';
 import { EMAIL_RE } from '@/lib/permissions';
 import { addPartner, removePartner, stopSeeing } from '@/lib/partner';
 import { appUrl } from '@/lib/appUrl';
 import { Avatar, displayName } from '@/lib/people';
 import { useToast } from './Toast';
+import PartnerTogether from './PartnerTogether';
+import Bond from './PartnerBond';
 
 // What a partner sees and changes, shown as a checklist beside the partner card (below it on narrow screens)
 const SHARED = ['Lists', 'Love letters', 'Unplaced tasks', 'Calendar', 'Music', 'Activity'];
@@ -87,7 +89,8 @@ export function PartnerPrompt({ user, api }) {
 // straight away. They add you back (one tap) to share theirs. api: usePartner(user). contacts: people to pick from.
 // Wide: the partner card, nicknames and requests on the left, "What you share" on the right, removing at the bottom.
 // Narrow: the same, one under the other.
-export default function Partner({ user, api, contacts = [], nick = null }) {
+// tab: 'together' (the live dashboard, once I can see theirs) or 'settings' (all of the below). live: what the dashboard shows.
+export default function Partner({ user, api, contacts = [], nick = null, tab = 'together', onTab = () => {}, live = null }) {
   const toast = useToast();
   const me = emailOf(user);
   const [email, setEmail] = useState('');
@@ -98,7 +101,6 @@ export default function Partner({ user, api, contacts = [], nick = null }) {
   const name = (p) => displayName({ email: p.email, displayName: p.name });
   const first = (p) => (p === partner && nick?.mine) || name(p).split(' ')[0];
   const mePerson = { email: me, displayName: nameOf(user), photoURL: user.photoURL };
-  const partnerSub = partner && `${nick?.mine ? `${partner.name || partner.email} · ` : ''}${partner.email}`;
 
   const run = async (work, ok) => {
     setBusy(true);
@@ -146,95 +148,87 @@ export default function Partner({ user, api, contacts = [], nick = null }) {
     }
   }
 
+  // Once they've added me I can see theirs: the page opens on Together, with the setup under Settings
+  const tabs = !loading && !!partner && !!live;
+  const together = tabs && tab !== 'settings';
   return (
-    <div className="board-wrap partner-wrap">
+    <div className={tabs ? 'board-wrap partner-wrap has-tabs' : 'board-wrap partner-wrap'}>
       <header className="bar">
         <div className="bar-left">
           <h1>Partner</h1>
-          <div className="meta">Share everything with one person, like sharing a list.</div>
+          <div className="meta">{tabs ? (both ? `You and ${first(partner)} share everything.` : `You can see ${first(partner)}'s things.`)
+            : 'Share everything with one person, like sharing a list.'}</div>
         </div>
       </header>
+      {tabs && (
+        <nav className="ntx-tabs pd-tabs" role="tablist" aria-label="Partner">
+          {[['together', 'Together'], ['settings', 'Settings']].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={(k === 'settings') !== together} className={(k === 'settings') !== together ? 'on' : ''}
+              onClick={() => onTab(k)}><em>{label}</em></button>
+          ))}
+        </nav>
+      )}
 
       <div className="page-body partner-body">
-        {loading ? null : (
-          <div className="partner-grid">
-            <div className="partner-main">
-              {both ? (
-                <Hero me={mePerson} partner={partner} state="both" pill="Partners" title={name(partner)} sub={partnerSub} />
-              ) : (
-                <>
-                  {partner && (
-                    <Hero me={mePerson} partner={partner} state="theirs" pill="Added you" title={`${name(partner)} added you`} sub={partnerSub}
-                      text={`You can see and change ${first(partner)}'s things. Add ${first(partner)} back to share yours too.`}>
-                      <button type="button" className="btn primary" disabled={busy}
-                        onClick={() => run(() => addPartner(user, partner.email), `You and ${first(partner)} are partners now`)}>
-                        Add {first(partner)} back
-                      </button>
-                    </Hero>
-                  )}
+        {together ? (
+          <PartnerTogether {...live} user={user} me={mePerson} partner={partner} name={first(partner)} both={both} nick={nick} busy={busy}
+            onAddBack={() => run(() => addPartner(user, partner.email), `You and ${first(partner)} are partners now`)} />
+        ) : null}
+        {loading && !together && (
+          <div className="bd" role="status" aria-busy="true" aria-label="Loading your partner settings">
+            <div className="bd-bond bd-skel" aria-hidden="true" />
+          </div>
+        )}
+        {loading || together ? null : (
+          <div className="bd">
+            <Bond me={mePerson} myName={displayName(mePerson)} partner={partner} added={added} nick={nick} busy={busy}
+              first={partner ? first(partner) : ''} partnerName={partner ? name(partner) : ''}
+              onShareBack={() => run(() => addPartner(user, partner.email), `You and ${first(partner)} are partners now`)}
+              mail={added ? mailTo(added, nameOf(user)) : ''}
+              addForm={(
+                <form className="bd-add" onSubmit={add}>
+                  <input type="email" inputMode="email" autoCapitalize="none" spellCheck={false} list="partner-contacts" value={email}
+                    onChange={(e) => { setEmail(e.target.value); setErr(''); }} placeholder="Their email address" aria-label="Partner's email" autoComplete="off"
+                    aria-invalid={!!err || undefined} aria-describedby={err ? 'bd-add-err' : undefined} />
+                  <datalist id="partner-contacts">
+                    {contacts.map((c) => <option key={c.email} value={c.email}>{displayName(c)}</option>)}
+                  </datalist>
+                  <button type="submit" className="btn primary" disabled={!email.trim() || busy}>Add</button>
+                  {err && <p id="bd-add-err" className="bd-err" role="alert">{err}</p>}
+                </form>
+              )} />
 
-                  {added ? (
-                    <Hero me={mePerson} partner={{ email: added }} state="waiting" pill="Waiting" title={added}
-                      text="They can see and change your things. Theirs show here once they add you back.">
-                      <a className="btn primary" href={mailTo(added, nameOf(user))}>Email them</a>
-                    </Hero>
-                  ) : (
-                    <section className="partner-card partner-add">
-                      <h2 className="music-h2">Add your partner</h2>
-                      <p className="muted">Enter their email address. One partner at a time.</p>
-                      <form className="partner-f" onSubmit={add}>
-                        <input type="email" inputMode="email" autoCapitalize="none" spellCheck={false} list="partner-contacts" value={email}
-                          onChange={(e) => { setEmail(e.target.value); setErr(''); }} placeholder="Their email address" aria-label="Partner's email" autoComplete="off" />
-                        <datalist id="partner-contacts">
-                          {contacts.map((c) => <option key={c.email} value={c.email}>{displayName(c)}</option>)}
-                        </datalist>
-                        <button type="submit" className="btn primary" disabled={!email.trim() || busy}>Add partner</button>
-                      </form>
-                      {err && <p className="link-err" role="alert">{err}</p>}
-                      <p className="partner-note">They&apos;ll see it in their notifications when they open the app. You can also email them after adding.</p>
-                    </section>
-                  )}
-                </>
-              )}
+            <section className="bd-shared" aria-labelledby="bd-shared-h">
+              <h2 id="bd-shared-h">What sharing covers</h2>
+              <ul>{SHARED.map((x) => <li key={x}>{x}</li>)}</ul>
+              <p>{sharedNote} Only the owner of a list or letter can delete, rename or share it.</p>
+            </section>
 
-              {partner && nick && <Nicknames nick={nick} partner={partner} />}
-
-              {others.length > 0 && (
-                <section className="partner-sec" aria-labelledby="partner-others">
-                  <h2 id="partner-others" className="music-h2">Also added you <span className="count">{others.length}</span></h2>
-                  <ul className="partner-reqs">
-                    {others.map((r) => (
-                      <li key={r.uid} className="partner-req">
-                        <Avatar person={{ email: r.email, displayName: r.name }} size={40} />
-                        <div className="partner-t">
-                          <b>{name(r)}</b>
-                          <span>{r.email}</span>
-                        </div>
-                        <div className="partner-b">
-                          <button type="button" className="btn" disabled={busy}
-                            onClick={() => run(() => addPartner(user, r.email), `${first(r)} is your partner now`)}>Make my partner</button>
-                          <button type="button" className="btn" disabled={busy}
-                            onClick={() => run(() => stopSeeing(r.uid), 'Removed')}>Remove</button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
-
-            <aside className="partner-card partner-side" aria-labelledby="partner-shared">
-              <h2 id="partner-shared" className="music-h2">What you share</h2>
-              <ul className="partner-list">
-                {SHARED.map((s) => <li key={s}><span className="partner-tick" aria-hidden="true">✓</span>{s}</li>)}
-              </ul>
-              <p className="partner-note">{sharedNote}</p>
-              <p className="partner-note">Only the owner of a list or letter can delete, rename or share it.</p>
-            </aside>
+            {others.length > 0 && (
+              <section className="bd-sec" aria-labelledby="bd-others">
+                <h2 id="bd-others">Also added you <span className="count">{others.length}</span></h2>
+                <ul className="bd-rows">
+                  {others.map((r) => (
+                    <li key={r.uid} className="bd-row">
+                      <Avatar person={{ email: r.email, displayName: r.name }} size={36} />
+                      <div className="bd-row-t"><b>{name(r)}</b><span>{r.email}</span></div>
+                      <div className="bd-btns">
+                        <button type="button" className="btn small" disabled={busy}
+                          onClick={() => run(() => addPartner(user, r.email), `${first(r)} is your partner now`)}>Make my partner</button>
+                        <button type="button" className="btn small" disabled={busy}
+                          onClick={() => run(() => stopSeeing(r.uid), 'Removed')}>Remove</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {removals.length > 0 && (
-              <section className="partner-danger" aria-label="Stop sharing">
-                {removals}
+              <section className="bd-sec bd-end" aria-labelledby="bd-end-h">
+                <h2 id="bd-end-h">Stop sharing</h2>
+                <p className="bd-sub">Lists and letters stay where they are. Only who can see them changes.</p>
+                <ul className="bd-rows">{removals.map((r) => <li key={r.key}>{r}</li>)}</ul>
               </section>
             )}
           </div>
@@ -244,87 +238,21 @@ export default function Partner({ user, api, contacts = [], nick = null }) {
   );
 }
 
-// The card at the top: me and them side by side, where things stand, and what to do next
-function Hero({ me, partner, state, pill, title, sub, text, children }) {
-  return (
-    <section className={`partner-card partner-hero is-${state}`}>
-      <div className="ph-avs" aria-hidden="true">
-        <Avatar person={me} size={44} title={false} />
-        <span className="ph-link">{state === 'both' ? '⇄' : state === 'theirs' ? '←' : '→'}</span>
-        <Avatar person={{ email: partner.email, displayName: partner.name }} size={44} title={false} />
-      </div>
-      <div className="partner-t">
-        <div className="ph-top">
-          <b>{title}</b>
-          <span className={`ph-pill is-${state}`}>{pill}</span>
-        </div>
-        {sub && <span>{sub}</span>}
-        {text && <p>{text}</p>}
-      </div>
-      {children && <div className="partner-b">{children}</div>}
-    </section>
-  );
-}
-
 // One way out, at the bottom of the page. With `confirm` it asks once more before doing it.
 function Removal({ text, label, confirm, asking, busy, onAsk, onCancel, onConfirm }) {
   return (
-    <div className="partner-rm">
-      <p>{text}</p>
-      <div className="partner-b">
+    <div className="bd-row bd-rm">
+      <p className="bd-row-t">{text}</p>
+      <div className="bd-btns">
         {asking ? (
           <>
             <button type="button" className="btn" onClick={onCancel}>Cancel</button>
             <button type="button" className="btn td-del on" disabled={busy} onClick={onConfirm}>{confirm}</button>
           </>
         ) : (
-          <button type="button" className="btn" disabled={busy} onClick={confirm ? onAsk : onConfirm}>{label}</button>
+          <button type="button" className="btn bd-danger" disabled={busy} onClick={confirm ? onAsk : onConfirm}>{label}</button>
         )}
       </div>
     </div>
-  );
-}
-
-// What I call my partner (they can see it), and what they call me. Saved on blur or Enter; empty removes it.
-function Nicknames({ nick, partner }) {
-  const toast = useToast();
-  const real = partner.name || partner.email.split('@')[0];
-  const [v, setV] = useState(nick.mine);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { setV(nick.mine); }, [nick.mine]);
-  async function save(e) {
-    e?.preventDefault();
-    const next = v.replace(/\s+/g, ' ').trim();
-    if (next === nick.mine || busy) return;
-    setBusy(true);
-    try {
-      await nick.save(next);
-      toast(next ? `Saved ${real} as ${next}` : `Nickname removed. ${real} shows by their name again.`);
-    } catch (er) {
-      setV(nick.mine);
-      toast(`Nickname not saved: ${friendlyError(er)}`, 'err');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <section className="partner-card partner-nick" aria-labelledby="partner-nicks">
-      <h2 id="partner-nicks" className="music-h2">Nicknames</h2>
-      <form className="partner-nick-row" onSubmit={save}>
-        <label htmlFor="partner-nick">You call {real}</label>
-        <div className="partner-nick-v">
-          <input id="partner-nick" value={v} maxLength={MAX_NAME} placeholder={`e.g. Sunshine (empty shows ${real})`} autoComplete="off"
-            onChange={(e) => setV(e.target.value)} onBlur={() => save()}
-            onKeyDown={(e) => { if (e.key === 'Escape') setV(nick.mine); }} />
-          <span className="partner-nick-note">{real} can see what you&apos;ve saved them as.</span>
-        </div>
-      </form>
-      <div className="partner-nick-row">
-        <span className="partner-nick-k">{real} calls you</span>
-        <div className="partner-nick-v">
-          {nick.theirs ? <b className="partner-nick-theirs">{nick.theirs} 💛</b> : <span className="muted">No nickname yet</span>}
-        </div>
-      </div>
-    </section>
   );
 }

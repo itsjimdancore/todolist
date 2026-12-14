@@ -368,7 +368,7 @@ function openFor(n, onOpen) {
 const ctaOf = (n) =>
   n.kind === 'partner-back' ? 'Message' : n.music ? 'Open music' : n.gone ? null : isComment(n) ? 'Open comments' : ACT[n.kind] || n.kind === 'share' ? (n.letter ? 'Open letter' : 'Open list') : KIND[n.kind].cta;
 
-function Headline({ n }) {
+export function Headline({ n }) {
   if (n.kind === 'partner-away') {
     return <><b>{n.from.displayName || n.from.email}</b> hasn&apos;t been on the app for {awayForExact(n.away)}. Last active {lastActiveAt(new Date(n.at.getTime() - n.away))}.</>;
   }
@@ -391,7 +391,7 @@ function Headline({ n }) {
   return <><b>“{n.task.text}”</b> wasn&apos;t met: it was due {days} day{days > 1 ? 's' : ''} ago</>;
 }
 
-function KindIcon({ n, size = 36 }) {
+export function KindIcon({ n, size = 36 }) {
   if (n.kind === 'share' || n.kind === 'partner-add' || n.kind === 'partner-away' || n.kind === 'note' || ACT[n.kind]) {
     const k = n.kind === 'share' ? 'share' : n.kind === 'note' ? 'note' : n.kind === 'partner-away' ? 'away' : n.kind === 'partner-back' ? 'back' : isComment(n) ? 'comment' : n.music ? 'music' : 'update';
     return (
@@ -430,7 +430,7 @@ function KindIcon({ n, size = 36 }) {
   );
 }
 
-const ago = (d) => {
+export const ago = (d) => {
   const s = (Date.now() - d.getTime()) / 1000;
   if (s < 0) return 'later today';
   if (s < 60) return 'just now';
@@ -819,8 +819,8 @@ const IconReadAll = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" /></svg>
 );
 
-export function NotificationsPage({ api, user, onOpen, onSettings = null }) {
-  const [filter, setFilter] = useState('all');
+export function NotificationsPage({ api, user, onOpen, onSettings = null, initialFilter = 'all' }) {
+  const [filter, setFilter] = useState(initialFilter);
   const [query, setQuery] = useState('');
   const [settings, setSettings] = useState(false);
   const [picked, setPicked] = useState(null); // the chosen notification's id
