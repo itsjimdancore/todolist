@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { previousVisit, watchNotifyPrefs, watchPerson } from './data';
 import { toDate } from './people';
+import { sinceText } from './activityText';
 
 // Two notices in the app:
 //  · coming back after more than 48 hours: "It's been a minute, Alex!" and how long I was away (once per time away)
@@ -11,6 +12,32 @@ export const AWAY_MS = 48 * 60 * 60 * 1000;
 export const AWAY_EVERY_MS = 6 * 60 * 60 * 1000;
 const ACTIVE_MS = 6 * 60 * 1000; // the app checks in every 5 minutes while it's open (Workspace)
 const CHECK_MS = 5 * 60 * 1000; // how often to look again while the app stays open
+export const BACK_MS = 30 * 60 * 1000; // away at least this long, then opening the app counts as "back"
+
+// "Sam is back" shows here the moment their card says they've opened the app; the server's notice for the bell
+// (api/presence) can arrive a moment later and should then not pop up a second time.
+const backKey = (email) => `away-notice:back-at:${email}`;
+export function backShownRecently(email) {
+  try { return Date.now() - Number(localStorage.getItem(backKey(email)) || 0) < 15 * 60 * 1000; } catch { return false; }
+}
+
+// the same tag as the server's push (api/presence), so the two replace each other instead of stacking
+async function partnerTag(email) {
+  const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(email));
+  return `partner-${[...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12)}`;
+}
+// the app is open but not on screen (another tab, minimized): the system's own notification instead
+async function deviceNotice(email, title, body) {
+  try {
+    if (document.visibilityState === 'visible' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker?.getRegistration('/');
+    if (!reg) return;
+    await reg.showNotification(title, {
+      body, icon: '/icons/emblem-192.png', badge: '/icons/badge-72.png', tag: await partnerTag(email),
+      data: { link: `${location.origin}/?view=chat` },
+    });
+  } catch { /* the toast is there when they look */ }
+}
 
 // "2 days", "2 days and 6 hours", "a week" … (hours only while it's under a week)
 export function awayForExact(ms) {
@@ -113,6 +140,38 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
     const onVis = () => { if (document.visibilityState === 'visible') check(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { stop(); stopPrefs(); clearInterval(every); document.removeEventListener('visibilitychange', onVis); };
+  }, [partnerEmail, toast, user.uid]);
+
+  // ---- my partner is back: their card goes from away (left, or not heard from) to here, after 30 minutes or more.
+  //      A pop-up straight away, with a button to message them (Notification settings › My partner is back).
+  useEffect(() => {
+    if (!partnerEmail) return undefined;
+    let prev = null; // { here, last } from the card before
+    let prefs = null;
+    const stopPrefs = watchNotifyPrefs(user.uid, (p) => { prefs = p; });
+    const stop = watchPerson(partnerEmail, (p) => {
+      const last = p?.lastSeen ? toDate(p.lastSeen).getTime() : 0;
+      const now = Date.now();
+      const here = !!p?.online && now - last < ACTIVE_MS;
+      const before = prev;
+      prev = { here, last };
+      if (!before || before.here || !here || !before.last) return; // first look, or no change
+      const gap = now - before.last;
+      if (gap < BACK_MS || prefs?.partnerBack === false) return;
+      if (shownAlready(`back:${partnerEmail}`, before.last)) return;
+      markShown(`back:${partnerEmail}`, before.last);
+      try { localStorage.setItem(backKey(partnerEmail), String(now)); } catch { /* not kept */ }
+      const { partnerName: name, onMessage: message } = names.current;
+      const who = (name || partnerEmail.split('@')[0]).split(' ')[0];
+      const title = `${who} is back`;
+      const body = `Back on the app after ${sinceText(gap)}. Say hi!`;
+      toast({
+        title, description: body, kind: 'info', duration: 10000,
+        ...(message ? { action: { label: 'Message', onClick: message } } : {}),
+      });
+      deviceNotice(partnerEmail, title, body);
+    });
+    return () => { stop(); stopPrefs(); };
   }, [partnerEmail, toast, user.uid]);
   return away;
 }

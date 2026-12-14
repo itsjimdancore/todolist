@@ -52,8 +52,10 @@ const NOTES = {
   'not-set-up': "Device notifications aren't set up for this app yet.",
 };
 
-// Notification settings: device notifications on or off for this device, when they show, and what about
-export default function NotifySettings({ user, onClose }) {
+// Notification settings: device notifications on or off for this device, when they show, and what about.
+// page: a page of its own under Notifications (?view=notifications&page=settings), with ‹ Notifications to go back;
+// otherwise a dialog.
+export default function NotifySettings({ user, onClose, page = false }) {
   const toast = useToast();
   const push = usePush(user);
   const [prefs, setPrefs] = useState(null);
@@ -68,11 +70,12 @@ export default function NotifySettings({ user, onClose }) {
   useEffect(() => watchNotifyPrefs(user.uid, setPrefs), [user.uid]);
   useEffect(() => { readWhileOpen().then(setWhileOpen); }, []);
   useEffect(() => {
+    if (page) return undefined;
     const key = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', key);
     box.current?.focus();
     return () => document.removeEventListener('keydown', key);
-  }, [onClose]);
+  }, [onClose, page]);
 
   const deviceOn = push.state === 'on';
   const canToggle = push.state === 'on' || push.state === 'off';
@@ -94,14 +97,8 @@ export default function NotifySettings({ user, onClose }) {
     saveNotifyPref(user.uid, key, on).catch((e) => toast(`Not saved: ${friendlyError(e)}`, 'err'));
   };
 
-  return (
-    <div className="scrim ns-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal ns-modal" role="dialog" aria-modal="true" aria-labelledby="ns-h" ref={box} tabIndex={-1}>
-        <div className="m-h">
-          <h2 id="ns-h">Notification settings</h2>
-          <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        <div className="m-b">
+  const sections = (
+    <>
           <section className="ns-sec">
             <h3>This device</h3>
             <Row title="Device notifications"
@@ -160,7 +157,42 @@ export default function NotifySettings({ user, onClose }) {
               </Row>
             ))}
           </section>
+    </>
+  );
+
+  if (page) {
+    const on = prefs ? [...NOTIFY_GROUPS, ...PARTNER_NOTICES, ...IN_APP_NOTICES].filter((g) => prefs[g.key] !== false).length : null;
+    const total = NOTIFY_GROUPS.length + PARTNER_NOTICES.length + IN_APP_NOTICES.length;
+    return (
+      <div className="ntp nsp">
+        <header className="bar">
+          <div className="bar-left">
+            <button type="button" className="back-link" onClick={onClose}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              <span>Notifications</span>
+            </button>
+            <h1>Notification settings</h1>
+            <div className="meta">
+              {deviceOn ? 'Device notifications on for this device' : 'Device notifications off for this device'}
+              {on !== null && ` · ${on} of ${total} kinds on`}
+            </div>
+          </div>
+        </header>
+        <div className="page-body">
+          <div className="nsp-grid">{sections}</div>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="scrim ns-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal ns-modal" role="dialog" aria-modal="true" aria-labelledby="ns-h" ref={box} tabIndex={-1}>
+        <div className="m-h">
+          <h2 id="ns-h">Notification settings</h2>
+          <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        <div className="m-b">{sections}</div>
       </div>
     </div>
   );

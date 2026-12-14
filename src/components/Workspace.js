@@ -65,6 +65,7 @@ import Emblem from './Emblem';
 import ListDialog from './ListDialogs';
 import ListMenu from './ListMenu';
 import Notifications, { NotificationsPage, useNotifications } from './Notifications';
+import NotifySettings from './NotifySettings';
 import ListView from './ListView';
 import Letters from './Letters';
 import LetterView from './LetterView';
@@ -89,6 +90,8 @@ export default function Workspace(props) {
 function initialView() {
   const q = new URLSearchParams(window.location.search);
   if (q.get('chat') === '1') return 'chat'; // opened from a chat message's device notification
+  // Notification settings: a page of their own, under Notifications (?view=notifications&page=settings)
+  if (q.get('view') === 'notifications' && q.get('page') === 'settings') return 'notify-settings';
   if (['calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(q.get('view'))) return q.get('view');
   return q.get('view') === 'board' || !q.get('list') ? 'board' : 'list';
 }
@@ -407,7 +410,10 @@ function WorkspaceInner({ user }) {
     url.searchParams.delete('alarm'); // an alarm's notification (useAlarms reads them on the first render)
     url.searchParams.delete('alarmDo');
     if (['board', 'calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(view)) url.searchParams.set('view', view);
+    else if (view === 'notify-settings') url.searchParams.set('view', 'notifications');
     else url.searchParams.delete('view');
+    if (view === 'notify-settings') url.searchParams.set('page', 'settings');
+    else url.searchParams.delete('page');
     const n = nav.current;
     const moved = n.ready && !n.popping && (view !== n.view || (view === 'list' && activeId !== n.list && n.list));
     const st = window.history.state || {};
@@ -542,10 +548,15 @@ function WorkspaceInner({ user }) {
   const active = lists?.find((l) => l.id === activeId) || null;
   // the ‹ back link above an open list's (or letter's) name: named after the page Back returns to,
   // or the page it belongs to when it was opened straight from a link
-  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', notebooks: 'Notebooks', chat: 'Chat', music: 'Music', notifications: 'Notifications', partner: 'Partner' };
+  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', notebooks: 'Notebooks', chat: 'Chat', music: 'Music', notifications: 'Notifications', 'notify-settings': 'Notification settings', partner: 'Partner' };
   const backLabel = active?.kind === 'letter' ? 'Love letters' // a letter always goes back to the Love letters page
     : PAGE_NAMES[backFrom] || (backFrom === 'list' ? 'Back' : 'My List');
   const back = { label: backLabel, onClick: goBack };
+  // Notification settings › back to Notifications: one step back if that's where I came from, else straight there
+  const settingsBack = () => {
+    if (backFrom === 'notifications' && (window.history.state?.depth || 0) > 0) return window.history.back();
+    setView('notifications');
+  };
   const dialogList = dialog && lists?.find((l) => l.id === dialog.id);
   // My own drag order once I've set one, with lists that aren't in it yet first (a new list of mine or my partner's
   // shows at the top straight away, newest first), else favourites first; most recently changed breaks ties
@@ -584,9 +595,10 @@ function WorkspaceInner({ user }) {
   const dueNow = dueNowCount(taskEntries(unplaced ? [...openLists, unplaced] : openLists, allTasks));
   // Shares + due / overdue reminders, for the bell and the Notifications page
   const notif = useNotifications({ invites, activity, log, me, user, lists, tasksByList: allTasks, uid: user.uid, openListId: view === 'list' ? activeId : null,
-    partnerLog, partner: partnerPerson, partnerAway, noteLog,
+    partnerLog, partner: partnerPerson, partnerAway, noteLog, onMessage: () => { setView('chat'); setMenuOpen(false); },
     partnerAdded: partner ? { ...partnerPerson, uid: partner.uid, at: partner.at, both: partnerApi.both } : null });
   const showNotifications = () => { setView('notifications'); setMenuOpen(false); };
+  const showNotifySettings = () => { setView('notify-settings'); setMenuOpen(false); };
   const mine = arranged.filter((l) => l.role === 'owner' && !l.archived);
   const others = arranged.filter((l) => l.role !== 'owner' && l.role !== 'partner' && !l.archived);
   const partners = arranged.filter((l) => l.role === 'partner' && !l.archived);
@@ -700,8 +712,8 @@ function WorkspaceInner({ user }) {
                   <span className="count unread-count" aria-label={`${partnerFirst} added you as their partner`}>1</span>
                 )}
               </button>
-              <button type="button" className={view === 'notifications' ? 'nav-i on' : 'nav-i'} title="Notifications"
-                aria-current={view === 'notifications' ? 'page' : undefined} onClick={showNotifications}>
+              <button type="button" className={view === 'notifications' || view === 'notify-settings' ? 'nav-i on' : 'nav-i'} title="Notifications"
+                aria-current={view === 'notifications' || view === 'notify-settings' ? 'page' : undefined} onClick={showNotifications}>
                 <Icon name="bell" /><span className="lbl">Notifications</span>
                 {notif.unread > 0 && <span className="count unread-count" aria-label={`${notif.unread} unread`}>{notif.unread}</span>}
               </button>
@@ -747,7 +759,9 @@ function WorkspaceInner({ user }) {
         {lists === null ? (
           <Loading variant="page" hint="Getting your lists ready" />
         ) : view === 'notifications' ? (
-          <NotificationsPage api={notif} user={user} onOpen={openNote} />
+          <NotificationsPage api={notif} user={user} onOpen={openNote} onSettings={showNotifySettings} />
+        ) : view === 'notify-settings' ? (
+          <NotifySettings user={user} page onClose={settingsBack} />
         ) : view === 'calendar' ? (
           <Calendar lists={calLists} byList={allTasks} user={user} onOpen={pick}
             shares={calShares} withMe={calsWithMe} contacts={contacts} />

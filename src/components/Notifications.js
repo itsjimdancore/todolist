@@ -8,7 +8,7 @@ import { addDays, dueLabel, fromKey, time12, timeRange, todayKey } from '@/lib/d
 import { friendlyError } from '@/lib/firebase';
 import { canComment, roleLabel } from '@/lib/permissions';
 import { ACT, NOTE_ACT, didText, firstName, isComment, notifyCopy, noteDid, who } from '@/lib/activityText';
-import { AWAY_EVERY_MS, AWAY_MS, awayForExact, lastActiveAt } from '@/lib/useAwayNotices';
+import { AWAY_EVERY_MS, AWAY_MS, awayForExact, backShownRecently, lastActiveAt } from '@/lib/useAwayNotices';
 import { Avatar, colorFor, shownName, toDate } from '@/lib/people';
 import { useToast } from './Toast';
 import { PushPrompt } from './DevicePush';
@@ -37,7 +37,7 @@ const stopKey = (listId, t) => `stop:${listId}/${t.id}:${t.due}`;
 // device agrees.
 // ---------------------------------------------------------------------------
 export function useNotifications({ invites, activity = [], log = [], me = null, user = null, lists, tasksByList, uid, openListId = null,
-  partnerLog = [], partner = null, partnerAdded = null, partnerAway = null, noteLog = [] }) {
+  partnerLog = [], partner = null, partnerAdded = null, partnerAway = null, noteLog = [], onMessage = null }) {
   const toast = useToast();
   const [prefs, setPrefs] = useState(null);
   useEffect(() => watchNotifyPrefs(uid, setPrefs), [uid]);
@@ -212,12 +212,15 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
     // (not my own: I just did it, and already got a "Comment sent" / "Task deleted" message)
     // (notebook activity: only what happens while the app is open, not what loads with it.
     //  "Partner away" has its own toast, from useAwayNotices.)
+    //  "Partner is back" pops up the moment their card says so (useAwayNotices); this one only if that didn't.)
     const live = items.filter((n) => !n.self && (n.kind === 'share' || ACT[n.kind] || (n.kind === 'note' && n.at.getTime() >= startedAt.current - 60000)));
     if (known.current) {
-      const fresh = live.filter((n) => !n.read && !known.current.has(n.id) && !(n.kind !== 'share' && n.listId && n.listId === openListId));
+      const fresh = live.filter((n) => !n.read && !known.current.has(n.id) && !(n.kind !== 'share' && n.listId && n.listId === openListId)
+        && !(n.kind === 'partner-back' && backShownRecently(n.from?.email)));
       if (fresh.length === 1) {
         const c = copyOf(fresh[0]);
-        if (c) toast({ ...c, kind: 'info' });
+        const back = fresh[0].kind === 'partner-back';
+        if (c) toast({ ...c, kind: 'info', ...(back ? { duration: 10000 } : {}), ...(back && onMessage ? { action: { label: 'Message', onClick: onMessage } } : {}) });
       } else if (fresh.length > 1) {
         toast({ title: `${fresh.length} new notifications`, description: 'Open the bell to see them.', kind: 'info' });
       }
@@ -659,7 +662,9 @@ const FILTERS = {
   mine: { label: 'My activity', test: (n) => !!n.self },
 };
 
-export function NotificationsPage({ api, user, onOpen }) {
+// Phones: summary, filter chips and search stacked over the list. Desktop (wide screens): an inbox like a SaaS
+// dashboard's, with a side rail (Inbox filters and the summary) beside the list (CSS: .ntp-rail / .ntp-main).
+export function NotificationsPage({ api, user, onOpen, onSettings = null }) {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [settings, setSettings] = useState(false);
@@ -683,14 +688,14 @@ export function NotificationsPage({ api, user, onOpen }) {
   const go = (n) => { api.setRead(n, true); openFor(n, onOpen); };
 
   return (
-    <div className="ntp">
+    <div className="ntp ntp-box">
       <header className="bar">
         <div className="bar-left">
           <h1>Notifications</h1>
           <div className="meta">{unread ? `${unread} unread` : 'All caught up'} · shares, changes, comments and task reminders</div>
         </div>
         <div className="bar-right">
-          <button className="btn" type="button" onClick={() => setSettings(true)} title="Notification settings" aria-label="Notification settings">
+          <button className="btn ntp-set-btn" type="button" onClick={() => (onSettings ? onSettings() : setSettings(true))} title="Notification settings" aria-label="Notification settings">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
             <span>Settings</span>
           </button>
@@ -701,22 +706,33 @@ export function NotificationsPage({ api, user, onOpen }) {
         </div>
       </header>
 
-      <div className="ntp-stats">
-        {stats.map((s) => (
-          <div key={s.label} className={`ntp-stat ${s.tone}`}>
-            <span>{s.label}</span>
-            <b>{s.value}</b>
-          </div>
-        ))}
-      </div>
-
-      <div className="ntp-tools">
+      <aside className="ntp-rail" aria-label="Inbox">
+        <div className="ntp-stats">
+          {stats.map((s) => (
+            <div key={s.label} className={`ntp-stat ${s.tone}`}>
+              <span>{s.label}</span>
+              <b>{s.value}</b>
+            </div>
+          ))}
+        </div>
+        <h2 className="ntp-rail-h">Inbox</h2>
         <div className="ntp-filters" role="tablist" aria-label="Filter notifications">
           {Object.entries(filters).map(([k, f]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setFilter(k)}>
-              {f.label}<span>{count(k)}</span>
+              <em>{f.label}</em><span>{count(k)}</span>
             </button>
           ))}
+        </div>
+        <button type="button" className="ntp-rail-set" onClick={() => (onSettings ? onSettings() : setSettings(true))}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+          Notification settings
+        </button>
+      </aside>
+
+      <div className="ntp-tools">
+        <div className="ntp-tools-t">
+          <b>{filters[tab].label}</b>
+          <span>{shown.length} {shown.length === 1 ? 'notification' : 'notifications'}{q ? ` matching “${query.trim()}”` : ''}</span>
         </div>
         <div className="cal-search ntp-search" role="search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

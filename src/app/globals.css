@@ -2002,6 +2002,82 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
   .ntp > .bar .bar-left h1 { overflow-wrap: normal; }
 }
 
+/* ---------- Notifications: the side rail (summary, Inbox filters, settings) ----------
+   Phones and tablets: it stacks over the list as before (the rail's heading and settings link are desktop-only).
+   Wide screens: an inbox like a SaaS dashboard's: a fixed rail on the left, the list scrolling beside it with
+   sticky day headings, quiet row actions that show on hover. */
+.ntp-rail { display: flex; flex-direction: column; gap: 18px; }
+.ntp-rail-h, .ntp-rail-set, .ntp-tools-t { display: none; }
+.ntp-filters button em { font-style: normal; }
+.ntp-box > .ntp-tools { justify-content: flex-end; }
+@media (max-width: 640px) {
+  .ntp-box > .bar { order: 0; }
+  .ntp-box > .ntp-tools { order: 1; }
+  .ntp-box > .ntp-rail { order: 2; }
+  .ntp-box > .page-body { order: 3; }
+}
+@media (min-width: 1100px) {
+  .main > .ntp-box { --wide: 1280px; display: grid; grid-template-columns: 252px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "bar bar" "rail tools" "rail body";
+    gap: 16px 28px; padding: 0 max(var(--pg-r), calc((100% - var(--wide)) / 2)) 0 max(var(--pg-l), calc((100% - var(--wide)) / 2)); }
+  .main > .ntp-box > :not(.page-body) { margin-left: 0; margin-right: 0; }
+  .ntp-box > .bar { grid-area: bar; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .ntp-box .ntp-set-btn { display: none; }
+  .ntp-box > .ntp-rail { grid-area: rail; min-height: 0; overflow-y: auto; gap: 4px; padding-bottom: var(--pg-b); scrollbar-width: thin; }
+  .ntp-box > .ntp-tools { grid-area: tools; flex-wrap: nowrap; justify-content: space-between; }
+  .ntp-box > .page-body { grid-area: body; padding: 0 2px var(--pg-b) 0; scrollbar-gutter: auto; }
+
+  .ntp-box .ntp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+  .ntp-box .ntp-stat { padding: 10px 12px; border-radius: 10px; }
+  .ntp-box .ntp-stat span { font-size: 12px; }
+  .ntp-box .ntp-stat b { font-size: 22px; }
+  .ntp-rail-h { display: block; margin: 12px 12px 6px; font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); }
+  .ntp-box .ntp-filters { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+  .ntp-box .ntp-filters button { position: relative; justify-content: space-between; width: 100%; height: 38px; padding: 0 10px 0 12px;
+    border: none; border-radius: 8px; background: transparent; font-size: 14px; text-align: left; }
+  .ntp-box .ntp-filters button em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ntp-box .ntp-filters button span { flex: none; min-width: 26px; padding: 1px 7px; border-radius: 999px; background: var(--sunk); text-align: center; }
+  .ntp-box .ntp-filters button:hover { background: var(--sunk); color: var(--fg); }
+  .ntp-box .ntp-filters button.on { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+  .ntp-box .ntp-filters button.on::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--accent); }
+  .ntp-box .ntp-filters button.on span { background: var(--accent); color: var(--accent-ink); }
+  .ntp-rail-set { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface); color: var(--muted); font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; }
+  .ntp-rail-set:hover { color: var(--fg); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+
+  .ntp-tools-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ntp-tools-t b { font-family: var(--display); font-size: 18px; font-weight: 600; }
+  .ntp-tools-t span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ntp-box .ntp-search { flex: 0 1 340px; }
+
+  .ntp-box .ntp-list { gap: 0; padding: 0; border-radius: 12px; overflow: clip; }
+  .ntp-box .ntp-g { position: sticky; top: 0; z-index: 2; margin: 0; padding: 9px 18px; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--sunk) 55%, var(--surface)); }
+  .ntp-box .ntp-group + .ntp-group .ntp-g { border-top: 1px solid var(--line); }
+  .ntp-box .ntp-row { gap: 14px; padding: 14px 18px; }
+  .ntp-box .ntp-row .nt-ic, .ntp-box .ntp-row .nt-ic .av { width: 38px !important; height: 38px !important; }
+  .ntp-box .ntp-row-t { font-size: 14.5px; }
+  .ntp-box .ntp-row-side { align-self: center; }
+}
+/* a mouse: a row's read / remove buttons show when it's pointed at (or reached with the keyboard) */
+@media (min-width: 1100px) and (hover: hover) {
+  .ntp-box .ntp-row-side .nt-acts { opacity: 0; transition: opacity .12s ease; }
+  .ntp-box .ntp-row:hover .nt-acts, .ntp-box .ntp-row:focus-within .nt-acts { opacity: 1; }
+}
+
+/* ---------- Notification settings, as a page under Notifications ---------- */
+.main > .nsp { --page-max: 760px; }
+.nsp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.nsp .ns-sec { padding: 18px 20px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.nsp .ns-sec h3 { margin-bottom: 8px; }
+@media (min-width: 1100px) {
+  .main > .nsp { --page-max: 1120px; }
+  .nsp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) { .nsp .ns-sec { padding: 14px 14px 4px; border-radius: 12px; } }
+
 /* ---------- Love letters: old paper with burnt edges ---------- */
 :root {
   --paper: #f6e7c8; --paper-light: #fdf5e2; --paper-tan: #dcb57a;
