@@ -19,6 +19,20 @@ export const BACK_MS = 30 * 60 * 1000; // away at least this long, then opening 
 const backKey = (email) => `away-notice:back-at:${email}`;
 // the returns this device saw, newest first (for the bell and the Notifications page): [{ at, gap }]
 const backsKey = (email) => `away-notice:backs:${email}`;
+// each time away this device saw, so the bell keeps them after they come back: [{ last, slot }] (one per time
+// away, with the furthest 6 hours reached; newest 16)
+const awaysKey = (email) => `away-notice:aways:${email}`;
+function readAways(email) {
+  try { const v = JSON.parse(localStorage.getItem(awaysKey(email))); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function keepAway(email, last, slot) {
+  const list = readAways(email);
+  const had = list.find((x) => x.last === last);
+  if (had && had.slot >= slot) return list;
+  const next = [{ last, slot }, ...list.filter((x) => x.last !== last)].sort((a, b) => b.last - a.last).slice(0, 16);
+  try { localStorage.setItem(awaysKey(email), JSON.stringify(next)); } catch { /* not kept */ }
+  return next;
+}
 function readBacks(email) {
   try { const v = JSON.parse(localStorage.getItem(backsKey(email))); return Array.isArray(v) ? v : []; } catch { return []; }
 }
@@ -109,8 +123,10 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
   //      a toast at 48 hours, then one every 6 hours after, while they stay away. The current state goes to the
   //      bell, which keeps a notification for each of those times.
   const [away, setAway] = useState(null); // { email, last (ms), slot } — slot 0 at 48 hours, 1 at 54 hours, …
+  const [aways, setAways] = useState([]); // every time away seen here, kept: [{ last, slot }]
   useEffect(() => {
     setAway(null);
+    setAways(partnerEmail ? readAways(partnerEmail) : []);
     if (!partnerEmail) return undefined;
     let person = null;
     let prefs = null; // Notification settings › In the app › My partner has been away (on unless turned off)
@@ -125,6 +141,8 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
       const slot = Math.floor((gap - AWAY_MS) / AWAY_EVERY_MS);
       const at = last.getTime();
       setAway((a) => (a && a.email === partnerEmail && a.last === at && a.slot === slot ? a : { email: partnerEmail, last: at, slot }));
+      const kept = keepAway(partnerEmail, at, slot);
+      setAways((prev) => (prev.length === kept.length && prev.every((x, i) => x.last === kept[i].last && x.slot === kept[i].slot) ? prev : kept));
       // one toast per 6 hours (opening the app after several have passed shows just the latest)
       if (shownAlready(`partner:${partnerEmail}`, `${at}:${slot}`)) return undefined;
       markShown(`partner:${partnerEmail}`, `${at}:${slot}`);
@@ -183,5 +201,5 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
     });
     return () => { stop(); stopPrefs(); };
   }, [partnerEmail, toast, user.uid]);
-  return { away, backs };
+  return { away, aways, backs };
 }

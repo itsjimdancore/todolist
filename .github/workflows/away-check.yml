@@ -17,6 +17,15 @@ jobs:
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        # The answer is counts only, e.g. {"ok":true,"pairs":2,"here":1,"notYet":1,"away":0,"saved":0,"pushed":0,...}:
+        #   pairs: partner pairs checked (each way round) · here / notYet: on the app now, or away under 48 hours
+        #   away: away over 48 hours · saved: notices added to the bell · pushed: device notifications sent
+        #   alreadyDone: this 6 hours was already sent · turnedOff: "My partner has been away" is off for them
         run: |
           if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then echo "APP_URL or CRON_SECRET isn't set; skipping."; exit 0; fi
-          curl -fsS --max-time 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/away-check"
+          code=$(curl -sS --max-time 120 -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/away-check")
+          echo "Answer ($code): $(cat out.json)"
+          if [ "$code" = "401" ]; then echo "::error::CRON_SECRET here doesn't match CRON_SECRET in Vercel (or Vercel wasn't redeployed after adding it)."; exit 1; fi
+          if [ "$code" = "503" ]; then echo "::error::The server can't reach Firebase: FIREBASE_SERVICE_ACCOUNT is missing or wrong in Vercel."; exit 1; fi
+          if [ "$code" != "200" ]; then echo "::error::The check failed (HTTP $code). Is APP_URL the live address?"; exit 1; fi
+          node -e 'const r=require("./out.json");console.log("Checked "+r.pairs+" partner pairs: "+r.here+" on the app now, "+r.notYet+" away under 48 hours, "+r.away+" away over 48 hours. "+r.saved+" notices added to the bell, "+r.pushed+" device notifications sent, "+r.alreadyDone+" already sent for these 6 hours, "+r.turnedOff+" turned off.")'

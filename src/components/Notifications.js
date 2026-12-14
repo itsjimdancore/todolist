@@ -92,6 +92,20 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       });
     }
 
+    // "hasn't been on the app": saved by the server's hourly check (api/away-check), one for each 6 hours
+    const awaySaved = new Set();
+    for (const a of activity) {
+      if (a.kind !== 'partner-away') continue;
+      awaySaved.add(`${(a.fromEmail || '').toLowerCase()}|${a.text}|${a.detail}`);
+      if (prefs?.partnerAway === false) continue;
+      const last = Number(a.text) || 0;
+      const span = Number(a.detail) || AWAY_MS;
+      out.push({
+        id: `act:${a.id}`, kind: 'partner-away', activityId: a.id, read: !!a.seen, at: last ? new Date(last + span) : toDate(a.createdAt),
+        away: span, listId: '', listTitle: '', from: { email: a.fromEmail, displayName: shownName(a.fromName, a.fromEmail) },
+      });
+    }
+
     for (const a of activity) {
       const act = ACT[a.kind];
       const list = byId.get(a.listId);
@@ -130,14 +144,18 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       }
     }
 
-    // my partner hasn't been on the app: at 48 hours, then every 6 hours (the latest 8, so two days' worth)
-    if (partnerAway) {
-      const { last, slot, from } = partnerAway;
-      for (let k = Math.max(0, slot - 7); k <= slot; k += 1) {
-        const id = `away:${partnerAway.email}:${last}:${k}`;
-        if (gone.has(id)) continue;
-        const span = AWAY_MS + k * AWAY_EVERY_MS;
-        out.push({ id, kind: 'partner-away', read: read.has(id), at: new Date(last + span), away: span, from });
+    // my partner hasn't been on the app, as this device saw it: at 48 hours, then every 6 hours (the latest 8 of each
+    // time away), kept after they come back. Not when the server already saved the same one.
+    if (partnerAway && prefs?.partnerAway !== false) {
+      const { from } = partnerAway;
+      const email = (partnerAway.email || '').toLowerCase();
+      for (const { last, slot } of partnerAway.aways) {
+        for (let k = Math.max(0, slot - 7); k <= slot; k += 1) {
+          const id = `away:${partnerAway.email}:${last}:${k}`;
+          const span = AWAY_MS + k * AWAY_EVERY_MS;
+          if (gone.has(id) || awaySaved.has(`${email}|${last}|${span}`)) continue;
+          out.push({ id, kind: 'partner-away', read: read.has(id), at: new Date(last + span), away: span, from });
+        }
       }
     }
 

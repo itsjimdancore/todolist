@@ -333,9 +333,10 @@ function WorkspaceInner({ user }) {
     onMessage: () => { setView('chat'); setMenuOpen(false); },
   });
   // ...and the same, every 6 hours, in the bell and on the Notifications page
-  const partnerAway = useMemo(() => (awayNow.away
-    ? { ...awayNow.away, from: { email: awayNow.away.email, displayName: partner?.email === awayNow.away.email ? nickName || displayName(partnerPerson) : awayName } }
-    : null), [awayNow.away, awayName, partner, partnerPerson, nickName]);
+  //    every time away this device has seen is kept (aways), so they stay after the partner comes back
+  const partnerAway = useMemo(() => (awayEmail && awayNow.aways.length
+    ? { email: awayEmail, aways: awayNow.aways, from: { email: awayEmail, displayName: partner?.email === awayEmail ? nickName || displayName(partnerPerson) : awayName } }
+    : null), [awayNow.aways, awayEmail, awayName, partner, partnerPerson, nickName]);
   // ...and each time this device saw them come back, for the bell (in case the server's notice didn't come)
   const partnerBacks = useMemo(() => (awayEmail ? awayNow.backs.map((b) => ({
     ...b, from: { email: awayEmail, displayName: partner?.email === awayEmail ? nickName || displayName(partnerPerson) : awayName },

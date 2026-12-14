@@ -503,6 +503,19 @@ describe('comment notifications', () => {
   });
   test('"my notifications" query works', () =>
     assertSucceeds(getDocs(query(collection(as('owner'), 'activity'), where('to', '==', 'owner@test.com')))));
+  test('partner away / back notices: made by the server only, then mine to mark or remove', async () => {
+    const away = { to: 'owner@test.com', listId: '', listTitle: '', kind: 'partner-away', text: '1700000000000', detail: '172800000',
+      fromName: 'Partner', fromEmail: 'rw@test.com', seen: false };
+    await assertFails(addDoc(collection(as('rw'), 'activity'), { ...away, createdAt: new Date() }));
+    await assertFails(addDoc(collection(as('rw'), 'activity'), { ...away, kind: 'partner-back', createdAt: new Date() }));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'activity', 'away-1'), { ...away, createdAt: new Date() });
+    });
+    await assertFails(getDoc(doc(as('rw'), 'activity', 'away-1')));
+    await assertSucceeds(updateDoc(doc(as('owner'), 'activity', 'away-1'), { seen: true }));
+    await assertFails(updateDoc(doc(as('owner'), 'activity', 'away-1'), { detail: '1' }));
+    await assertSucceeds(deleteDoc(doc(as('owner'), 'activity', 'away-1')));
+  });
 });
 
 describe('activity notifications', () => {

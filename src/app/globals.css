@@ -2212,16 +2212,69 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
 @keyframes ntx-sheet { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .ntx-pop-scrim, .ntx-pop { animation: none !important; } }
 
-/* ---------- Notification settings, as a page under Notifications ---------- */
-.main > .nsp { --page-max: 760px; }
-.nsp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-.nsp .ns-sec { padding: 18px 20px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-.nsp .ns-sec h3 { margin-bottom: 8px; }
-@media (min-width: 1100px) {
-  .main > .nsp { --page-max: 1120px; }
-  .nsp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* ---------- Notification settings, a page under Notifications ----------
+   Wide screens: a menu of the sections on the left (it follows as you scroll), the sections on the right.
+   Phones: the sections stack as grouped lists, like a phone's own settings. */
+.main > .nsx { --page-max: 1080px; gap: 0; }
+.nsx-head { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.nsx-head h1 { font-size: 30px; line-height: 1.15; }
+.nsx-head p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.nsx-body { padding-top: 24px; scroll-padding-top: 16px; }
+.nsx-wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; align-items: start; }
+.nsx-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
+.nsx-nav a { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 38px; padding: 0 10px 0 12px;
+  border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; }
+.nsx-nav a:hover { background: var(--sunk); color: var(--fg); }
+.nsx-nav a.on { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.nsx-nav a.on::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.nsx-nav a span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nsx-main { display: flex; flex-direction: column; gap: 36px; max-width: 720px; min-width: 0; }
+
+.nsx-status { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid color-mix(in srgb, #f0b45b 40%, var(--line));
+  border-radius: 14px; background: color-mix(in srgb, #f0b45b 7%, transparent); }
+.nsx-status.on { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.nsx-status-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgb(240 180 91 / .16); color: #f0b45b; }
+.nsx-status.on .nsx-status-ic { background: var(--accent-soft); color: var(--accent); }
+.nsx-status-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nsx-status-t b { font-size: 15px; font-weight: 600; }
+.nsx-status-t span { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.nsx-status .btn { flex: none; }
+
+.nsx-sec { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 16px; }
+.nsx-sec-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.nsx-sec-h h2 { font-family: inherit; font-size: 17px; font-weight: 600; }
+.nsx-sec-h p { margin: 3px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.nsx-all { flex: none; padding: 6px 10px; border: none; border-radius: 8px; background: none; color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer; }
+.nsx-all:hover { background: var(--accent-soft); }
+.nsx-card { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.nsx-foot { display: none; }
+.nsx-card .ns-row { gap: 16px; padding: 14px 18px; }
+.nsx-card .ns-row:first-child { border-top: none; }
+.nsx-card .ns-row:hover { background: color-mix(in srgb, var(--sunk) 55%, transparent); }
+.nsx-card .ns-t b { font-size: 14.5px; }
+.nsx-card .ns-t span { font-size: 13px; }
+
+@media (max-width: 860px) {
+  .nsx-wrap { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .nsx-nav { display: none; }
+  .nsx-main { max-width: none; gap: 28px; }
 }
-@media (max-width: 640px) { .nsp .ns-sec { padding: 14px 14px 4px; border-radius: 12px; } }
+/* phones: grouped lists, like a phone's settings: the heading above, the explanation under the group */
+@media (max-width: 640px) {
+  .nsx-head { padding-bottom: 14px; }
+  .nsx-head h1 { font-size: 28px; }
+  .nsx-body { padding-top: 16px; }
+  .nsx-status { flex-wrap: wrap; padding: 14px; }
+  .nsx-status .btn { flex: 1 1 100%; height: 42px; }
+  .nsx-sec { gap: 8px; }
+  .nsx-sec-h { align-items: center; padding: 0 4px; }
+  .nsx-sec-h h2 { font-size: 15px; }
+  .nsx-sec-h p { display: none; }
+  .nsx-foot { display: block; margin: -2px 0 0; padding: 0 4px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .nsx-card { background: var(--surface); }
+  .nsx-card .ns-row { padding: 13px 14px; }
+  .nsx-card .ns-row:active { background: var(--sunk); }
+}
 
 /* ---------- Love letters: old paper with burnt edges ---------- */
 :root {

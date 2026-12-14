@@ -161,27 +161,10 @@ export default function NotifySettings({ user, onClose, page = false }) {
   );
 
   if (page) {
-    const on = prefs ? [...NOTIFY_GROUPS, ...PARTNER_NOTICES, ...IN_APP_NOTICES].filter((g) => prefs[g.key] !== false).length : null;
-    const total = NOTIFY_GROUPS.length + PARTNER_NOTICES.length + IN_APP_NOTICES.length;
     return (
-      <div className="ntp nsp">
-        <header className="bar">
-          <div className="bar-left">
-            <button type="button" className="back-link" onClick={onClose}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-              <span>Notifications</span>
-            </button>
-            <h1>Notification settings</h1>
-            <div className="meta">
-              {deviceOn ? 'Device notifications on for this device' : 'Device notifications off for this device'}
-              {on !== null && ` · ${on} of ${total} kinds on`}
-            </div>
-          </div>
-        </header>
-        <div className="page-body">
-          <div className="nsp-grid">{sections}</div>
-        </div>
-      </div>
+      <SettingsPage onClose={onClose} prefs={prefs} setGroup={setGroup} push={push} deviceOn={deviceOn} canToggle={canToggle} note={note}
+        test={test} testing={testing} alarmSound={alarmSound} trying={trying} setTrying={setTrying}
+        whileOpen={whileOpen} setWhileOpen={setWhileOpen} />
     );
   }
 
@@ -193,6 +176,135 @@ export default function NotifySettings({ user, onClose, page = false }) {
           <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="m-b">{sections}</div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The page (?view=notifications&page=settings), laid out like a product's settings: on wide screens a menu of the
+// sections beside them (it follows as you scroll); on phones the sections stack as grouped lists, like a phone's
+// own settings. On top, whether this device gets notifications, with the one thing to do about it.
+// ---------------------------------------------------------------------------
+const PAGE_SECTIONS = [
+  { id: 'ns-device', label: 'This device', desc: 'Only for this phone or computer. Each device is set up on its own.' },
+  { id: 'ns-lists', label: 'Lists and tasks', desc: 'Sent to every device you have turned on. Everything still shows on the Notifications page.', groups: NOTIFY_GROUPS },
+  { id: 'ns-partner', label: 'Your partner', desc: "A pop-up while you're using the app, in the bell, and on every device you have turned on.", groups: PARTNER_NOTICES },
+  { id: 'ns-app', label: 'In the app', desc: "Notices that pop up while you're using the app, on every device.", groups: IN_APP_NOTICES },
+];
+
+function SettingsPage({ onClose, prefs, setGroup, push, deviceOn, canToggle, note, test, testing, alarmSound, trying, setTrying, whileOpen, setWhileOpen }) {
+  const body = useRef(null);
+  const [active, setActive] = useState(PAGE_SECTIONS[0].id);
+  const isOn = (k) => (prefs ? prefs[k] !== false : true);
+  const onCount = (g) => g.filter((x) => isOn(x.key)).length;
+
+  // the menu follows the section in view
+  useEffect(() => {
+    const root = body.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((entries) => {
+      const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (seen) setActive(seen.target.id);
+    }, { root, rootMargin: '0px 0px -60% 0px' });
+    PAGE_SECTIONS.forEach((s) => { const el = document.getElementById(s.id); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, []);
+  const go = (e, id) => {
+    e.preventDefault();
+    setActive(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const status = deviceOn
+    ? { title: 'Notifications are on for this device', text: 'They show in its notification bar, even when the app is closed.' }
+    : { title: 'Notifications are off for this device', text: note || 'Turn them on to hear about changes even when the app is closed.' };
+
+  return (
+    <div className="ntp nsx">
+      <header className="nsx-head">
+        <button type="button" className="back-link" onClick={onClose}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          <span>Notifications</span>
+        </button>
+        <h1>Notification settings</h1>
+        <p>Choose what reaches you, and where.</p>
+      </header>
+
+      <div className="page-body nsx-body" ref={body}>
+        <div className="nsx-wrap">
+          <nav className="nsx-nav" aria-label="Settings sections">
+            {PAGE_SECTIONS.map((s) => (
+              <a key={s.id} href={`#${s.id}`} className={active === s.id ? 'on' : ''} aria-current={active === s.id ? 'true' : undefined}
+                onClick={(e) => go(e, s.id)}>
+                {s.label}
+                {s.groups && <span>{onCount(s.groups)}/{s.groups.length}</span>}
+              </a>
+            ))}
+          </nav>
+
+          <div className="nsx-main">
+            <div className={deviceOn ? 'nsx-status on' : 'nsx-status'} role="status">
+              <span className="nsx-status-ic" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />{!deviceOn && <path d="M3 3l18 18" />}</svg>
+              </span>
+              <div className="nsx-status-t"><b>{status.title}</b><span>{status.text}</span></div>
+              {deviceOn ? (
+                <button type="button" className="btn" onClick={test} disabled={testing}>{testing ? 'Sending…' : 'Send a test'}</button>
+              ) : canToggle ? (
+                <button type="button" className="btn primary" onClick={() => push.on()} disabled={push.busy}>Turn on</button>
+              ) : null}
+            </div>
+
+            {PAGE_SECTIONS.map((s) => (
+              <section key={s.id} id={s.id} className="nsx-sec" aria-labelledby={`${s.id}-h`}>
+                <div className="nsx-sec-h">
+                  <div>
+                    <h2 id={`${s.id}-h`}>{s.label}</h2>
+                    <p>{s.desc}</p>
+                  </div>
+                  {s.groups && prefs && (
+                    <button type="button" className="nsx-all" onClick={() => {
+                      const to = onCount(s.groups) < s.groups.length;
+                      s.groups.forEach((g) => isOn(g.key) !== to && setGroup(g.key, to));
+                    }}>
+                      {onCount(s.groups) < s.groups.length ? 'Turn all on' : 'Turn all off'}
+                    </button>
+                  )}
+                </div>
+                <div className="nsx-card">
+                  {s.groups ? s.groups.map((g) => (
+                    <Row key={g.key} title={g.label} hint={g.hint}>
+                      <Switch on={isOn(g.key)} disabled={!prefs} label={g.label} onChange={(v) => setGroup(g.key, v)} />
+                    </Row>
+                  )) : (
+                    <>
+                      <Row title="Device notifications"
+                        hint="Show them in the notification bar on this phone or computer, in the browser or the installed app, even when it's closed.">
+                        <Switch on={deviceOn} disabled={!canToggle || push.busy} label="Device notifications on this device"
+                          onChange={(v) => (v ? push.on() : push.off())} />
+                      </Row>
+                      <Row title="Also while I'm using the app" hint="On: they show every time, even while you're looking at the app. Off: just a pop-up inside the app while it's open.">
+                        <Switch on={whileOpen} disabled={!deviceOn} label="Also while I'm using the app"
+                          onChange={(v) => { setWhileOpen(v); saveWhileOpen(v); }} />
+                      </Row>
+                      <Row title="Alarm sound"
+                        hint="Task alarms ring with an alarm-clock sound and vibration until you snooze or stop them. Off: they still pop up, silently.">
+                        {alarmSound && (
+                          <button type="button" className="btn ns-try" onClick={() => setTrying((v) => !v)} aria-pressed={trying}>
+                            {trying ? 'Stop' : 'Try it'}
+                          </button>
+                        )}
+                        <Switch on={alarmSound} label="Alarm sound on this device" onChange={(v) => { setAlarmSound(v); if (!v) setTrying(false); }} />
+                      </Row>
+                    </>
+                  )}
+                </div>
+                <p className="nsx-foot">{s.desc}</p>
+              </section>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
