@@ -109,7 +109,7 @@ function Row({ n, entry, actions, confirming, setConfirm }) {
   const by = shownName(t.createdByName, t.createdBy) || 'Someone';
   const late = isOverdue(t);
   const status = t.done ? 'done' : late ? 'late' : 'open';
-  const statusLabel = { done: 'Done', late: 'Overdue', open: 'Open' }[status];
+  const statusLabel = { done: 'Done', late: 'Not met', open: 'Open' }[status];
   const id = `${l.id}/${t.id}`;
   return (
     <li className={t.done ? 'ds-tr done' : 'ds-tr'}>

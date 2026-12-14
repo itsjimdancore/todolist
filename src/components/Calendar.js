@@ -657,7 +657,7 @@ function Chip({ entry, today, ...props }) {
   const by = shownName(t.createdByName, t.createdBy) || 'Someone';
   return (
     <button type="button" className={['chip', t.done && 'done', isRanged(t) && 'ranged', late && 'late', canWrite(l.role) && 'can-drag'].filter(Boolean).join(' ')}
-      title={`${t.start ? `${timeRange(t.start, t.mins)} · ` : ''}${t.text} · ${l.title}${late ? ' · overdue' : ''}`} {...props}>
+      title={`${t.start ? `${timeRange(t.start, t.mins)} · ` : ''}${t.text} · ${l.title}${late ? ' · not met' : ''}`} {...props}>
       {t.done ? (
         <svg className="chip-ok" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-label="Done"><path d="M20 6 9 17l-5-5" /></svg>
       ) : (

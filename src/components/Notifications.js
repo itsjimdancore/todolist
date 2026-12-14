@@ -9,7 +9,7 @@ import { friendlyError } from '@/lib/firebase';
 import { canComment, roleLabel } from '@/lib/permissions';
 import { ACT, NOTE_ACT, didText, firstName, isComment, notifyCopy, noteDid, who } from '@/lib/activityText';
 import { AWAY_EVERY_MS, AWAY_MS, awayForExact, backShownRecently, lastActiveAt } from '@/lib/useAwayNotices';
-import { Avatar, colorFor, shownName, toDate } from '@/lib/people';
+import { Avatar, colorFor, displayName, shownName, toDate } from '@/lib/people';
 import { useToast } from './Toast';
 import { PushPrompt } from './DevicePush';
 import NotifySettings from './NotifySettings';
@@ -37,7 +37,7 @@ const stopKey = (listId, t) => `stop:${listId}/${t.id}:${t.due}`;
 // device agrees.
 // ---------------------------------------------------------------------------
 export function useNotifications({ invites, activity = [], log = [], me = null, user = null, lists, tasksByList, uid, openListId = null,
-  partnerLog = [], partner = null, partnerAdded = null, partnerAway = null, noteLog = [], onMessage = null }) {
+  partnerLog = [], partner = null, partnerAdded = null, partnerAway = null, partnerBacks = [], noteLog = [], onMessage = null }) {
   const toast = useToast();
   const [prefs, setPrefs] = useState(null);
   useEffect(() => watchNotifyPrefs(uid, setPrefs), [uid]);
@@ -141,6 +141,18 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       }
     }
 
+    // my partner came back, as this device saw it: only when the server's notice for it isn't here
+    if (prefs?.partnerBack !== false) {
+      const served = activity.filter((a) => a.kind === 'partner-back').map((a) => ({ email: (a.fromEmail || '').toLowerCase(), at: toDate(a.createdAt).getTime() }));
+      for (const b of partnerBacks) {
+        const email = (b.from.email || '').toLowerCase();
+        const id = `back:${email}:${b.at}`;
+        if (gone.has(id) || served.some((s) => s.email === email && Math.abs(s.at - b.at) < 15 * 60 * 1000)) continue;
+        out.push({ id, kind: 'partner-back', read: read.has(id), at: new Date(b.at), listId: '', listTitle: '', gone: false,
+          text: '', detail: String(b.gap), from: b.from });
+      }
+    }
+
     // what the other person did in our notebooks (my own goes in the notebooks' Recent activity, not here)
     if (prefs?.notebooks !== false) {
       const myEmail = (user?.email || '').toLowerCase();
@@ -182,7 +194,7 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       }
     }
     return out.sort((a, b) => b.at - a.at);
-  }, [invites, activity, log, me, lists, tasksByList, local, today, partnerAdded, partnerAway, noteLog, prefs, user, noteSince]);
+  }, [invites, activity, log, me, lists, tasksByList, local, today, partnerAdded, partnerAway, partnerBacks, noteLog, prefs, user, noteSince]);
 
   // my partner's activity, read-only (it's theirs to mark or remove)
   const partnerItems = useMemo(() => {
@@ -275,8 +287,8 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       localStorage.setItem(key, today);
     } catch {}
     toast({
-      title: `${overdueNow} task${overdueNow > 1 ? 's are' : ' is'} overdue`,
-      description: 'Open the bell to see them, or stop the reminder for any of them.',
+      title: `${overdueNow} task${overdueNow > 1 ? 's' : ''} not met`,
+      description: 'They are in Not met on My List, and in the bell. Tick one off once it is met.',
       kind: 'info',
     });
   }, [lists, overdueNow, uid, today, toast]);
@@ -314,7 +326,7 @@ const KIND = {
   'partner-away': { label: 'Partner away', cta: 'Message' },
   note: { label: 'Notebooks', cta: 'Open notebooks' },
   due: { label: 'Due today', cta: 'Open task' },
-  overdue: { label: 'Overdue', cta: 'Open task' },
+  overdue: { label: 'Not met', cta: 'Open task' },
 };
 
 const isUpdate = (n) => (!!ACT[n.kind] && !isComment(n)) || n.kind === 'note';
@@ -358,7 +370,7 @@ function Headline({ n }) {
     return <><b>“{n.task.text}”</b> is due today{n.task.start ? ` at ${time12(n.task.start)}` : ''}</>;
   }
   const days = Math.round((fromKey(todayKey()) - fromKey(n.task.due)) / 86_400_000);
-  return <><b>“{n.task.text}”</b> is overdue by {days} day{days > 1 ? 's' : ''}</>;
+  return <><b>“{n.task.text}”</b> wasn&apos;t met: it was due {days} day{days > 1 ? 's' : ''} ago</>;
 }
 
 function KindIcon({ n, size = 36 }) {
@@ -411,13 +423,17 @@ const ago = (d) => {
 };
 const fullTime = (d) => d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-// Today / Yesterday / This week / Earlier
-function groupByDay(items) {
+// Today / Yesterday / This week / Earlier (exact: Today / Yesterday / Fri 12 Dec / Tue 3 Dec 2025)
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function groupByDay(items, exact = false) {
   const t = todayKey();
   const label = (d) => {
-    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const k = dayKey(d);
     if (k >= t) return 'Today';
     if (k === addDays(t, -1)) return 'Yesterday';
+    if (exact) {
+      return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+    }
     if (k > addDays(t, -7)) return 'This week';
     return 'Earlier';
   };
@@ -652,15 +668,100 @@ function Empty({ unreadOnly, filtered, compact }) {
 // ---------------------------------------------------------------------------
 // The full Notifications page
 // ---------------------------------------------------------------------------
+// short: the label on phones, where the tabs scroll sideways
 const FILTERS = {
-  all: { label: 'All', test: () => true },
-  unread: { label: 'Unread', test: (n) => !n.read },
-  share: { label: 'Shared with you', test: (n) => n.kind === 'share' || n.kind === 'partner-add' },
-  updates: { label: 'Updates', test: isUpdate },
-  comments: { label: 'Comments', test: isComment },
-  reminders: { label: 'Reminders', test: (n) => REMINDER.has(n.kind) },
-  mine: { label: 'My activity', test: (n) => !!n.self },
+  all: { label: 'All', short: 'All', test: () => true },
+  unread: { label: 'Unread', short: 'Unread', test: (n) => !n.read },
+  share: { label: 'Shared with you', short: 'Shared', test: (n) => n.kind === 'share' || n.kind === 'partner-add' },
+  updates: { label: 'Updates', short: 'Updates', test: isUpdate },
+  comments: { label: 'Comments', short: 'Comments', test: isComment },
+  reminders: { label: 'Reminders', short: 'Reminders', test: (n) => REMINDER.has(n.kind) },
+  mine: { label: 'My activity', short: 'Mine', test: (n) => !!n.self },
 };
+
+// ---- the date filter: a quick range, one day, or one month
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function inWhen(w, d) {
+  if (!w) return true;
+  const k = dayKey(d);
+  const t = todayKey();
+  if (w.kind === 'today') return k === t;
+  if (w.kind === 'yesterday') return k === addDays(t, -1);
+  if (w.kind === 'week') return k > addDays(t, -7);
+  if (w.kind === 'day') return k === w.key;
+  return d.getFullYear() === w.y && d.getMonth() === w.m;
+}
+function whenLabel(w) {
+  if (w.kind === 'today') return 'Today';
+  if (w.kind === 'yesterday') return 'Yesterday';
+  if (w.kind === 'week') return 'Last 7 days';
+  if (w.kind === 'day') return fromKey(w.key).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return `${MONTHS[w.m]} ${w.y}`;
+}
+const IconCalendar = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+);
+
+// "Any date" ▾: Today / Yesterday / Last 7 days, a day from a calendar, or a month and year.
+// A drop-down on wide screens, a sheet from the bottom on phones.
+function DateFilter({ value, onChange, years }) {
+  const [open, setOpen] = useState(false);
+  const now = new Date();
+  const [m, setM] = useState(value?.kind === 'month' ? value.m : now.getMonth());
+  const [y, setY] = useState(value?.kind === 'month' ? value.y : now.getFullYear());
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const pick = (w) => { onChange(w); setOpen(false); };
+  const same = (k) => value?.kind === k;
+  return (
+    <div className="ntx-date" ref={box}>
+      <button type="button" className={value ? 'ntx-ic ntx-date-b on' : 'ntx-ic ntx-date-b'} onClick={() => setOpen((o) => !o)}
+        aria-expanded={open} aria-haspopup="dialog" title="Filter by date" aria-label={value ? `Date: ${whenLabel(value)}` : 'Filter by date'}>
+        <IconCalendar /><span>{value ? whenLabel(value) : 'Any date'}</span>
+      </button>
+      {open && (
+        <>
+          <div className="ntx-pop-scrim" aria-hidden="true" onClick={() => setOpen(false)} />
+          <div className="ntx-pop" role="dialog" aria-label="Filter by date">
+            <div className="ntx-pop-h">
+              <b>Filter by date</b>
+              {value && <button type="button" className="link small" onClick={() => pick(null)}>Clear</button>}
+            </div>
+            <div className="ntx-quick">
+              {[['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days']].map(([k, l]) => (
+                <button key={k} type="button" className={same(k) ? 'on' : ''} aria-pressed={same(k)} onClick={() => pick({ kind: k })}>{l}</button>
+              ))}
+            </div>
+            <label className="ntx-field">
+              <span>On a day</span>
+              <input type="date" max={todayKey()} value={same('day') ? value.key : ''}
+                onChange={(e) => e.target.value && pick({ kind: 'day', key: e.target.value })} />
+            </label>
+            <div className="ntx-field">
+              <span id="ntx-month-l">In a month</span>
+              <div className="ntx-month" role="group" aria-labelledby="ntx-month-l">
+                <select value={m} onChange={(e) => setM(Number(e.target.value))} aria-label="Month">
+                  {MONTHS.map((name, i) => <option key={name} value={i}>{name}</option>)}
+                </select>
+                <select value={y} onChange={(e) => setY(Number(e.target.value))} aria-label="Year">
+                  {years.map((yr) => <option key={yr} value={yr}>{yr}</option>)}
+                </select>
+                <button type="button" className="btn primary" onClick={() => pick({ kind: 'month', y, m })}>Show</button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 // An inbox with a reading pane, like a SaaS product's notifications:
 //  · wide screens: the list on the left, the chosen notification in full on the right (its details, what to do
@@ -694,19 +795,33 @@ export function NotificationsPage({ api, user, onOpen, onSettings = null }) {
   const [settings, setSettings] = useState(false);
   const [picked, setPicked] = useState(null); // the chosen notification's id
   const [reading, setReading] = useState(false); // narrow screens: the reading pane is open over the list
+  const [when, setWhen] = useState(null); // the date filter (null: any date)
   const wide = useWide();
+  const tabsRef = useRef(null);
   const listRef = useRef(null);
   const { items, unread, partnerItems = [], partner } = api;
   const q = query.trim().toLowerCase();
   const text = (n) => `${n.listTitle || ''} ${n.task?.text || ''} ${n.text || ''} ${n.detail || ''} ${n.book || ''} ${n.page || ''} ${n.from?.displayName || ''} ${n.from?.email || ''}`.toLowerCase();
-  // with a partner: a tab of everything they did (their own activity, read-only)
+  // with a partner: a tab of everything they did (their own activity, read-only), by the name I saved them as
+  const pName = partner ? partner.nick || displayName(partner).split(/[\s@]/)[0] : '';
   const filters = partner
-    ? { ...FILTERS, partner: { label: `${(partner.displayName || partner.email).split(/[\s@]/)[0]}'s activity`, test: () => true } }
+    ? { ...FILTERS, partner: { label: `${pName}'s activity`, short: pName, test: () => true } }
     : FILTERS;
   const tab = filters[filter] ? filter : 'all';
-  const source = tab === 'partner' ? partnerItems : items;
+  const dated = (list) => (when ? list.filter((n) => inWhen(when, n.at)) : list);
+  const mineDated = dated(items);
+  const theirsDated = dated(partnerItems);
+  const source = tab === 'partner' ? theirsDated : mineDated;
   const shown = source.filter((n) => filters[tab].test(n) && (!q || text(n).includes(q)));
-  const count = (k) => (k === 'partner' ? partnerItems.length : items.filter(filters[k].test).length);
+  const count = (k) => (k === 'partner' ? theirsDated.length : mineDated.filter(filters[k].test).length);
+  // the years the date filter offers: from the oldest notification to this one
+  const thisYear = new Date().getFullYear();
+  const oldest = [...items, ...partnerItems].reduce((min, n) => Math.min(min, n.at.getFullYear()), thisYear);
+  const years = Array.from({ length: thisYear - oldest + 1 }, (_, i) => thisYear - i);
+  // phones: the chosen tab scrolls into view
+  useEffect(() => {
+    tabsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
   const openSettings = () => (onSettings ? onSettings() : setSettings(true));
 
   // the one in the reading pane: the chosen one (even once it leaves "Unread" for being read), else the first
@@ -757,31 +872,41 @@ export function NotificationsPage({ api, user, onOpen, onSettings = null }) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search notifications" />
           </label>
-          <button className="ntx-ic" type="button" onClick={openSettings} title="Notification settings" aria-label="Notification settings">
+          <DateFilter value={when} onChange={(w) => { setWhen(w); setPicked(null); }} years={years} />
+          <button className="ntx-ic ntx-set" type="button" onClick={openSettings} title="Notification settings" aria-label="Notification settings">
             <IconSettings /><span>Settings</span>
           </button>
-          <button className="ntx-ic" type="button" onClick={api.markAllRead} disabled={!unread} title="Mark all as read" aria-label="Mark all as read">
+          <button className="ntx-ic ntx-all" type="button" onClick={api.markAllRead} disabled={!unread} title="Mark all as read" aria-label="Mark all as read">
             <IconReadAll /><span>Mark all as read</span>
           </button>
         </div>
       </header>
 
-      <nav className="ntx-tabs" role="tablist" aria-label="Filter notifications">
+      <nav className="ntx-tabs" role="tablist" aria-label="Filter notifications" ref={tabsRef}>
         {Object.entries(filters).map(([k, f]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setFilter(k); setPicked(null); }}>
-            {f.label}{count(k) > 0 && <span>{count(k)}</span>}
+            <em className="ntx-tl">{f.label}</em><em className="ntx-ts" aria-hidden="true">{f.short}</em>{count(k) > 0 && <span>{count(k)}</span>}
           </button>
         ))}
       </nav>
+      {when && (
+        <div className="ntx-when">
+          <span>Showing <b>{whenLabel(when)}</b></span>
+          <button type="button" onClick={() => setWhen(null)} aria-label="Clear the date filter">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            Clear
+          </button>
+        </div>
+      )}
 
       <div className="page-body ntx-body">
         <div className="ntx-panel">
           <div className="ntx-list" ref={listRef} onKeyDown={onListKey}>
             <UpdateCard />
             {shown.length === 0 ? (
-              <Empty unreadOnly={tab === 'unread' && !q} filtered={tab !== 'all' || !!q} />
+              <Empty unreadOnly={tab === 'unread' && !q && !when} filtered={tab !== 'all' || !!q || !!when} />
             ) : (
-              groupByDay(shown).map((g) => (
+              groupByDay(shown, true).map((g) => (
                 <section key={g.label} className="ntx-group" aria-label={g.label}>
                   <h2 className="ntx-g">{g.label}</h2>
                   <ul>

@@ -17,6 +17,11 @@ export const BACK_MS = 30 * 60 * 1000; // away at least this long, then opening 
 // "Sam is back" shows here the moment their card says they've opened the app; the server's notice for the bell
 // (api/presence) can arrive a moment later and should then not pop up a second time.
 const backKey = (email) => `away-notice:back-at:${email}`;
+// the returns this device saw, newest first (for the bell and the Notifications page): [{ at, gap }]
+const backsKey = (email) => `away-notice:backs:${email}`;
+function readBacks(email) {
+  try { const v = JSON.parse(localStorage.getItem(backsKey(email))); return Array.isArray(v) ? v : []; } catch { return []; }
+}
 export function backShownRecently(email) {
   try { return Date.now() - Number(localStorage.getItem(backKey(email)) || 0) < 15 * 60 * 1000; } catch { return false; }
 }
@@ -144,7 +149,9 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
 
   // ---- my partner is back: their card goes from away (left, or not heard from) to here, after 30 minutes or more.
   //      A pop-up straight away, with a button to message them (Notification settings › My partner is back).
+  const [backs, setBacks] = useState([]);
   useEffect(() => {
+    setBacks(partnerEmail ? readBacks(partnerEmail) : []);
     if (!partnerEmail) return undefined;
     let prev = null; // { here, last } from the card before
     let prefs = null;
@@ -161,6 +168,9 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
       if (shownAlready(`back:${partnerEmail}`, before.last)) return;
       markShown(`back:${partnerEmail}`, before.last);
       try { localStorage.setItem(backKey(partnerEmail), String(now)); } catch { /* not kept */ }
+      const list = [{ at: now, gap }, ...readBacks(partnerEmail)].slice(0, 10);
+      try { localStorage.setItem(backsKey(partnerEmail), JSON.stringify(list)); } catch { /* not kept */ }
+      setBacks(list);
       const { partnerName: name, onMessage: message } = names.current;
       const who = (name || partnerEmail.split('@')[0]).split(' ')[0];
       const title = `${who} is back`;
@@ -173,5 +183,5 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
     });
     return () => { stop(); stopPrefs(); };
   }, [partnerEmail, toast, user.uid]);
-  return away;
+  return { away, backs };
 }

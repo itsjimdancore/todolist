@@ -50,7 +50,7 @@ const TASK_SAYS = {
 
 // ---- when an open task is due: its group
 const GROUPS = [
-  { id: 'late', label: 'Overdue' }, { id: 'today', label: 'Today' }, { id: 'tomorrow', label: 'Tomorrow' },
+  { id: 'late', label: 'Not met' }, { id: 'today', label: 'Today' }, { id: 'tomorrow', label: 'Tomorrow' },
   { id: 'week', label: 'This week' }, { id: 'later', label: 'Later' }, { id: 'none', label: 'Someday' },
 ];
 function groupOf(t) {
@@ -117,7 +117,7 @@ function TaskTile({ c, uid, name, onToggle, onOpen }) {
           <span className="stt-list"><i aria-hidden="true" />{c.list?.title || 'Shared list'}</span>
           {(when || t.done) && (
             <span className={`stt-when${late ? ' late' : ''}`}><I name={t.done ? 'check' : 'clock'} size={12} />
-              {late ? `Overdue · ${when}` : t.done ? `Done${when ? ` ${when.toLowerCase()}` : ''}` : when}
+              {late ? `Not met · ${when}` : t.done ? `Done${when ? ` ${when.toLowerCase()}` : ''}` : when}
             </span>
           )}
           <span className="stt-by" title={t.done ? `Done by ${by}` : `Last changed by ${by}`}><b aria-hidden="true">{by.charAt(0).toUpperCase()}</b>{by}</span>
@@ -148,7 +148,7 @@ function Home({ page, go, toChat, me, name, uid, tasks, loading, shares, onToggl
   const stats = [
     { id: 'open', label: 'Open', n: open.length, go: 'todo' },
     { id: 'today', label: 'Due today', n: open.filter((c) => !isOverdue(c.task) && c.task.due && c.task.due <= today).length, go: 'todo' },
-    { id: 'late', label: 'Overdue', n: open.filter((c) => isOverdue(c.task)).length, go: 'todo' },
+    { id: 'late', label: 'Not met', n: open.filter((c) => isOverdue(c.task)).length, go: 'todo' },
     { id: 'done', label: 'Done this week', n: done.filter((c) => ms(c.task.updatedAt) >= weekAgo).length, go: 'done' },
   ];
 
@@ -425,7 +425,7 @@ function TaskPage({ page, go, back, toChat, byList, lists, user, uid, name, onOp
   const late = isOverdue(t);
   const by = t.updatedBy === uid ? 'you' : firstOf(t.updatedByName || name);
   const status = t.done ? { cls: 'done', label: 'Done', sub: `Ticked off by ${by}${t.updatedAt ? ` · ${visitLabel(toDate(t.updatedAt)).toLowerCase()}` : ''}` }
-    : late ? { cls: 'late', label: 'Overdue', sub: `Was due ${dueOf(t).toLowerCase()}` }
+    : late ? { cls: 'late', label: 'Not met', sub: `Was due ${dueOf(t).toLowerCase()}` }
       : { cls: 'open', label: 'Open', sub: dueOf(t) ? `Due ${dueOf(t).toLowerCase()}` : 'No date yet' };
   return (
     <div className="stt stt-task" style={{ '--lc': color }}>

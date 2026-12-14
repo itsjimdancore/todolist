@@ -52,6 +52,7 @@ import { pausePush, refreshPush } from '@/lib/push';
 import { Avatar, colorFor, displayName, nickOf, setNickname, toDate } from '@/lib/people';
 import Board from './Board';
 import Unplaced from './Unplaced';
+import NotMet from './NotMet';
 import Chat, { NotebooksPage } from './Chat';
 import { useChat } from '@/lib/useChat';
 import { useAlarms } from '@/lib/useAlarms';
@@ -175,14 +176,21 @@ function WorkspaceInner({ user }) {
       // going online or offline always saves; staying online saves at most every 5 minutes
       if (!force && online === wasOnline && Date.now() - last < 5 * 60 * 1000 - 1000) return;
       // coming (back) into the app: after a while away, my partner hears "… is back" (/api/presence decides)
-      if (online && wasOnline !== true) {
-        if (leftAt) sendBack(leftAt);
-        else previousVisit(user).then(sendBack).catch(() => {});
-      }
+      // Opening the app: read when I was last here BEFORE saying I'm here now, or the read can already see
+      // "now" and my partner would never hear I'm back.
+      const first = online && wasOnline !== true && !leftAt;
+      if (online && wasOnline !== true && leftAt) sendBack(leftAt);
       last = Date.now();
       wasOnline = online;
       if (online) readyToLeave(); // a fresh token, ready for when I leave
       else { leftAt = new Date(); sendLeft(); }
+      if (first) {
+        previousVisit(user).catch(() => null).then((at) => {
+          sendBack(at);
+          if (wasOnline) savePresence(user, true).catch(() => {});
+        });
+        return;
+      }
       savePresence(user, online).catch(() => {});
     };
     const onVis = () => {
@@ -325,9 +333,13 @@ function WorkspaceInner({ user }) {
     onMessage: () => { setView('chat'); setMenuOpen(false); },
   });
   // ...and the same, every 6 hours, in the bell and on the Notifications page
-  const partnerAway = useMemo(() => (awayNow
-    ? { ...awayNow, from: { email: awayNow.email, displayName: partner?.email === awayNow.email ? nickName || displayName(partnerPerson) : awayName } }
-    : null), [awayNow, awayName, partner, partnerPerson, nickName]);
+  const partnerAway = useMemo(() => (awayNow.away
+    ? { ...awayNow.away, from: { email: awayNow.away.email, displayName: partner?.email === awayNow.away.email ? nickName || displayName(partnerPerson) : awayName } }
+    : null), [awayNow.away, awayName, partner, partnerPerson, nickName]);
+  // ...and each time this device saw them come back, for the bell (in case the server's notice didn't come)
+  const partnerBacks = useMemo(() => (awayEmail ? awayNow.backs.map((b) => ({
+    ...b, from: { email: awayEmail, displayName: partner?.email === awayEmail ? nickName || displayName(partnerPerson) : awayName },
+  })) : []), [awayNow.backs, awayEmail, awayName, partner, partnerPerson, nickName]);
   // what the other person did in our notebooks, for the bell
   const noteChatId = chatApi.chatId;
   const [noteLog, setNoteLog] = useState([]);
@@ -595,7 +607,7 @@ function WorkspaceInner({ user }) {
   const dueNow = dueNowCount(taskEntries(unplaced ? [...openLists, unplaced] : openLists, allTasks));
   // Shares + due / overdue reminders, for the bell and the Notifications page
   const notif = useNotifications({ invites, activity, log, me, user, lists, tasksByList: allTasks, uid: user.uid, openListId: view === 'list' ? activeId : null,
-    partnerLog, partner: partnerPerson, partnerAway, noteLog, onMessage: () => { setView('chat'); setMenuOpen(false); },
+    partnerLog, partner: partnerPerson && { ...partnerPerson, nick: nickName }, partnerAway, partnerBacks, noteLog, onMessage: () => { setView('chat'); setMenuOpen(false); },
     partnerAdded: partner ? { ...partnerPerson, uid: partner.uid, at: partner.at, both: partnerApi.both } : null });
   const showNotifications = () => { setView('notifications'); setMenuOpen(false); };
   const showNotifySettings = () => { setView('notify-settings'); setMenuOpen(false); };
@@ -676,8 +688,8 @@ function WorkspaceInner({ user }) {
                 onClick={() => { setView('calendar'); setMenuOpen(false); }}>
                 <Icon name="calendar" /><span className="lbl">Calendar</span>
                 {dueNow > 0 && (
-                  <span className="due-badge" title={`${dueNow} task${dueNow > 1 ? 's' : ''} due today or overdue`}
-                    aria-label={`${dueNow} due today or overdue`}>{dueNow}</span>
+                  <span className="due-badge" title={`${dueNow} task${dueNow > 1 ? 's' : ''} due today or not met`}
+                    aria-label={`${dueNow} due today or not met`}>{dueNow}</span>
                 )}
               </button>
               <button type="button" className={view === 'letters' ? 'nav-i on' : 'nav-i'} title="Love letters"
@@ -782,7 +794,12 @@ function WorkspaceInner({ user }) {
         ) : view === 'board' ? (
           <Board lists={arranged} tasksByList={allTasks} favorites={favorites} actions={actions} onOpen={pick} onNew={() => setCreating('list')}
             onReorder={onReorder} user={user}
-            top={<Unplaced list={unplaced} tasks={unplaced && allTasks[unplaced.id]} lists={openLists} user={user} />} />
+            top={(
+              <>
+                <NotMet lists={lists} tasksByList={allTasks} user={user} onOpen={(id) => pick(id)} unplacedId={unplaced?.id} />
+                <Unplaced list={unplaced} tasks={unplaced && allTasks[unplaced.id]} lists={openLists} user={user} />
+              </>
+            )} />
         ) : active?.kind === 'letter' ? (
           <LetterView key={active.id} list={active} role={active.role} user={user} contacts={contacts} back={back}
             focusComments={focusComments?.id === active.id ? focusComments.at : null}

@@ -2006,7 +2006,7 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
    One panel, hairline dividers, underline tabs; the only flourish is the reading pane's serif headline.
    Wide screens: list (left) and reading pane (right) scroll on their own inside the panel.
    Narrower: the list is the page; the reading pane slides in over it. */
-.main > .ntx { --page-max: 1240px; gap: 0; }
+.main > .ntx { --page-max: 100000px; gap: 0; } /* the whole width of the page area */
 .ntx-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 18px; }
 .ntx-title { min-width: 0; }
 .ntx-title h1 { font-size: 30px; line-height: 1.15; }
@@ -2061,7 +2061,7 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
 .ntx-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 
 /* the reading pane */
-.ntx-art { display: flex; flex-direction: column; gap: 18px; max-width: 640px; }
+.ntx-art { display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
 .ntx-art-h { display: flex; align-items: center; gap: 14px; }
 .ntx-art-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ntx-art-who > b { font-size: 15.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2085,14 +2085,17 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
 /* wide screens: two panes side by side in one panel */
 @media (min-width: 1100px) {
   .ntx-body { overflow: hidden; scrollbar-gutter: auto; }
-  .ntx-panel { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
-    border: 1px solid var(--line); border-radius: 14px; background: transparent; overflow: hidden; }
+  .ntx-panel { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(360px, 32%) minmax(0, 1fr);
+    background: transparent; overflow: hidden; }
   .ntx-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-right: 1px solid var(--line); padding-bottom: 8px; }
   .ntx-g { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+  /* no box around it: the list lines up with the title, rows get soft rounded highlights */
+  .ntx-list { margin-left: -16px; padding-right: 16px; }
+  .ntx-row { border-radius: 10px; }
   .ntx-row.on { background: var(--accent-soft); }
-  .ntx-row.on::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .ntx-row.on::after { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
   .ntx-group li:has(.ntx-row.on) + li .ntx-row::before { border-color: transparent; }
-  .ntx-read { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 36px 44px 48px; }
+  .ntx-read { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 28px 0 48px 48px; }
   .ntx-back { display: none; }
 }
 @media (min-width: 1100px) and (max-width: 1280px) { .ntx-search { width: 220px; } }
@@ -2106,7 +2109,7 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
   .ntx-read-empty { display: none; }
   .ntx-back { margin-bottom: 14px; }
   .ntx-art { max-width: 680px; margin: 0 auto; }
-  .ntx-panel { border: 1px solid var(--line); border-radius: 14px; background: transparent; overflow: clip; }
+  .ntx-panel { background: transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .ntx-read, .ntx.reading .ntx-read { transition: none; } }
 
@@ -2120,7 +2123,6 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
   .ntx-ic { grid-row: 1; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 12px; }
   .ntx-ic span { display: none; }
   .ntx-ic + .ntx-ic { margin-left: -2px; }
-  .ntx-head { grid-template-columns: minmax(0, 1fr) auto auto; }
   .ntx-ic svg { color: var(--fg); }
 }
 @media (max-width: 640px) {
@@ -2139,6 +2141,76 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
   .ntx-acts .btn.primary { flex: 1 1 100%; height: 46px; font-size: 15px; }
   .ntx-acts .btn:not(.primary) { flex: 1 1 0; height: 42px; }
 }
+
+/* ---------- Notifications: tab labels, the date filter ---------- */
+.ntx-tabs em { font-style: normal; }
+.ntx-ts { display: none; }
+.ntx-date { position: relative; }
+.ntx-head { position: relative; z-index: 5; } /* its date drop-down over the tabs and list */
+.ntx-ic.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.ntx-ic.on svg { color: var(--accent); }
+.ntx-date-b span { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.ntx-pop-scrim { display: none; }
+.ntx-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 320px; display: flex; flex-direction: column; gap: 16px;
+  padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / .55); animation: ntx-pop .16s ease-out; }
+@keyframes ntx-pop { from { opacity: 0; transform: translateY(-4px); } }
+.ntx-pop-h { display: flex; align-items: center; justify-content: space-between; }
+.ntx-pop-h b { font-size: 15px; }
+.ntx-quick { display: flex; gap: 6px; }
+.ntx-quick button { flex: 1; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--fg);
+  font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ntx-quick button:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.ntx-quick button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ntx-field { display: flex; flex-direction: column; gap: 6px; }
+.ntx-field > span { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.ntx-field input[type=date] { height: 38px; padding: 0 10px; border-radius: 9px; color: var(--fg); color-scheme: dark; font: inherit; font-size: 14px; }
+.ntx-month { display: flex; gap: 6px; }
+.ntx-month select { flex: 1; min-width: 0; height: 38px; padding: 0 8px; border-radius: 9px; color: var(--fg); color-scheme: dark; font: inherit; font-size: 14px; }
+.ntx-month select + select { flex: 0 0 84px; }
+.ntx-month .btn { flex: none; height: 38px; padding: 0 14px; }
+@media (prefers-reduced-motion: reduce) { .ntx-pop { animation: none; } }
+
+/* the active date filter, under the tabs (the button says it too on wide screens) */
+.ntx-when { display: none; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 8px 8px 8px 14px;
+  border-radius: 10px; background: var(--accent-soft); font-size: 13.5px; color: var(--muted); }
+.ntx-when b { color: var(--fg); font-weight: 600; }
+.ntx-when button { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: none; border-radius: 8px;
+  background: transparent; color: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; }
+.ntx-when button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* tablets and phones: date sits beside search, settings and mark-all beside the title */
+@media (max-width: 860px) {
+  .ntx-when { display: flex; }
+  .ntx-head { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .ntx-search { grid-column: 1 / 3; }
+  .ntx-date { grid-row: 2; grid-column: 3; }
+  .ntx-set { grid-row: 1; grid-column: 2; }
+  .ntx-all { grid-row: 1; grid-column: 3; }
+  .ntx-date .ntx-ic { width: 42px; height: 42px; }
+}
+/* phones: short tab labels, a soft fade where the tabs run off the edge, and the date filter as a bottom sheet */
+@media (max-width: 640px) {
+  .ntx-tl { display: none; }
+  .ntx-ts { display: inline; }
+  .ntx-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .ntx-tabs button span { min-width: 18px; padding: 0 5px; font-size: 11px; line-height: 17px; }
+  .ntx-when { margin: 10px 0 2px; }
+  .ntx-pop-scrim { display: block; position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / .5); animation: ntx-fade .18s ease-out; }
+  .ntx-pop { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 71; width: auto; gap: 18px;
+    padding: 10px max(18px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    border: none; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; animation: ntx-sheet .24s cubic-bezier(.2, .8, .2, 1); }
+  .ntx-pop::before { content: ''; align-self: center; width: 38px; height: 4px; border-radius: 4px; background: var(--line); }
+  .ntx-pop-h b { font-size: 17px; }
+  .ntx-quick button { height: 40px; font-size: 14px; }
+  .ntx-field input[type=date], .ntx-month select { height: 44px; font-size: 16px; } /* 16px or iPhone zooms in */
+  .ntx-month { flex-wrap: wrap; }
+  .ntx-month .btn { flex: 1 1 100%; height: 44px; }
+}
+@keyframes ntx-fade { from { opacity: 0; } }
+@keyframes ntx-sheet { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .ntx-pop-scrim, .ntx-pop { animation: none !important; } }
 
 /* ---------- Notification settings, as a page under Notifications ---------- */
 .main > .nsp { --page-max: 760px; }
@@ -2545,6 +2617,33 @@ textarea.letter-body:focus { outline: none; box-shadow: 0 0 0 2px rgb(90 42 10 /
 }
 
 /* ---------- My List: Unplaced tasks (added without a list) ---------- */
+/* ---------- My List: Not met (tasks past their date, gathered from every list; gone when there are none) ---------- */
+.notmet { margin-bottom: 20px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--line)); border-radius: 14px;
+  background: color-mix(in srgb, var(--danger) 6%, transparent); }
+.notmet-h { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.notmet-h h2 { font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.notmet-h h2 .count { background: var(--danger-soft); color: var(--danger); }
+.notmet-h p { margin: 0; font-size: 13px; color: var(--muted); }
+.notmet-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.nm-r { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.nm-r:first-child { border-top: none; }
+.nm-r > input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.nm-r > input:disabled { cursor: not-allowed; }
+.nm-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.nm-t { font-weight: 600; overflow-wrap: anywhere; }
+.nm-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+.nm-l { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; border: none; background: none; color: var(--muted);
+  font: inherit; cursor: pointer; }
+button.nm-l:hover { color: var(--fg); text-decoration: underline; }
+.nm-l i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.nm-today { flex: none; }
+@media (max-width: 640px) {
+  .notmet { padding: 12px 14px; }
+  .nm-r { flex-wrap: wrap; gap: 6px 12px; }
+  .nm-b { flex: 1 1 calc(100% - 40px); }
+  .nm-today { margin-left: 30px; height: 32px; }
+}
+
 .unplaced { margin-bottom: 20px; padding: 14px 16px; border: 1px dashed rgb(240 180 90 / .5); border-radius: 14px;
   background: color-mix(in srgb, var(--p-write) 6%, var(--surface)); }
 .unplaced-h { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; margin-bottom: 10px; }

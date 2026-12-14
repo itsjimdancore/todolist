@@ -63,7 +63,7 @@ export default function DuePicker({ value, onChange, task, canEdit = true, compa
   const set = value || month;
   const cls = ['due', set ? 'set' : 'empty', overdue && 'late', task?.done && 'done', compact && !set && 'icon-only']
     .filter(Boolean).join(' ');
-  const late = overdue ? 'Overdue · ' : '';
+  const late = overdue ? 'Not met · ' : '';
   const label = value ? `${late}${rangeLabel(value, until)}${time ? ` · ${time}` : ''}`
     : month ? `${late}${monthLabel(month).includes('month') ? monthLabel(month) : `During ${monthLabel(month)}`}`
     : compact ? '' : what;

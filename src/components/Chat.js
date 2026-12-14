@@ -854,7 +854,7 @@ function TaskRail({ items, me, uid, name, onToggle, onOpenList, onOpenTask, addT
           <button type="button" className="tk-title" onClick={() => (onOpenTask ? onOpenTask(c.ref) : onOpenList?.(c.ref.listId))} title="Open the task">{t.text}</button>
           <span className="tk-sub">
             {t.done ? `${by} · ${doneWhen(t)}` : (
-              <>{c.list?.title || 'Shared list'} · <span className={late ? 'tr-due late' : due ? 'tr-due' : ''}>{late ? `Overdue · ${due}` : due || 'No date'}</span></>
+              <>{c.list?.title || 'Shared list'} · <span className={late ? 'tr-due late' : due ? 'tr-due' : ''}>{late ? `Not met · ${due}` : due || 'No date'}</span></>
             )}
           </span>
         </div>
