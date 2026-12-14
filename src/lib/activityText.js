@@ -14,6 +14,15 @@ const dueText = (d) => {
 // gone: still shown after the list is gone (that's what it's telling you)
 // mine: how it reads in my own activity, where "your" would be wrong ("You changed amani@…'s access …")
 // noList: not about a list (music), so it reads "<who> <did>" with nothing after it
+// how long someone was away, from a number of milliseconds: "45 minutes", "5 hours", "3 days"
+export function sinceText(ms) {
+  const m = Math.max(1, Math.round(Number(ms) / 60000) || 1);
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'}`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h} hour${h === 1 ? '' : 's'}`;
+  const d = Math.floor(h / 24);
+  return d < 14 ? `${d} days` : d < 60 ? `${Math.floor(d / 7)} weeks` : `${Math.floor(d / 30)} months`;
+}
 const PLAYED = {
   next: (t) => `skipped to ${t}`,
   previous: (t) => `went back to ${t}`,
@@ -62,6 +71,8 @@ export const ACT = {
     did: (n) => (PLAYED[n.detail] || ((t) => `started playing ${t}`))(quote(n.text)),
   },
   'music-stop': { label: 'Player closed', group: 'music', noList: true, did: () => 'closed the music player' },
+  // my partner opened the app again after a while away (written by /api/presence; detail: how long, in ms)
+  'partner-back': { label: 'Back online', group: 'partner', noList: true, did: (n) => `is back on the app after ${sinceText(n.detail)}` },
 };
 
 // What the person did, worded for whose activity it is
@@ -82,8 +93,12 @@ export const NOTIFY_GROUPS = [
   { key: 'music', label: 'Music', hint: 'Songs added, removed or played' },
 ];
 // Notices shown inside the app (not on the device), also on until turned off
+// About my partner: in the app (a pop-up, and in the bell) and on my devices too
+export const PARTNER_NOTICES = [
+  { key: 'partnerBack', label: 'My partner is back', hint: 'When your partner opens the app again after 30 minutes or more away' },
+  { key: 'partnerAway', label: 'My partner has been away', hint: "When your partner hasn't opened the app for more than 48 hours, then every 6 hours while they stay away" },
+];
 export const IN_APP_NOTICES = [
-  { key: 'partnerAway', label: 'My partner has been away', hint: "A notice when your partner hasn't opened the app for more than 48 hours, then every 6 hours while they stay away" },
   { key: 'notebooks', label: 'Notebook activity', hint: 'A page written, added to, made a task or torn out, or a notebook started or thrown away' },
 ];
 
@@ -105,6 +120,7 @@ export function notifyGroup(kind) {
   if (kind.startsWith('task-')) return 'tasks';
   if (kind.startsWith('member-') || kind.startsWith('access-')) return 'members';
   if (kind.startsWith('music-')) return 'music';
+  if (kind === 'partner-back') return 'partnerBack';
   return 'lists';
 }
 // prefs: users/{uid}.notify, e.g. { comments: false }
@@ -140,6 +156,9 @@ export function notifyCopy(n) {
   } else if (kind === 'access-back') {
     title = 'Added back';
     body = `${name} added you back to ${list}`;
+  } else if (kind === 'partner-back') {
+    title = `${name} is back`;
+    body = `Back on the app after ${sinceText(n.detail)}. Say hi!`;
   } else if ((kind === 'comment' || kind === 'comment-edit') && n.text) {
     title = `Comment on ${list}`;
     body = `${name}: ${n.text}`;

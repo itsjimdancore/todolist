@@ -868,42 +868,62 @@ ul.tasks { list-style: none; margin: 0; padding: 0; }
 .m-f { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .sum { font-size: 13px; color: var(--muted); }
 
-/* toasts: cards stacked in the bottom-right corner, newest at the bottom */
+/* toasts: cards stacked in the bottom-right corner, newest at the bottom (phones: a banner at the top, below) */
 .toasts { position: fixed; z-index: 90; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
-  width: min(360px, calc(100vw - 32px)); margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; padding: 12px 10px 12px 14px; border: 1px solid var(--line);
-  border-radius: 12px; background: var(--surface); color: var(--fg); box-shadow: 0 12px 32px rgb(0 0 0 / .45);
-  animation: toast-in .2s cubic-bezier(.2, .8, .2, 1); }
-.toast.leaving { animation: toast-out .18s ease forwards; }
-.toast-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%;
-  background: var(--accent-soft); color: var(--accent); }
-.toast.err .toast-ic { background: var(--danger-soft); color: var(--danger); }
-.toast.info .toast-ic { background: var(--sunk); color: var(--fg); }
+  width: min(380px, calc(100vw - 32px)); margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast { --tone: var(--accent); --tone-soft: var(--accent-soft);
+  position: relative; overflow: hidden; pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 12px;
+  border: 1px solid rgb(255 255 255 / .07); border-radius: 16px; background: rgb(23 33 32 / .92); color: var(--fg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 14px 34px rgb(0 0 0 / .5);
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .22s ease;
+  animation: toast-in .26s cubic-bezier(.2, .9, .25, 1.15); }
+.toast.err { --tone: var(--danger); --tone-soft: var(--danger-soft); }
+.toast.info { --tone: #f0b45b; --tone-soft: rgb(240 180 91 / .15); }
+.toast.leaving { animation: toast-out .2s ease forwards; pointer-events: none; }
+.toast-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--tone-soft); color: var(--tone); }
 .toast-b { flex: 1; min-width: 0; }
-.toast-t { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.toast-d { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
-.toast-a { flex: none; align-self: center; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
-  background: var(--sunk); color: var(--fg); font-size: 13px; font-weight: 600; cursor: pointer; }
-.toast-a:hover { border-color: var(--accent); color: var(--accent); }
-.toast-x { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 6px;
+.toast-t { margin: 0; font-size: 14.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.toast-d { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.toast-a { flex: none; height: 32px; padding: 0 14px; border: none; border-radius: 999px;
+  background: var(--tone-soft); color: var(--tone); font-size: 13px; font-weight: 700; cursor: pointer; }
+.toast-a:hover { filter: brightness(1.15); }
+.toast-a:focus-visible, .toast-x:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.toast-x { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 8px;
   background: transparent; color: var(--muted); cursor: pointer; }
 .toast-x:hover { background: var(--sunk); color: var(--fg); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes toast-out { to { opacity: 0; transform: translateX(24px); } }
-@media (prefers-reduced-motion: reduce) { .toast, .toast.leaving { animation: none; } }
+/* time left: a thin line along the bottom that runs out (stops while paused) */
+.toast-life { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--tone); opacity: .55;
+  transform-origin: left; animation: toast-life var(--life, 5s) linear forwards; }
+.toasts.paused .toast-life { animation-play-state: paused; }
+@keyframes toast-life { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(28px); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast.leaving { animation: none; transition: none; } .toast-life { display: none; } }
 @media (max-width: 560px) {
-  /* phones: 10px from the top (below the notch), against the right edge, 70% of the screen's width; the newest
-     nearest the top, sliding in from the right */
-  .toasts { top: max(10px, env(safe-area-inset-top)); bottom: auto; right: 0; left: auto; width: 70%; flex-direction: column-reverse; }
-  .toast { animation-name: toast-in-top; flex-wrap: wrap; row-gap: 8px; border-right: none; border-radius: 12px 0 0 12px;
-    padding-right: max(10px, env(safe-area-inset-right)); }
-  /* narrower here: a button (Message, Undo) goes under the text, so the text keeps the width */
-  .toast-b { flex-basis: calc(100% - 70px); }
-  .toast-a { order: 3; margin-left: 32px; }
-  .toast.leaving { animation-name: toast-out-top; }
+  /* phones: a banner across the top, below the notch, like the phone's own notifications; the newest on top,
+     at most two. Swipe it up or sideways to dismiss (so no ✕ to aim for; it stays for screen readers). */
+  .toasts { top: max(8px, env(safe-area-inset-top)); bottom: auto;
+    left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto; flex-direction: column-reverse; }
+  .toast:nth-last-child(n + 3) { display: none; }
+  .toast { min-height: 64px; padding: 12px 12px 14px; gap: 12px; border-radius: 20px; touch-action: none; user-select: none;
+    -webkit-user-select: none; animation-name: toast-in-top; box-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 10px 30px rgb(0 0 0 / .55); }
+  .toast-ic { width: 38px; height: 38px; border-radius: 12px; }
+  .toast-t { font-size: 15px; }
+  .toast-d { font-size: 14px; -webkit-line-clamp: 2; }
+  .toast-a { height: 34px; padding: 0 15px; font-size: 14px; }
+  .toast-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .toast-x:focus-visible { position: static; width: 28px; height: 28px; clip-path: none; }
+  .toast.leaving { animation-name: toast-out-up; }
+  .toast.leaving.to-left { animation-name: toast-out-left; }
+  .toast.leaving.to-right { animation-name: toast-out-right; }
 }
-@keyframes toast-in-top { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-@keyframes toast-out-top { to { opacity: 0; transform: translateX(24px); } }
+@keyframes toast-in-top { from { opacity: 0; transform: translateY(-110%) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes toast-out-up { to { opacity: 0; transform: translateY(-120%); } }
+@keyframes toast-out-left { to { opacity: 0; transform: translateX(-110%); } }
+@keyframes toast-out-right { to { opacity: 0; transform: translateX(110%); } }
 @media (prefers-reduced-motion: no-preference) {
   .modal { animation: pop .16s ease-out; }
   @keyframes pop { from { transform: translateY(8px); opacity: .6; } }
@@ -2187,6 +2207,9 @@ textarea.letter-body:focus { outline: none; box-shadow: 0 0 0 2px rgb(90 42 10 /
 .nt-kind.k-note { color: #7fb8a4; }
 .nt-ic.k-away .nt-ic-mini { background: #f0b45b; color: #2a1a04; }
 .nt-kind.k-partner-away { color: #f0b45b; }
+.nt-ic.k-back .av { font-size: 13px !important; }
+.nt-ic.k-back .nt-ic-mini { background: var(--ok); color: #fff; }
+.nt-kind.k-partner-back { color: var(--ok); }
 
 /* Notification settings */
 /* the title and ✕ stay put; only the settings under them scroll */

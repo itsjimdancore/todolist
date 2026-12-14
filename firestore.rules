@@ -193,7 +193,7 @@ service cloud.firestore {
         && request.resource.data.get('reminders', {}).get('gone', []).size() <= 300
         // which kinds of device notifications I want: { share, tasks, comments, members, lists, music, chat } → true/false
         && request.resource.data.get('notify', {}) is map
-        && request.resource.data.get('notify', {}).keys().hasOnly(['share', 'tasks', 'comments', 'members', 'lists', 'music', 'chat', 'partnerAway', 'notebooks'])
+        && request.resource.data.get('notify', {}).keys().hasOnly(['share', 'tasks', 'comments', 'members', 'lists', 'music', 'chat', 'partnerAway', 'notebooks', 'partnerBack'])
         && request.resource.data.get('notify', {}).get('share', true) is bool
         && request.resource.data.get('notify', {}).get('tasks', true) is bool
         && request.resource.data.get('notify', {}).get('comments', true) is bool
@@ -205,6 +205,8 @@ service cloud.firestore {
         && request.resource.data.get('notify', {}).get('partnerAway', true) is bool
         // "Notebook activity" (in the app too)
         && request.resource.data.get('notify', {}).get('notebooks', true) is bool
+        // "My partner is back" (in the app and on devices; /api/presence writes and sends it)
+        && request.resource.data.get('notify', {}).get('partnerBack', true) is bool
         && request.resource.data.get('favorites', []) is list
         && request.resource.data.get('favorites', []).size() <= 500
         && request.resource.data.get('listOrder', []) is list

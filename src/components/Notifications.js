@@ -8,7 +8,7 @@ import { addDays, dueLabel, fromKey, time12, timeRange, todayKey } from '@/lib/d
 import { friendlyError } from '@/lib/firebase';
 import { canComment, roleLabel } from '@/lib/permissions';
 import { ACT, NOTE_ACT, didText, firstName, isComment, notifyCopy, noteDid, who } from '@/lib/activityText';
-import { AWAY_EVERY_MS, AWAY_MS, awayForExact } from '@/lib/useAwayNotices';
+import { AWAY_EVERY_MS, AWAY_MS, awayForExact, lastActiveAt } from '@/lib/useAwayNotices';
 import { Avatar, colorFor, shownName, toDate } from '@/lib/people';
 import { useToast } from './Toast';
 import { PushPrompt } from './DevicePush';
@@ -96,10 +96,12 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       const act = ACT[a.kind];
       const list = byId.get(a.listId);
       // gone (deleted, or I'm no longer on it): only the notifications that say so still show
-      if (!act || (!list && !act.gone)) continue;
+      // (not about a list: "back on the app", which also has its own setting)
+      if (!act || (!list && !act.gone && !act.noList)) continue;
+      if (a.kind === 'partner-back' && prefs?.partnerBack === false) continue;
       out.push({
         id: `act:${a.id}`, kind: a.kind, activityId: a.id, read: !!a.seen, at: toDate(a.createdAt),
-        listId: a.listId, listTitle: list?.title || a.listTitle, role: list?.role, gone: !list,
+        listId: a.listId, listTitle: list?.title || a.listTitle, role: list?.role, gone: !list && !act.noList,
         letter: list ? list.kind === 'letter' : !!a.letter, text: a.text || '', detail: a.detail || '',
         from: { email: a.fromEmail, displayName: shownName(a.fromName, a.fromEmail) },
       });
@@ -325,17 +327,17 @@ function copyOf(n) {
 // where a notification takes me: its list, or a page of its own
 function openFor(n, onOpen) {
   if (n.partnerPage) onOpen(null, { partner: true });
-  else if (n.kind === 'partner-away') onOpen(null, { chat: true });
+  else if (n.kind === 'partner-away' || n.kind === 'partner-back') onOpen(null, { chat: true });
   else if (n.kind === 'note') onOpen(null, { notebooks: true });
   else if (n.music) onOpen(null);
   else if (!n.gone) onOpen(n.listId, { comments: isComment(n) });
 }
 const ctaOf = (n) =>
-  n.music ? 'Open music' : n.gone ? null : isComment(n) ? 'Open comments' : ACT[n.kind] || n.kind === 'share' ? (n.letter ? 'Open letter' : 'Open list') : KIND[n.kind].cta;
+  n.kind === 'partner-back' ? 'Message' : n.music ? 'Open music' : n.gone ? null : isComment(n) ? 'Open comments' : ACT[n.kind] || n.kind === 'share' ? (n.letter ? 'Open letter' : 'Open list') : KIND[n.kind].cta;
 
 function Headline({ n }) {
   if (n.kind === 'partner-away') {
-    return <><b>{n.from.displayName || n.from.email}</b> hasn&apos;t been on the app for {awayForExact(n.away)}. Why not send them a message?</>;
+    return <><b>{n.from.displayName || n.from.email}</b> hasn&apos;t been on the app for {awayForExact(n.away)}. Last active {lastActiveAt(new Date(n.at.getTime() - n.away))}.</>;
   }
   if (n.kind === 'note') return <><b>{n.from.displayName || n.from.email}</b> {noteText(n)}</>;
   if (n.kind === 'partner-add') {
@@ -358,12 +360,14 @@ function Headline({ n }) {
 
 function KindIcon({ n, size = 36 }) {
   if (n.kind === 'share' || n.kind === 'partner-add' || n.kind === 'partner-away' || n.kind === 'note' || ACT[n.kind]) {
-    const k = n.kind === 'share' ? 'share' : n.kind === 'note' ? 'note' : n.kind === 'partner-away' ? 'away' : isComment(n) ? 'comment' : n.music ? 'music' : 'update';
+    const k = n.kind === 'share' ? 'share' : n.kind === 'note' ? 'note' : n.kind === 'partner-away' ? 'away' : n.kind === 'partner-back' ? 'back' : isComment(n) ? 'comment' : n.music ? 'music' : 'update';
     return (
       <span className={`nt-ic k-${k}`} style={{ width: size, height: size }}>
         <Avatar person={n.from} size={size} />
         <span className="nt-ic-mini" aria-hidden="true">
-          {n.kind === 'partner-away' ? (
+          {n.kind === 'partner-back' ? (
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="6" /></svg>
+          ) : n.kind === 'partner-away' ? (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
           ) : n.kind === 'note' ? (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></svg>
@@ -773,7 +777,7 @@ function Details({ n }) {
     );
   }
   if (n.kind === 'partner-away') {
-    return <div className="ntp-d"><span className="ntp-d-extra">last here {fullTime(new Date(n.at.getTime() - n.away))}</span></div>;
+    return <div className="ntp-d"><span className="ntp-d-extra">last active {fullTime(new Date(n.at.getTime() - n.away))}</span></div>;
   }
   if (n.kind === 'partner-add') {
     return <div className="ntp-d"><span className="ntp-d-extra">from {n.from.email}</span><span className="ntp-d-extra">{fullTime(n.at)}</span></div>;

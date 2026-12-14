@@ -17,6 +17,10 @@ import {
   saveLastListId,
   saveListOrder,
   savePresence,
+  readyToLeave,
+  sendLeft,
+  sendBack,
+  previousVisit,
   saveProfile,
   setFavorite,
   watchFavorites,
@@ -157,17 +161,34 @@ function WorkspaceInner({ user }) {
   // ---- "last active" for the people I share with: on opening the app, on coming back to it, every 5 minutes
   //      while it's on screen, and once more when I leave it (switch tab, close it, lock the phone), so the time
   //      people see is when I actually stopped. Signing out saves it too (onSignOut).
+  //      Leaving goes by /api/presence too (sendLeft), which still arrives when the phone freezes or closes the app
+  //      straight away, so "last active" is the moment I really left, not my last 5-minute check-in.
   useEffect(() => {
     let last = 0;
     let wasOnline = null;
-    const save = (online) => {
+    let again = null;
+    let leftAt = null; // when this app last went off screen
+    const save = (online, force = false) => {
       // going online or offline always saves; staying online saves at most every 5 minutes
-      if (online === wasOnline && Date.now() - last < 5 * 60 * 1000 - 1000) return;
+      if (!force && online === wasOnline && Date.now() - last < 5 * 60 * 1000 - 1000) return;
+      // coming (back) into the app: after a while away, my partner hears "… is back" (/api/presence decides)
+      if (online && wasOnline !== true) {
+        if (leftAt) sendBack(leftAt);
+        else previousVisit(user).then(sendBack).catch(() => {});
+      }
       last = Date.now();
       wasOnline = online;
+      if (online) readyToLeave(); // a fresh token, ready for when I leave
+      else { leftAt = new Date(); sendLeft(); }
       savePresence(user, online).catch(() => {});
     };
-    const onVis = () => save(document.visibilityState === 'visible');
+    const onVis = () => {
+      const online = document.visibilityState === 'visible';
+      save(online);
+      // back quickly: a late "I've left" could land after this, so say I'm here once more in a moment
+      clearTimeout(again);
+      if (online) again = setTimeout(() => document.visibilityState === 'visible' && save(true, true), 4000);
+    };
     const onLeave = () => save(false);
     onVis();
     const every = setInterval(() => document.visibilityState === 'visible' && save(true), 5 * 60 * 1000);
@@ -175,6 +196,7 @@ function WorkspaceInner({ user }) {
     window.addEventListener('pagehide', onLeave);
     return () => {
       clearInterval(every);
+      clearTimeout(again);
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', onLeave);
     };

@@ -140,3 +140,41 @@ export async function deliver(a, items, origin, senderEmail) {
   }
   return sent;
 }
+
+// ---- my partner: "back on the app" (/api/presence) and "hasn't been on the app" (/api/away-check) ----
+// Everyone linked to `email` as partners, either way round: the one they added, and anyone who added them.
+export async function partnersOf(a, email) {
+  const out = new Set();
+  const [mine, theirs] = await Promise.all([
+    a.db.collection('partners').where('email', '==', email).get().catch(() => null),
+    a.db.collection('partners').where('partnerEmail', '==', email).get().catch(() => null),
+  ]);
+  mine?.docs.forEach((d) => d.data().partnerEmail && out.add(d.data().partnerEmail));
+  theirs?.docs.forEach((d) => d.data().email && out.add(d.data().email));
+  out.delete(email);
+  return [...out];
+}
+// Their Notification settings (users/{uid}.notify), found through any of their accounts' docs; {} if none
+export async function prefsOfEmail(a, email) {
+  const p = await a.db.collection('partners').where('email', '==', email).limit(1).get().catch(() => null);
+  let uid = p?.docs[0]?.id;
+  if (!uid) {
+    const t = await a.db.collection('pushTokens').where('email', '==', email).limit(1).get().catch(() => null);
+    uid = t?.docs[0]?.data().uid;
+  }
+  if (!uid) return {};
+  return a.db.collection('users').doc(uid).get().then((s) => s.data()?.notify || {}).catch(() => ({}));
+}
+// To `to`'s devices, if their setting `key` (partnerBack, partnerAway) is on. data: { title, body, link, tag }
+export async function deliverPartner(a, to, key, data) {
+  const tokens = await a.db.collection('pushTokens').where('email', '==', to).get().catch(() => null);
+  if (!tokens || tokens.empty) return 0;
+  const prefs = new Map();
+  const wanted = [];
+  for (const t of tokens.docs) {
+    const uid = t.data().uid;
+    if (!prefs.has(uid)) prefs.set(uid, await a.db.collection('users').doc(uid).get().then((s) => s.data()?.notify || {}).catch(() => ({})));
+    if (prefs.get(uid)[key] !== false) wanted.push(t.id);
+  }
+  return sendTo(a, wanted, { renotify: '', reply: '', ...data }, 12 * 3600);
+}

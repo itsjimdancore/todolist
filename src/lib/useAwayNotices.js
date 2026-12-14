@@ -30,6 +30,16 @@ export function awayFor(ms) {
   return 'over a year';
 }
 
+// "today at 15:42", "yesterday at 09:10", "Fri 12 Dec at 15:42": when they were last active
+export function lastActiveAt(d) {
+  const t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 86400000);
+  if (diff === 0) return `today at ${t}`;
+  if (diff === 1) return `yesterday at ${t}`;
+  return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${t}`;
+}
+
 const seenKey = (k) => `away-notice:${k}`;
 const shownAlready = (k, v) => { try { return localStorage.getItem(seenKey(k)) === String(v); } catch { return false; } };
 const markShown = (k, v) => { try { localStorage.setItem(seenKey(k), String(v)); } catch { /* not kept */ } };
@@ -90,7 +100,7 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
       const who = name || partnerEmail.split('@')[0];
       toast({
         title: slot ? `${who} still hasn't been on the app` : `${who} hasn't been on the app in a while`,
-        description: `It's been ${awayForExact(gap)} since ${who} was last here. Why not send them a message?`,
+        description: `Last active ${lastActiveAt(last)}, ${awayForExact(gap)} ago. Why not send them a message?`,
         kind: 'info', duration: 14000,
         ...(message ? { action: { label: 'Message', onClick: message } } : {}),
       });

@@ -106,6 +106,29 @@ export async function savePresence(user, online = true) {
   });
 }
 
+// Leaving the app (minimized, switched away from, closed): there's no time to wait for anything then, so the
+// sign-in token is kept ready beforehand (readyToLeave, while the app is open) and the "I've left" goes to
+// /api/presence as a keepalive request the browser sends even once the page is gone.
+let leaveToken = null;
+export function readyToLeave() {
+  fb().auth.currentUser?.getIdToken().then((t) => { leaveToken = t; }).catch(() => {});
+}
+// "I'm back" (the app opened, or came back on screen): after a while away, /api/presence tells my partner.
+// since: when the app last saw me (my previous visit, or when it went off screen)
+export function sendBack(since) {
+  const me = fb().auth.currentUser;
+  if (!me) return;
+  me.getIdToken()
+    .then((t) => { leaveToken = t; return fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ state: 'back', since: since ? since.getTime() : 0 }) }); })
+    .catch(() => {});
+}
+export function sendLeft() {
+  if (!leaveToken) return;
+  try {
+    fetch('/api/presence', { method: 'POST', headers: { Authorization: `Bearer ${leaveToken}` }, keepalive: true }).catch(() => {});
+  } catch { /* the page is going anyway */ }
+}
+
 // one person's card, live; null if they haven't opened the app since this was added
 export function watchPerson(email, onData) {
   return onSnapshot(doc(db(), 'people', email), (s) => onData(s.exists() ? s.data() : null), () => onData(null));
