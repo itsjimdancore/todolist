@@ -662,12 +662,40 @@ const FILTERS = {
   mine: { label: 'My activity', test: (n) => !!n.self },
 };
 
-// Phones: summary, filter chips and search stacked over the list. Desktop (wide screens): an inbox like a SaaS
-// dashboard's, with a side rail (Inbox filters and the summary) beside the list (CSS: .ntp-rail / .ntp-main).
+// An inbox with a reading pane, like a SaaS product's notifications:
+//  · wide screens: the list on the left, the chosen notification in full on the right (its details, what to do
+//    with it, and a reply box for comments). Up / Down (or j / k) move through the list.
+//  · phones and narrow windows: the list full width; tapping one slides the same reading pane in over it,
+//    and Back (the ‹ link, Esc, or the phone's Back) returns to the list.
+// Choosing a notification marks it as read.
+const WIDE = '(min-width: 1100px)';
+function useWide() {
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(WIDE).matches);
+  useEffect(() => {
+    const m = window.matchMedia(WIDE);
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+const IconSettings = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+);
+const IconReadAll = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" /></svg>
+);
+
 export function NotificationsPage({ api, user, onOpen, onSettings = null }) {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [settings, setSettings] = useState(false);
+  const [picked, setPicked] = useState(null); // the chosen notification's id
+  const [reading, setReading] = useState(false); // narrow screens: the reading pane is open over the list
+  const wide = useWide();
+  const listRef = useRef(null);
   const { items, unread, partnerItems = [], partner } = api;
   const q = query.trim().toLowerCase();
   const text = (n) => `${n.listTitle || ''} ${n.task?.text || ''} ${n.text || ''} ${n.detail || ''} ${n.book || ''} ${n.page || ''} ${n.from?.displayName || ''} ${n.from?.email || ''}`.toLowerCase();
@@ -679,116 +707,171 @@ export function NotificationsPage({ api, user, onOpen, onSettings = null }) {
   const source = tab === 'partner' ? partnerItems : items;
   const shown = source.filter((n) => filters[tab].test(n) && (!q || text(n).includes(q)));
   const count = (k) => (k === 'partner' ? partnerItems.length : items.filter(filters[k].test).length);
-  const stats = [
-    { label: 'Unread', value: unread, tone: 'accent' },
-    { label: 'Updates', value: count('updates') + count('comments'), tone: '' },
-    { label: 'Due today', value: items.filter((n) => n.kind === 'due').length, tone: 'warn' },
-    { label: 'Overdue', value: items.filter((n) => n.kind === 'overdue').length, tone: 'danger' },
-  ];
-  const go = (n) => { api.setRead(n, true); openFor(n, onOpen); };
+  const openSettings = () => (onSettings ? onSettings() : setSettings(true));
+
+  // the one in the reading pane: the chosen one (even once it leaves "Unread" for being read), else the first
+  const all = [...items, ...partnerItems];
+  const current = (picked && all.find((n) => n.id === picked)) || (wide ? shown[0] : null) || null;
+
+  const choose = (n, focus = false) => {
+    setPicked(n.id);
+    if (!n.read && !n.partner) api.setRead(n, true);
+    if (!wide) {
+      setReading(true);
+      window.history.pushState({ ...(window.history.state || {}), ntpRead: true }, '');
+    }
+    if (focus) listRef.current?.querySelector(`[data-id="${CSS.escape(n.id)}"]`)?.focus();
+  };
+  // narrow screens: the phone's Back closes the reading pane
+  useEffect(() => {
+    if (!reading) return undefined;
+    const onPop = () => setReading(false);
+    const onKey = (e) => e.key === 'Escape' && window.history.back();
+    window.addEventListener('popstate', onPop);
+    document.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('popstate', onPop); document.removeEventListener('keydown', onKey); };
+  }, [reading]);
+  useEffect(() => { if (wide && reading) setReading(false); }, [wide, reading]);
+  const closeReading = () => (window.history.state?.ntpRead ? window.history.back() : setReading(false));
+
+  // Up / Down, j / k: the next or previous notification
+  const onListKey = (e) => {
+    if (!wide || e.target.closest('textarea, input')) return;
+    const dir = e.key === 'ArrowDown' || e.key === 'j' ? 1 : e.key === 'ArrowUp' || e.key === 'k' ? -1 : 0;
+    if (!dir || !shown.length) return;
+    e.preventDefault();
+    const i = shown.findIndex((n) => n.id === current?.id);
+    choose(shown[Math.max(0, Math.min(shown.length - 1, i + dir))], true);
+  };
+  const go = (n) => { if (!n.partner) api.setRead(n, true); openFor(n, onOpen); };
 
   return (
-    <div className="ntp ntp-box">
-      <header className="bar">
-        <div className="bar-left">
+    <div className={reading ? 'ntp ntx reading' : 'ntp ntx'}>
+      <header className="ntx-head">
+        <div className="ntx-title">
           <h1>Notifications</h1>
-          <div className="meta">{unread ? `${unread} unread` : 'All caught up'} · shares, changes, comments and task reminders</div>
+          <p>{unread ? `${unread} unread` : "You're all caught up"}</p>
         </div>
-        <div className="bar-right">
-          <button className="btn ntp-set-btn" type="button" onClick={() => (onSettings ? onSettings() : setSettings(true))} title="Notification settings" aria-label="Notification settings">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
-            <span>Settings</span>
+        <div className="ntx-head-r">
+          <label className="ntx-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search notifications" />
+          </label>
+          <button className="ntx-ic" type="button" onClick={openSettings} title="Notification settings" aria-label="Notification settings">
+            <IconSettings /><span>Settings</span>
           </button>
-          <button className="btn" type="button" onClick={api.markAllRead} disabled={!unread} aria-label="Mark all as read" title="Mark all as read">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" /></svg>
-            <span className="ntp-mark-l">Mark all as read</span><span className="ntp-mark-s">Read all</span>
+          <button className="ntx-ic" type="button" onClick={api.markAllRead} disabled={!unread} title="Mark all as read" aria-label="Mark all as read">
+            <IconReadAll /><span>Mark all as read</span>
           </button>
         </div>
       </header>
 
-      <aside className="ntp-rail" aria-label="Inbox">
-        <div className="ntp-stats">
-          {stats.map((s) => (
-            <div key={s.label} className={`ntp-stat ${s.tone}`}>
-              <span>{s.label}</span>
-              <b>{s.value}</b>
-            </div>
-          ))}
-        </div>
-        <h2 className="ntp-rail-h">Inbox</h2>
-        <div className="ntp-filters" role="tablist" aria-label="Filter notifications">
-          {Object.entries(filters).map(([k, f]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setFilter(k)}>
-              <em>{f.label}</em><span>{count(k)}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="ntp-rail-set" onClick={() => (onSettings ? onSettings() : setSettings(true))}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
-          Notification settings
-        </button>
-      </aside>
+      <nav className="ntx-tabs" role="tablist" aria-label="Filter notifications">
+        {Object.entries(filters).map(([k, f]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setFilter(k); setPicked(null); }}>
+            {f.label}{count(k) > 0 && <span>{count(k)}</span>}
+          </button>
+        ))}
+      </nav>
 
-      <div className="ntp-tools">
-        <div className="ntp-tools-t">
-          <b>{filters[tab].label}</b>
-          <span>{shown.length} {shown.length === 1 ? 'notification' : 'notifications'}{q ? ` matching “${query.trim()}”` : ''}</span>
-        </div>
-        <div className="cal-search ntp-search" role="search">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notifications" aria-label="Search notifications" />
-        </div>
-      </div>
+      <div className="page-body ntx-body">
+        <div className="ntx-panel">
+          <div className="ntx-list" ref={listRef} onKeyDown={onListKey}>
+            <UpdateCard />
+            {shown.length === 0 ? (
+              <Empty unreadOnly={tab === 'unread' && !q} filtered={tab !== 'all' || !!q} />
+            ) : (
+              groupByDay(shown).map((g) => (
+                <section key={g.label} className="ntx-group" aria-label={g.label}>
+                  <h2 className="ntx-g">{g.label}</h2>
+                  <ul>
+                    {g.items.map((n) => (
+                      <li key={n.id}>
+                        <button type="button" data-id={n.id} className={`ntx-row${n.read ? '' : ' unread'}${current?.id === n.id && wide ? ' on' : ''}`}
+                          aria-current={current?.id === n.id && wide ? 'true' : undefined} onClick={() => choose(n)}>
+                          <KindIcon n={n} size={40} />
+                          <span className="ntx-row-b">
+                            <span className="ntx-row-t"><Headline n={n} /></span>
+                            <span className="ntx-row-m">
+                              <span className={`nt-kind k-${n.kind}`}>{labelOf(n)}</span>
+                              {n.listId && !ACT[n.kind]?.noList && (
+                                <span className="ntx-lname"><i style={{ background: n.gone ? 'var(--muted)' : colorFor(n.listId) }} />{n.listTitle}</span>
+                              )}
+                            </span>
+                          </span>
+                          <span className="ntx-row-r">
+                            <time dateTime={n.at.toISOString()} title={fullTime(n.at)}>{ago(n.at)}</time>
+                            {!n.read && <i className="ntx-dot" aria-label="Unread" />}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
+            )}
+          </div>
 
-      <div className="page-body">
-      <div className="ntp-list">
-        <UpdateCard />
-        {shown.length === 0 ? (
-          <Empty unreadOnly={tab === 'unread' && !q} filtered={tab !== 'all' || !!q} />
-        ) : (
-          groupByDay(shown).map((g) => (
-            <section key={g.label} className="ntp-group" aria-label={g.label}>
-              <h2 className="ntp-g">{g.label}<span>{g.items.length}</span></h2>
-              <ul>
-                {g.items.map((n) => (
-                  <li key={n.id} className={n.read ? 'ntp-row' : 'ntp-row unread'}>
-                    {!n.read && <span className="ntp-bar" aria-hidden="true" />}
-                    <KindIcon n={n} size={42} />
-                    <div className="ntp-row-b">
-                      <div className="ntp-row-top">
-                        <span className={`nt-kind k-${n.kind}`}>{labelOf(n)}</span>
-                        <time dateTime={n.at.toISOString()} title={fullTime(n.at)}>{ago(n.at)}</time>
-                        {!n.read && <span className="ntp-new">New</span>}
-                      </div>
-                      <p className="ntp-row-t"><Headline n={n} /></p>
-                      <Details n={n} />
-                      <QuickReply n={n} api={api} />
-                    </div>
-                    <div className="ntp-row-side">
-                      {ctaOf(n) && <button type="button" className="btn small-btn" onClick={() => go(n)}>{ctaOf(n)}</button>}
-                      {n.stopId && <button type="button" className="btn small-btn nt-stop" onClick={() => api.stopReminding(n)}>Stop reminding</button>}
-                      <RowActions n={n} api={api} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))
-        )}
-      </div>
+          <section className="ntx-read" aria-label="Notification" aria-hidden={!wide && !reading ? true : undefined}>
+            {!wide && (
+              <button type="button" className="back-link ntx-back" onClick={closeReading}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                <span>Notifications</span>
+              </button>
+            )}
+            {current ? <Reading key={current.id} n={current} api={api} onGo={() => go(current)} /> : (
+              <div className="ntx-read-empty">
+                <b>Nothing selected</b>
+                <span>Choose a notification to read it here.</span>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
       {settings && <NotifySettings user={user} onClose={() => setSettings(false)} />}
     </div>
   );
 }
 
+// The reading pane: who and what, when, the details, and what to do about it
+function Reading({ n, api, onGo }) {
+  const cta = ctaOf(n);
+  return (
+    <article className="ntx-art">
+      <header className="ntx-art-h">
+        <KindIcon n={n} size={52} />
+        <div className="ntx-art-who">
+          <b>{n.from?.displayName || n.from?.email || labelOf(n)}</b>
+          <span><span className={`nt-kind k-${n.kind}`}>{labelOf(n)}</span><time dateTime={n.at.toISOString()}>{fullTime(n.at)}</time></span>
+        </div>
+      </header>
+      <h2 className="ntx-art-t"><Headline n={n} /></h2>
+      {isComment(n) && n.text && <blockquote className="ntx-quote">{n.text}</blockquote>}
+      <Details n={n} noTime />
+      {(cta || n.stopId || !n.partner) && (
+        <div className="ntx-acts">
+          {cta && <button type="button" className="btn primary" onClick={onGo}>{cta}</button>}
+          {n.stopId && <button type="button" className="btn" onClick={() => api.stopReminding(n)}>Stop reminding</button>}
+          {!n.partner && (
+            <>
+              <button type="button" className="btn ghost" onClick={() => api.setRead(n, !n.read)}>{n.read ? 'Mark as unread' : 'Mark as read'}</button>
+              <button type="button" className="btn ghost ntx-rm" onClick={() => api.dismiss(n)}>Remove</button>
+            </>
+          )}
+        </div>
+      )}
+      <QuickReply n={n} api={api} />
+    </article>
+  );
+}
+
 // The detail line under a notification on the page
-function Details({ n }) {
+function Details({ n, noTime = false }) {
   if (n.kind === 'note') {
     return (
       <div className="ntp-d">
         {n.book && <span className="ntp-list-chip"><i style={{ background: '#7fb8a4' }} />{n.book}</span>}
-        <span className="ntp-d-extra">{fullTime(n.at)}</span>
+        {!noTime && <span className="ntp-d-extra">{fullTime(n.at)}</span>}
       </div>
     );
   }
@@ -796,7 +879,7 @@ function Details({ n }) {
     return <div className="ntp-d"><span className="ntp-d-extra">last active {fullTime(new Date(n.at.getTime() - n.away))}</span></div>;
   }
   if (n.kind === 'partner-add') {
-    return <div className="ntp-d"><span className="ntp-d-extra">from {n.from.email}</span><span className="ntp-d-extra">{fullTime(n.at)}</span></div>;
+    return <div className="ntp-d"><span className="ntp-d-extra">from {n.from.email}</span>{!noTime && <span className="ntp-d-extra">{fullTime(n.at)}</span>}</div>;
   }
   const list = n.listId ? (
     <span className="ntp-list-chip"><i style={{ background: colorFor(n.listId) }} />{n.listTitle}</span>
@@ -807,7 +890,7 @@ function Details({ n }) {
         {list}
         {n.role && <span className={`pill ${n.role}`}>{roleLabel(n.role)}</span>}
         <span className="ntp-d-extra">from {n.from.email}</span>
-        <span className="ntp-d-extra">{fullTime(n.at)}</span>
+        {!noTime && <span className="ntp-d-extra">{fullTime(n.at)}</span>}
       </div>
     );
   }
@@ -816,7 +899,7 @@ function Details({ n }) {
       <div className="ntp-d">
         {ACT[n.kind].noList ? null : n.gone ? <span className="ntp-list-chip nt-gone">{n.listTitle}</span> : list}
         {isComment(n) && n.text && <span className={n.kind === 'comment-delete' ? 'ntp-notes nt-gone' : 'ntp-notes'} title={n.text}>“{n.text}”</span>}
-        <span className="ntp-d-extra">{fullTime(n.at)}</span>
+        {!noTime && <span className="ntp-d-extra">{fullTime(n.at)}</span>}
       </div>
     );
   }
