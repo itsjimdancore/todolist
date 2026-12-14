@@ -27,6 +27,18 @@ function setOnFor(uid, on) {
   return list;
 }
 
+// Who switched them off themselves on this device: they're on by default, so this is the only thing
+// that stops them coming back on by themselves
+const OFF_BY = 'pushOffBy';
+function offBy() {
+  try { const v = JSON.parse(localStorage.getItem(OFF_BY)); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function setOffBy(uid, off) {
+  const list = offBy().filter((u) => u !== uid);
+  if (off) list.push(uid);
+  try { localStorage.setItem(OFF_BY, JSON.stringify(list)); } catch {}
+}
+
 // A short name for this device, shown nowhere yet but handy when looking at the data
 function deviceName() {
   const ua = navigator.userAgent;
@@ -91,6 +103,7 @@ export async function enablePush(user) {
   try { await savePushToken(user, t, deviceName()); } catch (e) { throw new Error(why('save this device', e)); }
   remember(t);
   setOnFor(user.uid, true);
+  setOffBy(user.uid, false);
   return 'on';
 }
 
@@ -111,6 +124,7 @@ async function currentToken() {
 // still has them on (they just won't get this person's), and is unsubscribed once nobody does.
 export async function disablePush(user) {
   const left = user ? setOnFor(user.uid, false) : [];
+  if (user) setOffBy(user.uid, true);
   const t = await currentToken();
   if (!t) return 'off'; // never turned on here
   await removePushToken(t).catch(() => {});
@@ -139,4 +153,37 @@ export async function refreshPush(user) {
   if (old && old !== t) await removePushToken(old).catch(() => {});
   await savePushToken(user, t, deviceName()).catch(() => {});
   remember(t);
+}
+
+// On by default: unless this person switched them off here, turn them on by themselves.
+// If the browser already allows notifications for the app, that happens straight away, with no question.
+// If not, the browser only lets the app ask in answer to a tap or a key, so it asks once, at the first one
+// after the app opens (and not again on this device if they wave the question away: the switch in
+// Notification settings and the banner in the bell still offer it). onOn runs once they're on.
+// Returns a function that stops waiting.
+const ASKED = 'pushAutoAsked';
+export function autoPush(user, onOn) {
+  if (!user || typeof window === 'undefined' || offBy().includes(user.uid)) return () => {};
+  let stop = () => {};
+  let done = false;
+  const turnOn = () => enablePush(user).then((st) => { if (st === 'on' && !done) onOn?.(); }).catch(() => {});
+  pushState(user).then((st) => {
+    if (done || st !== 'off') return;
+    if (Notification.permission === 'granted') { turnOn(); return; }
+    let asked = [];
+    try { asked = JSON.parse(localStorage.getItem(ASKED)) || []; } catch {}
+    if (asked.includes(user.uid)) return;
+    const onAct = () => {
+      stop();
+      try { localStorage.setItem(ASKED, JSON.stringify([...asked, user.uid])); } catch {}
+      turnOn();
+    };
+    document.addEventListener('click', onAct, true);
+    document.addEventListener('keydown', onAct, true);
+    stop = () => {
+      document.removeEventListener('click', onAct, true);
+      document.removeEventListener('keydown', onAct, true);
+    };
+  });
+  return () => { done = true; stop(); };
 }

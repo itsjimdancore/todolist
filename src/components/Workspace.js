@@ -48,7 +48,7 @@ import {
 import { usePartner } from '@/lib/partner';
 import useAwayNotices from '@/lib/useAwayNotices';
 import { canWrite, roleLabel } from '@/lib/permissions';
-import { pausePush, refreshPush } from '@/lib/push';
+import { autoPush, pausePush, refreshPush } from '@/lib/push';
 import { Avatar, colorFor, displayName, nickOf, setNickname, toDate } from '@/lib/people';
 import Board from './Board';
 import Unplaced from './Unplaced';
@@ -214,9 +214,11 @@ function WorkspaceInner({ user }) {
   }, [user]);
 
   // ---- device notifications: if they're on for this device, keep its token current
+  // and they're on by default: turn them on here unless I switched them off myself
   useEffect(() => {
     refreshPush(user).catch(() => {});
-  }, [user]);
+    return autoPush(user, () => toast('Device notifications are on for this device. You can turn them off in Notification settings.'));
+  }, [user, toast]);
 
   // ---- live list of everything I own
   useEffect(
@@ -652,7 +654,7 @@ function WorkspaceInner({ user }) {
             <span aria-hidden="true" />
           </button>
           <div className="brand"><Emblem size={28} /><span className="brand-name">Shared To-Do</span></div>
-          <Notifications api={notif} user={user} onOpen={openNote} onViewAll={showNotifications} />
+          <Notifications api={notif} user={user} onOpen={openNote} onViewAll={showNotifications} onSettings={showNotifySettings} />
           <button className="side-btn collapse only-desktop" type="button" onClick={toggleRail}
             aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={rail ? 'Expand sidebar' : 'Collapse sidebar'}>
             <Icon name="sidebar" />

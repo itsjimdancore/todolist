@@ -573,7 +573,7 @@ function RowActions({ n, api }) {
 // ---------------------------------------------------------------------------
 // The bell and its drop-down panel
 // ---------------------------------------------------------------------------
-export default function Notifications({ api, user, onOpen, onViewAll }) {
+export default function Notifications({ api, user, onOpen, onViewAll, onSettings = null }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('all');
   const box = useRef(null);
@@ -612,14 +612,23 @@ export default function Notifications({ api, user, onOpen, onViewAll }) {
           <div className="np-h">
             <div className="np-title">
               <h2>Notifications</h2>
-              {unread > 0 && <span className="np-count">{unread} new</span>}
+              <p>{api.unread ? `${api.unread} unread` : "You're all caught up"}</p>
             </div>
-            <button type="button" className="link small" onClick={api.markAllRead} disabled={!api.unread}>Mark all as read</button>
+            <div className="np-h-r">
+              {onSettings && (
+                <button type="button" className="np-ic" onClick={() => { setOpen(false); onSettings(); }} title="Notification settings" aria-label="Notification settings">
+                  <IconSettings />
+                </button>
+              )}
+              <button type="button" className="np-ic" onClick={api.markAllRead} disabled={!api.unread} title="Mark all as read" aria-label="Mark all as read">
+                <IconReadAll />
+              </button>
+            </div>
           </div>
-          <div className="np-tabs" role="tablist">
+          <div className="np-tabs" role="tablist" aria-label="Filter notifications">
             {[['all', 'All', items.length], ['unread', 'Unread', api.unread]].map(([k, label, n]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-                {label}<span>{n}</span>
+                {label}{n > 0 && <span>{n}</span>}
               </button>
             ))}
           </div>
@@ -630,7 +639,7 @@ export default function Notifications({ api, user, onOpen, onViewAll }) {
               <Empty unreadOnly={tab === 'unread'} compact />
             ) : (
               groupByDay(shown).map((g) => (
-                <section key={g.label}>
+                <section key={g.label} className="np-group" aria-label={g.label}>
                   <h3 className="np-g">{g.label}</h3>
                   {g.items.map((n) => (
                     <div key={n.id} className={n.read ? 'np-row' : 'np-row unread'} role="button" tabIndex={0}
@@ -640,12 +649,16 @@ export default function Notifications({ api, user, onOpen, onViewAll }) {
                         <p className="np-row-t"><Headline n={n} /></p>
                         <p className="np-row-m">
                           <span className={`nt-kind k-${n.kind}`}>{labelOf(n)}</span>
-                          <span className="nt-dot" aria-hidden="true">·</span>
-                          <time dateTime={n.at.toISOString()} title={fullTime(n.at)}>{ago(n.at)}</time>
+                          {n.listId && !ACT[n.kind]?.noList && (
+                            <span className="ntx-lname"><i style={{ background: n.gone ? 'var(--muted)' : colorFor(n.listId) }} />{n.listTitle}</span>
+                          )}
                         </p>
                         <QuickReply n={n} api={api} compact />
                       </div>
-                      {!n.read && <span className="np-unread" aria-label="Unread" />}
+                      <div className="np-row-r">
+                        <time dateTime={n.at.toISOString()} title={fullTime(n.at)}>{ago(n.at)}</time>
+                        {!n.read && <i className="ntx-dot" aria-label="Unread" />}
+                      </div>
                       <RowActions n={n} api={api} />
                     </div>
                   ))}
@@ -657,7 +670,6 @@ export default function Notifications({ api, user, onOpen, onViewAll }) {
           <PushPrompt user={user} ready={items.some((n) => !n.self && (n.kind === 'share' || isComment(n)))} />
           <button type="button" className="np-f" onClick={() => { setOpen(false); onViewAll(); }}>
             View all notifications
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
         </div>
       )}
