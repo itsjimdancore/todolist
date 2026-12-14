@@ -345,7 +345,7 @@ describe('profiles and invitations', () => {
   test("cannot change someone else's reminder state", () =>
     assertFails(setDoc(doc(as('reader'), 'users', 'writer'), { reminders: { read: [], gone: [] } }, { merge: true })));
   test('save your own notification settings', () =>
-    assertSucceeds(setDoc(doc(as('reader'), 'users', 'reader'), { notify: { comments: false, tasks: true, partnerAway: false }, updatedAt: serverTimestamp() }, { merge: true })));
+    assertSucceeds(setDoc(doc(as('reader'), 'users', 'reader'), { notify: { comments: false, tasks: true, partnerAway: false, notebooks: false }, updatedAt: serverTimestamp() }, { merge: true })));
   test('notification settings only take the known kinds', () =>
     assertFails(setDoc(doc(as('reader'), 'users', 'reader'), { notify: { spam: true } }, { merge: true })));
   test('notification settings are on/off only', () =>

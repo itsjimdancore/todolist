@@ -2181,6 +2181,12 @@ textarea.letter-body:focus { outline: none; box-shadow: 0 0 0 2px rgb(90 42 10 /
 .nt-ic.k-music .nt-ic-mini { background: #1db954; color: #04210f; }
 .nt-kind[class*="k-music-"] { color: #1db954; }
 .nt-kind.k-list-create { color: var(--accent); }
+/* notebooks activity, and "my partner has been away" */
+.nt-ic.k-note .av, .nt-ic.k-away .av { font-size: 13px !important; }
+.nt-ic.k-note .nt-ic-mini { background: #7fb8a4; color: #06211d; }
+.nt-kind.k-note { color: #7fb8a4; }
+.nt-ic.k-away .nt-ic-mini { background: #f0b45b; color: #2a1a04; }
+.nt-kind.k-partner-away { color: #f0b45b; }
 
 /* Notification settings */
 /* the title and ✕ stay put; only the settings under them scroll */

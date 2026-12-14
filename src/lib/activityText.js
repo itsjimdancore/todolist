@@ -83,8 +83,21 @@ export const NOTIFY_GROUPS = [
 ];
 // Notices shown inside the app (not on the device), also on until turned off
 export const IN_APP_NOTICES = [
-  { key: 'partnerAway', label: 'My partner has been away', hint: "A notice when your partner hasn't opened the app for more than 48 hours" },
+  { key: 'partnerAway', label: 'My partner has been away', hint: "A notice when your partner hasn't opened the app for more than 48 hours, then every 6 hours while they stay away" },
+  { key: 'notebooks', label: 'Notebook activity', hint: 'A page written, added to, made a task or torn out, or a notebook started or thrown away' },
 ];
+
+// What someone did in the notebooks (chats/{chatId}/noteLog), read as "<who> <did>"
+// l: { kind, book, page }
+export const NOTE_ACT = {
+  'book-new': { label: 'New notebook', did: (l) => `started the notebook ${quote(l.book)}` },
+  'book-delete': { label: 'Notebook removed', did: (l) => `threw away the notebook ${quote(l.book)}` },
+  'page-new': { label: 'New page', did: (l) => `wrote ${quote(l.page || 'a page')} in ${l.book}` },
+  'page-edit': { label: 'Page updated', did: (l) => `added to ${quote(l.page || 'a page')} in ${l.book}` },
+  'page-task': { label: 'Shared task', did: (l) => `made ${quote(l.page || 'a page')} a shared task` },
+  'page-tear': { label: 'Page torn out', did: (l) => `tore ${quote(l.page || 'a page')} out of ${l.book}` },
+};
+export const noteDid = (l) => (NOTE_ACT[l.kind]?.did || (() => 'did something in the notebooks'))(l);
 export function notifyGroup(kind) {
   if (kind === 'share') return 'share';
   if (kind === 'chat') return 'chat';

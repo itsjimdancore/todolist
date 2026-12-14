@@ -1,15 +1,24 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { previousVisit, watchNotifyPrefs, watchPerson } from './data';
 import { toDate } from './people';
 
-// Two notices in the app, each shown once per time away:
-//  · coming back after more than 48 hours: "It's been a minute, Alex!" and how long I was away
+// Two notices in the app:
+//  · coming back after more than 48 hours: "It's been a minute, Alex!" and how long I was away (once per time away)
 //  · my partner not having opened the app for more than 48 hours: "Sam hasn't been on the app in a while",
-//    with a button to message them
+//    with a button to message them. Again every 6 hours while they stay away, as a toast and in the bell.
 export const AWAY_MS = 48 * 60 * 60 * 1000;
+export const AWAY_EVERY_MS = 6 * 60 * 60 * 1000;
 const ACTIVE_MS = 6 * 60 * 1000; // the app checks in every 5 minutes while it's open (Workspace)
-const CHECK_MS = 30 * 60 * 1000; // how often to look again while the app stays open
+const CHECK_MS = 5 * 60 * 1000; // how often to look again while the app stays open
+
+// "2 days", "2 days and 6 hours", "a week" … (hours only while it's under a week)
+export function awayForExact(ms) {
+  const days = Math.floor(ms / 86400000);
+  const hours = Math.floor((ms % 86400000) / 3600000);
+  if (days >= 7 || !hours) return awayFor(ms);
+  return `${awayFor(ms)} and ${hours} hour${hours === 1 ? '' : 's'}`;
+}
 
 // "2 days", "6 days", "a week", "3 weeks", "a month", "5 months", "over a year"
 export function awayFor(ms) {
@@ -54,31 +63,46 @@ export default function useAwayNotices({ user, toast, myFirst, partnerEmail, par
     return () => { alive = false; document.removeEventListener('visibilitychange', onVis); };
   }, [user, toast]);
 
-  // ---- my partner hasn't been on the app for more than 48 hours (looked at now, and again while the app is open)
+  // ---- my partner hasn't been on the app for more than 48 hours (looked at now, and again while the app is open):
+  //      a toast at 48 hours, then one every 6 hours after, while they stay away. The current state goes to the
+  //      bell, which keeps a notification for each of those times.
+  const [away, setAway] = useState(null); // { email, last (ms), slot } — slot 0 at 48 hours, 1 at 54 hours, …
   useEffect(() => {
+    setAway(null);
     if (!partnerEmail) return undefined;
     let person = null;
     let prefs = null; // Notification settings › In the app › My partner has been away (on unless turned off)
     const check = () => {
-      if (!prefs || prefs.partnerAway === false) return;
-      if (!person?.lastSeen) return; // never opened the app: nothing to say yet
+      const off = () => setAway((a) => (a ? null : a));
+      if (!prefs || prefs.partnerAway === false) return off();
+      if (!person?.lastSeen) return off(); // never opened the app: nothing to say yet
       const last = toDate(person.lastSeen);
       const gap = Date.now() - last.getTime();
       const activeNow = person.online && gap < ACTIVE_MS;
-      if (activeNow || gap <= AWAY_MS || shownAlready(`partner:${partnerEmail}`, last.getTime())) return;
-      markShown(`partner:${partnerEmail}`, last.getTime());
+      if (activeNow || gap <= AWAY_MS) return off();
+      const slot = Math.floor((gap - AWAY_MS) / AWAY_EVERY_MS);
+      const at = last.getTime();
+      setAway((a) => (a && a.email === partnerEmail && a.last === at && a.slot === slot ? a : { email: partnerEmail, last: at, slot }));
+      // one toast per 6 hours (opening the app after several have passed shows just the latest)
+      if (shownAlready(`partner:${partnerEmail}`, `${at}:${slot}`)) return undefined;
+      markShown(`partner:${partnerEmail}`, `${at}:${slot}`);
       const { partnerName: name, onMessage: message } = names.current;
       const who = name || partnerEmail.split('@')[0];
       toast({
-        title: `${who} hasn't been on the app in a while`,
-        description: `It's been ${awayFor(gap)} since ${who} was last here. Why not send them a message?`,
+        title: slot ? `${who} still hasn't been on the app` : `${who} hasn't been on the app in a while`,
+        description: `It's been ${awayForExact(gap)} since ${who} was last here. Why not send them a message?`,
         kind: 'info', duration: 14000,
         ...(message ? { action: { label: 'Message', onClick: message } } : {}),
       });
+      return undefined;
     };
     const stop = watchPerson(partnerEmail, (p) => { person = p; check(); });
     const stopPrefs = watchNotifyPrefs(user.uid, (p) => { prefs = p; check(); });
     const every = setInterval(check, CHECK_MS);
-    return () => { stop(); stopPrefs(); clearInterval(every); };
+    // a phone or a tab coming back on screen looks again straight away
+    const onVis = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { stop(); stopPrefs(); clearInterval(every); document.removeEventListener('visibilitychange', onVis); };
   }, [partnerEmail, toast, user.uid]);
+  return away;
 }

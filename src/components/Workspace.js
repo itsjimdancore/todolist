@@ -39,6 +39,7 @@ import {
   watchSpotify,
   ungroupTask,
   startChat,
+  watchNoteLog,
 } from '@/lib/data';
 import { usePartner } from '@/lib/partner';
 import useAwayNotices from '@/lib/useAwayNotices';
@@ -294,10 +295,21 @@ function WorkspaceInner({ user }) {
   const awayEmail = partner?.email || chatApi.other || null;
   const awayName = partner ? partnerFirst
     : awayEmail ? (nickOf(awayEmail) || chatApi.chat?.names?.[awayEmail] || awayEmail.split('@')[0]).split(' ')[0] : '';
-  useAwayNotices({
+  const awayNow = useAwayNotices({
     user, toast, myFirst: myDisplay.split(' ')[0], partnerEmail: awayEmail, partnerName: awayName,
     onMessage: () => { setView('chat'); setMenuOpen(false); },
   });
+  // ...and the same, every 6 hours, in the bell and on the Notifications page
+  const partnerAway = useMemo(() => (awayNow
+    ? { ...awayNow, from: { email: awayNow.email, displayName: partner?.email === awayNow.email ? nickName || displayName(partnerPerson) : awayName } }
+    : null), [awayNow, awayName, partner, partnerPerson, nickName]);
+  // what the other person did in our notebooks, for the bell
+  const noteChatId = chatApi.chatId;
+  const [noteLog, setNoteLog] = useState([]);
+  useEffect(() => {
+    setNoteLog([]);
+    return noteChatId ? watchNoteLog(noteChatId, setNoteLog, () => setNoteLog([])) : undefined;
+  }, [noteChatId]);
 
   const lists = useMemo(() => {
     // wait for both, so "where I left off" can be a list someone shared with me
@@ -550,7 +562,7 @@ function WorkspaceInner({ user }) {
   const dueNow = dueNowCount(taskEntries(unplaced ? [...openLists, unplaced] : openLists, allTasks));
   // Shares + due / overdue reminders, for the bell and the Notifications page
   const notif = useNotifications({ invites, activity, log, me, user, lists, tasksByList: allTasks, uid: user.uid, openListId: view === 'list' ? activeId : null,
-    partnerLog, partner: partnerPerson,
+    partnerLog, partner: partnerPerson, partnerAway, noteLog,
     partnerAdded: partner ? { ...partnerPerson, uid: partner.uid, at: partner.at, both: partnerApi.both } : null });
   const showNotifications = () => { setView('notifications'); setMenuOpen(false); };
   const mine = arranged.filter((l) => l.role === 'owner' && !l.archived);
@@ -566,7 +578,7 @@ function WorkspaceInner({ user }) {
   // a notification: its list, or (null) the Music page for music ones. A comment one opens the list on its
   // Comments, with the box ready to type a reply.
   const openNote = (id, o) => {
-    if (!id) { setView(o?.partner ? 'partner' : 'music'); setMenuOpen(false); return; }
+    if (!id) { setView(o?.partner ? 'partner' : o?.chat ? 'chat' : o?.notebooks ? 'notebooks' : 'music'); setMenuOpen(false); return; }
     pick(id);
     setFocusComments(o?.comments ? { id, at: Date.now() } : null);
   };

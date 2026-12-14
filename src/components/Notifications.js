@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  MAX_REMINDER_IDS, addComment, dismissActivity, dismissInvite, dismissLog, markActivitySeen, markInviteSeen, markLogSeen, saveReminderState, watchReminderState,
+  MAX_REMINDER_IDS, addComment, dismissActivity, dismissInvite, dismissLog, markActivitySeen, markInviteSeen, markLogSeen, saveReminderState,
+  watchNotifyPrefs, watchReminderState,
 } from '@/lib/data';
 import { addDays, dueLabel, fromKey, time12, timeRange, todayKey } from '@/lib/dates';
 import { friendlyError } from '@/lib/firebase';
 import { canComment, roleLabel } from '@/lib/permissions';
-import { ACT, didText, isComment, notifyCopy, who } from '@/lib/activityText';
+import { ACT, NOTE_ACT, didText, firstName, isComment, notifyCopy, noteDid, who } from '@/lib/activityText';
+import { AWAY_EVERY_MS, AWAY_MS, awayForExact } from '@/lib/useAwayNotices';
 import { Avatar, colorFor, shownName, toDate } from '@/lib/people';
 import { useToast } from './Toast';
 import { PushPrompt } from './DevicePush';
@@ -28,11 +30,28 @@ const stopKey = (listId, t) => `stop:${listId}/${t.id}:${t.due}`;
 //               changed / deleted, a rename, someone joining or leaving… (also stored in Firestore; see ACT)
 //  • due      — one of my open tasks is due today
 //  • overdue  — an open task is past its date: comes back new every day until "Stop reminding"
-// Reminders are worked out from the tasks; their read / cleared state is saved to my account, so every device agrees.
+//  • partner-away — my partner hasn't opened the app for 48 hours: one at 48 hours, then one every 6 hours while
+//               they stay away (the latest 8 are kept), with Message to open the chat
+//  • note     — the other person did something in our notebooks (a page written, added to, torn out, …)
+// Reminders (and the last two) are worked out here; their read / cleared state is saved to my account, so every
+// device agrees.
 // ---------------------------------------------------------------------------
 export function useNotifications({ invites, activity = [], log = [], me = null, user = null, lists, tasksByList, uid, openListId = null,
-  partnerLog = [], partner = null, partnerAdded = null }) {
+  partnerLog = [], partner = null, partnerAdded = null, partnerAway = null, noteLog = [] }) {
   const toast = useToast();
+  const [prefs, setPrefs] = useState(null);
+  useEffect(() => watchNotifyPrefs(uid, setPrefs), [uid]);
+  // notebook activity from before this device first looked counts as read, so it doesn't arrive as a pile of new ones
+  const [noteSince] = useState(() => {
+    try {
+      const k = `notes-since:${uid}`;
+      const v = Number(localStorage.getItem(k));
+      if (v) return v;
+      localStorage.setItem(k, String(Date.now()));
+    } catch { /* not kept */ }
+    return Date.now();
+  });
+  const startedAt = useRef(Date.now()); // only notebook activity from now on pops a toast
   const [local, setLocal] = useState({ read: [], gone: [] });
   useEffect(() => watchReminderState(uid, (saved) => {
     if (saved) return setLocal({ read: saved.read || [], gone: saved.gone || [] });
@@ -109,6 +128,32 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       }
     }
 
+    // my partner hasn't been on the app: at 48 hours, then every 6 hours (the latest 8, so two days' worth)
+    if (partnerAway) {
+      const { last, slot, from } = partnerAway;
+      for (let k = Math.max(0, slot - 7); k <= slot; k += 1) {
+        const id = `away:${partnerAway.email}:${last}:${k}`;
+        if (gone.has(id)) continue;
+        const span = AWAY_MS + k * AWAY_EVERY_MS;
+        out.push({ id, kind: 'partner-away', read: read.has(id), at: new Date(last + span), away: span, from });
+      }
+    }
+
+    // what the other person did in our notebooks (my own goes in the notebooks' Recent activity, not here)
+    if (prefs?.notebooks !== false) {
+      const myEmail = (user?.email || '').toLowerCase();
+      for (const l of noteLog || []) {
+        if (!NOTE_ACT[l.kind] || !l.who || l.who === myEmail) continue;
+        const id = `note:${l.id}`;
+        if (gone.has(id)) continue;
+        const at = l.at ? toDate(l.at) : new Date();
+        out.push({
+          id, kind: 'note', noteKind: l.kind, read: read.has(id) || at.getTime() <= noteSince, at,
+          book: l.book || '', page: l.page || '', from: { email: l.who, displayName: shownName(l.whoName, l.who) },
+        });
+      }
+    }
+
     for (const list of lists || []) {
       if (list.archived) continue;
       for (const t of tasksByList[list.id] || []) {
@@ -135,7 +180,7 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       }
     }
     return out.sort((a, b) => b.at - a.at);
-  }, [invites, activity, log, me, lists, tasksByList, local, today, partnerAdded]);
+  }, [invites, activity, log, me, lists, tasksByList, local, today, partnerAdded, partnerAway, noteLog, prefs, user, noteSince]);
 
   // my partner's activity, read-only (it's theirs to mark or remove)
   const partnerItems = useMemo(() => {
@@ -163,12 +208,14 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
   useEffect(() => {
     if (!lists) return; // wait for the lists, or every notification would look new on load
     // (not my own: I just did it, and already got a "Comment sent" / "Task deleted" message)
-    const live = items.filter((n) => !n.self && (n.kind === 'share' || ACT[n.kind]));
+    // (notebook activity: only what happens while the app is open, not what loads with it.
+    //  "Partner away" has its own toast, from useAwayNotices.)
+    const live = items.filter((n) => !n.self && (n.kind === 'share' || ACT[n.kind] || (n.kind === 'note' && n.at.getTime() >= startedAt.current - 60000)));
     if (known.current) {
-      const fresh = live.filter((n) => !n.read && !known.current.has(n.id) && !(n.kind !== 'share' && n.listId === openListId));
+      const fresh = live.filter((n) => !n.read && !known.current.has(n.id) && !(n.kind !== 'share' && n.listId && n.listId === openListId));
       if (fresh.length === 1) {
-        const c = notifyCopy(fresh[0]);
-        if (c) toast({ title: c.title, description: c.body, kind: 'info' });
+        const c = copyOf(fresh[0]);
+        if (c) toast({ ...c, kind: 'info' });
       } else if (fresh.length > 1) {
         toast({ title: `${fresh.length} new notifications`, description: 'Open the bell to see them.', kind: 'info' });
       }
@@ -236,7 +283,8 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       ...unread.filter((n) => n.activityId).map((n) => markActivitySeen(n.activityId, true)),
       ...unread.filter((n) => n.logId).map((n) => markLogSeen(uid, n.logId, true)),
     ];
-    const ids = unread.filter((n) => REMINDER.has(n.kind)).map((n) => n.id);
+    // the ones kept with the reminders' read state (reminders, partner away, notebooks, partner added)
+    const ids = unread.filter((n) => n.kind !== 'share' && !n.activityId && !n.logId).map((n) => n.id);
     if (ids.length) {
       const next = { ...local, read: [...new Set([...local.read, ...ids])].slice(-MAX_REMINDER_IDS) };
       setLocal(next);
@@ -258,17 +306,38 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
 const KIND = {
   share: { label: 'Shared with you', cta: 'Open list' },
   'partner-add': { label: 'Partner', cta: 'Open Partner' },
+  'partner-away': { label: 'Partner away', cta: 'Message' },
+  note: { label: 'Notebooks', cta: 'Open notebooks' },
   due: { label: 'Due today', cta: 'Open task' },
   overdue: { label: 'Overdue', cta: 'Open task' },
 };
 
-const isUpdate = (n) => !!ACT[n.kind] && !isComment(n);
-const REMINDER = new Set(['due', 'overdue']);
-const labelOf = (n) => (ACT[n.kind] || KIND[n.kind]).label;
+const isUpdate = (n) => (!!ACT[n.kind] && !isComment(n)) || n.kind === 'note';
+const REMINDER = new Set(['due', 'overdue', 'partner-away']);
+const labelOf = (n) => (n.kind === 'note' ? NOTE_ACT[n.noteKind]?.label || KIND.note.label : (ACT[n.kind] || KIND[n.kind]).label);
+const noteText = (n) => noteDid({ kind: n.noteKind, book: n.book, page: n.page });
+// the toast for a notification that arrives while the app is open
+function copyOf(n) {
+  if (n.kind === 'note') return { title: 'Notebooks', description: `${firstName(n.from)} ${noteText(n)}` };
+  const c = notifyCopy(n);
+  return c && { title: c.title, description: c.body };
+}
+// where a notification takes me: its list, or a page of its own
+function openFor(n, onOpen) {
+  if (n.partnerPage) onOpen(null, { partner: true });
+  else if (n.kind === 'partner-away') onOpen(null, { chat: true });
+  else if (n.kind === 'note') onOpen(null, { notebooks: true });
+  else if (n.music) onOpen(null);
+  else if (!n.gone) onOpen(n.listId, { comments: isComment(n) });
+}
 const ctaOf = (n) =>
   n.music ? 'Open music' : n.gone ? null : isComment(n) ? 'Open comments' : ACT[n.kind] || n.kind === 'share' ? (n.letter ? 'Open letter' : 'Open list') : KIND[n.kind].cta;
 
 function Headline({ n }) {
+  if (n.kind === 'partner-away') {
+    return <><b>{n.from.displayName || n.from.email}</b> hasn&apos;t been on the app for {awayForExact(n.away)}. Why not send them a message?</>;
+  }
+  if (n.kind === 'note') return <><b>{n.from.displayName || n.from.email}</b> {noteText(n)}</>;
   if (n.kind === 'partner-add') {
     return <><b>{n.from.displayName || n.from.email}</b> added you as their partner. You can see and change all their lists, letters and music{n.both ? '' : '. Add them back to share yours'}</>;
   }
@@ -288,12 +357,17 @@ function Headline({ n }) {
 }
 
 function KindIcon({ n, size = 36 }) {
-  if (n.kind === 'share' || n.kind === 'partner-add' || ACT[n.kind]) {
+  if (n.kind === 'share' || n.kind === 'partner-add' || n.kind === 'partner-away' || n.kind === 'note' || ACT[n.kind]) {
+    const k = n.kind === 'share' ? 'share' : n.kind === 'note' ? 'note' : n.kind === 'partner-away' ? 'away' : isComment(n) ? 'comment' : n.music ? 'music' : 'update';
     return (
-      <span className={`nt-ic k-${n.kind === 'share' ? 'share' : isComment(n) ? 'comment' : n.music ? 'music' : 'update'}`} style={{ width: size, height: size }}>
+      <span className={`nt-ic k-${k}`} style={{ width: size, height: size }}>
         <Avatar person={n.from} size={size} />
         <span className="nt-ic-mini" aria-hidden="true">
-          {n.kind === 'share' || n.kind === 'partner-add' ? (
+          {n.kind === 'partner-away' ? (
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          ) : n.kind === 'note' ? (
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></svg>
+          ) : n.kind === 'share' || n.kind === 'partner-add' ? (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
           ) : isComment(n) ? (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z" /></svg>
@@ -479,7 +553,7 @@ export default function Notifications({ api, user, onOpen, onViewAll }) {
     };
   }, [open]);
 
-  const go = (n) => { api.setRead(n, true); if (n.partnerPage) onOpen(null, { partner: true }); else if (n.music) onOpen(null); else if (!n.gone) onOpen(n.listId, { comments: isComment(n) }); setOpen(false); };
+  const go = (n) => { api.setRead(n, true); openFor(n, onOpen); setOpen(false); };
 
   return (
     <div className="notif" ref={box}>
@@ -587,7 +661,7 @@ export function NotificationsPage({ api, user, onOpen }) {
   const [settings, setSettings] = useState(false);
   const { items, unread, partnerItems = [], partner } = api;
   const q = query.trim().toLowerCase();
-  const text = (n) => `${n.listTitle} ${n.task?.text || ''} ${n.text || ''} ${n.detail || ''} ${n.from?.displayName || ''} ${n.from?.email || ''}`.toLowerCase();
+  const text = (n) => `${n.listTitle || ''} ${n.task?.text || ''} ${n.text || ''} ${n.detail || ''} ${n.book || ''} ${n.page || ''} ${n.from?.displayName || ''} ${n.from?.email || ''}`.toLowerCase();
   // with a partner: a tab of everything they did (their own activity, read-only)
   const filters = partner
     ? { ...FILTERS, partner: { label: `${(partner.displayName || partner.email).split(/[\s@]/)[0]}'s activity`, test: () => true } }
@@ -602,7 +676,7 @@ export function NotificationsPage({ api, user, onOpen }) {
     { label: 'Due today', value: items.filter((n) => n.kind === 'due').length, tone: 'warn' },
     { label: 'Overdue', value: items.filter((n) => n.kind === 'overdue').length, tone: 'danger' },
   ];
-  const go = (n) => { api.setRead(n, true); if (n.partnerPage) onOpen(null, { partner: true }); else if (n.music) onOpen(null); else if (!n.gone) onOpen(n.listId, { comments: isComment(n) }); };
+  const go = (n) => { api.setRead(n, true); openFor(n, onOpen); };
 
   return (
     <div className="ntp">
@@ -690,6 +764,17 @@ export function NotificationsPage({ api, user, onOpen }) {
 
 // The detail line under a notification on the page
 function Details({ n }) {
+  if (n.kind === 'note') {
+    return (
+      <div className="ntp-d">
+        {n.book && <span className="ntp-list-chip"><i style={{ background: '#7fb8a4' }} />{n.book}</span>}
+        <span className="ntp-d-extra">{fullTime(n.at)}</span>
+      </div>
+    );
+  }
+  if (n.kind === 'partner-away') {
+    return <div className="ntp-d"><span className="ntp-d-extra">last here {fullTime(new Date(n.at.getTime() - n.away))}</span></div>;
+  }
   if (n.kind === 'partner-add') {
     return <div className="ntp-d"><span className="ntp-d-extra">from {n.from.email}</span><span className="ntp-d-extra">{fullTime(n.at)}</span></div>;
   }
