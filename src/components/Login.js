@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { Mail } from 'lucide-react';
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
@@ -12,18 +13,33 @@ import { appUrl } from '@/lib/appUrl';
 import { fb, friendlyError } from '@/lib/firebase';
 import { Alert, AuthBadge, AuthShell, Icon, PasswordInput, Spinner, Strength } from './AuthShell';
 
+const NARROW = '(max-width: 1023px)';
 const RESEND_WAIT = 30; // seconds before "Resend email" works again
+
+// Good morning / afternoon / evening, by the clock on this device
+const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
 // Sign in, create an account, forgot password → check your email. Each is its own step.
 export default function Login() {
-  const [view, setView] = useState(() =>
-    new URLSearchParams(window.location.search).get('auth') === 'forgot' ? 'forgot' : 'signin');
+  // ?auth=forgot or ?auth=signup opens that step (the onboarding's last slide goes to /signup → /?auth=signup)
+  const [view, setView] = useState(() => {
+    const a = new URLSearchParams(window.location.search).get('auth');
+    return a === 'forgot' || a === 'signup' ? a : 'signin';
+  });
   const [moved, setMoved] = useState(false); // after the first step change, focus the new step's first box
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(null); // null | 'email' | 'google'
-  const [msg, setMsg] = useState(null); // { kind: 'err' | 'ok', text, action? }
+  const [msg, setMsg] = useState(null); // { kind: 'err' | 'ok', text, action?, field? } (field: the box the error is about)
+  // below 1024px the page is the phone layout (globals.css): a few words differ there ("Log in", "Enter your email")
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const m = window.matchMedia(NARROW);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
   const [wait, setWait] = useState(0); // resend countdown
   const invited = new URLSearchParams(window.location.search).has('list');
 
@@ -64,8 +80,11 @@ export default function Login() {
     } catch (err) {
       const wrong = ['auth/invalid-credential', 'auth/wrong-password'].includes(err?.code);
       const taken = err?.code === 'auth/email-already-in-use';
+      const field = ['auth/invalid-email', 'auth/user-not-found', 'auth/email-already-in-use'].includes(err?.code) ? 'email'
+        : err?.code === 'auth/weak-password' ? 'password' : null;
       setMsg({
         kind: 'err',
+        field,
         text: friendlyError(err),
         action: wrong ? { label: 'Reset your password', onClick: () => go('forgot') }
           : taken ? { label: 'Sign in instead', onClick: () => go('signin') } : null,
@@ -101,13 +120,31 @@ export default function Login() {
     setBusy(null);
   }
 
-  const emailField = (
+  // an error about one box: under that box on phones (wide screens show it in the alert above the button)
+  const fieldErr = (f) => msg?.kind === 'err' && msg.field === f && (
+    <p className="field-err auth-narrow" id={`${f}-err`}>
+      {msg.text}{msg.action && <> <button type="button" className="link" onClick={msg.action.onClick}>{msg.action.label}</button></>}
+    </p>
+  );
+  // the general error, above the button (on phones only when it isn't about one box)
+  const alert = msg && (
+    <div className={msg.field ? 'auth-wide' : undefined}><Alert kind={msg.kind} action={msg.action}>{msg.text}</Alert></div>
+  );
+  const bad = (f) => msg?.kind === 'err' && msg.field === f;
+
+  const emailBox = (focus) => (
     <div className="field">
       <label htmlFor="email">Email</label>
-      <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-        autoComplete="email" inputMode="email" placeholder="you@example.com" autoFocus={moved} />
+      <div className="inp">
+        <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email" inputMode="email" placeholder={narrow ? 'Enter your email' : 'you@example.com'} autoFocus={focus}
+          aria-invalid={bad('email') || undefined} aria-describedby={bad('email') ? 'email-err' : undefined} />
+        <Mail className="inp-ico" size={18} aria-hidden="true" />
+      </div>
+      {fieldErr('email')}
     </div>
   );
+  const emailField = emailBox(moved);
 
   const googleButton = (
     <>
@@ -122,8 +159,17 @@ export default function Login() {
         )}
         Continue with Google
       </button>
-      <div className="or"><span>or continue with email</span></div>
+      <div className="or"><span><span className="auth-wide">or continue with email</span><span className="auth-narrow">or</span></span></div>
     </>
+  );
+
+  // Sign in / Create account, side by side at the top of the card
+  const tabs = (
+    <div className="auth-tabs" role="tablist" aria-label="Sign in or create an account">
+      <button type="button" role="tab" aria-selected={view === 'signin'} onClick={() => view !== 'signin' && go('signin')}>Sign in</button>
+      <button type="button" role="tab" aria-selected={view === 'signup'} onClick={() => view !== 'signup' && go('signup')}>Create account</button>
+      <span className={view === 'signup' ? 'auth-tabs-on right' : 'auth-tabs-on'} aria-hidden="true" />
+    </div>
   );
 
   const inviteNote = invited && (
@@ -135,12 +181,13 @@ export default function Login() {
 
   return (
     <AuthShell>
+      {(view === 'signin' || view === 'signup') && tabs}
       <div className="auth-view" key={view}>
         {view === 'signin' && (
           <>
             <div className="auth-title">
-              <h1>Welcome back</h1>
-              <p>Sign in to your Shared To-Do account.</p>
+              <h1><span className="auth-wide">{greeting()}</span><span className="auth-narrow">Welcome back.</span></h1>
+              <p><span className="auth-wide">Sign in to pick up where you both left off.</span><span className="auth-narrow">pick up where you left off</span></p>
             </div>
             {inviteNote}
             {googleButton}
@@ -149,18 +196,21 @@ export default function Login() {
               <div className="field">
                 <div className="field-top">
                   <label htmlFor="password">Password</label>
-                  <button type="button" className="link" onClick={() => go('forgot')}>Forgot password?</button>
+                  <button type="button" className="link auth-wide" onClick={() => go('forgot')}>Forgot password?</button>
                 </div>
                 <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password"
-                  invalid={msg?.kind === 'err'} />
+                  placeholder={narrow ? 'Enter your password' : undefined} describedBy={bad('password') ? 'password-err' : undefined}
+                  invalid={msg?.kind === 'err' && (!msg.field || msg.field === 'password')} />
+                {fieldErr('password')}
+                <button type="button" className="link auth-forgot auth-narrow" onClick={() => go('forgot')}>Forgot password?</button>
               </div>
-              {msg && <Alert kind={msg.kind} action={msg.action}>{msg.text}</Alert>}
+              {alert}
               <button className="btn primary block" type="submit" disabled={!!busy}>
-                {busy === 'email' ? <><Spinner />Signing in…</> : 'Sign in'}
+                {busy === 'email' ? <><Spinner />{narrow ? 'Logging in…' : 'Signing in…'}</> : narrow ? 'Log in' : 'Sign in'}
               </button>
             </form>
-            <p className="auth-alt">
-              New to Shared To-Do? <button type="button" className="link" onClick={() => go('signup')}>Create an account</button>
+            <p className="auth-alt auth-narrow">
+              Don&apos;t have an account? <button type="button" className="link" onClick={() => go('signup')}>Sign up</button>
             </p>
           </>
         )}
@@ -168,34 +218,33 @@ export default function Login() {
         {view === 'signup' && (
           <>
             <div className="auth-title">
-              <h1>Create your account</h1>
-              <p>Start a list and share it in seconds.</p>
+              <h1><span className="auth-wide">Make your shared space</span><span className="auth-narrow">A fresh page.</span></h1>
+              <p><span className="auth-wide">Start a list, a notebook or a letter, and share it in seconds.</span><span className="auth-narrow">for the plans you share</span></p>
             </div>
             {inviteNote}
             {googleButton}
             <form className="auth-form" onSubmit={submit}>
               <div className="field">
-                <label htmlFor="name">Full name</label>
+                <label htmlFor="name">{narrow ? 'Name' : 'Full name'}</label>
                 <input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name"
-                  placeholder="e.g. Joseph Ndirangu" autoFocus={moved} />
+                  placeholder={narrow ? 'Enter your name' : 'e.g. Joseph Ndirangu'} autoFocus={moved} />
               </div>
-              <div className="field">
-                <label htmlFor="email">Email</label>
-                <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email" inputMode="email" placeholder="you@example.com" />
-              </div>
+              {emailBox(false)}
               <div className="field">
                 <label htmlFor="password">Password</label>
-                <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="new-password" />
+                <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="new-password"
+                  placeholder={narrow ? 'Create a password' : undefined} invalid={bad('password')}
+                  describedBy={bad('password') ? 'password-err' : undefined} />
+                {fieldErr('password')}
                 <Strength password={password} />
               </div>
-              {msg && <Alert kind={msg.kind} action={msg.action}>{msg.text}</Alert>}
+              {alert}
               <button className="btn primary block" type="submit" disabled={!!busy}>
                 {busy === 'email' ? <><Spinner />Creating account…</> : 'Create account'}
               </button>
             </form>
-            <p className="auth-alt">
-              Already have an account? <button type="button" className="link" onClick={() => go('signin')}>Sign in</button>
+            <p className="auth-alt auth-narrow">
+              Already have an account? <button type="button" className="link" onClick={() => go('signin')}>Log in</button>
             </p>
           </>
         )}

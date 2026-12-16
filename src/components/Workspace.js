@@ -316,9 +316,9 @@ function WorkspaceInner({ user }) {
   //      and the one they saved me under (shown to me on the Partner page)
   const [myNick, setMyNick] = useState(null);
   useEffect(() => watchNick(user.uid, setMyNick), [user.uid]);
-  const [theirNick, setTheirNick] = useState(null);
+  const [theirNick, setTheirNick] = useState(undefined); // undefined while it loads; null once loaded with none
   useEffect(() => {
-    setTheirNick(null);
+    setTheirNick(undefined);
     return partnerUid ? watchNick(partnerUid, setTheirNick) : undefined;
   }, [partnerUid]);
   const nickName = partner && myNick?.email === partner.email ? myNick.name : '';
@@ -326,6 +326,7 @@ function WorkspaceInner({ user }) {
   const partnerApiNick = useMemo(() => ({
     mine: nickName,
     theirs: theirNick && theirNick.email === email ? theirNick.name : '',
+    theirsReady: theirNick !== undefined, // what they call me has been read (the Partner page waits for it)
     save: (v) => saveNick(user, partner.email, v),
   }), [nickName, theirNick, email, user, partner]);
 

@@ -3,6 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { BOOK_COLORS, createNotebook, deleteNote, hideFromRecents, logNote, moveNotes, renameNote, setNotesFav, setNotesIcon } from '@/lib/data';
 import { friendlyError } from '@/lib/firebase';
 import { toDate } from '@/lib/people';
+import BackLink from './BackLink';
 import { ICON_COLORS } from './NotebookPage';
 import { useToast } from './Toast';
 
@@ -330,7 +331,7 @@ function ActivityFeed({ log, whoOf, canOpen, onOpen }) {
 
 export default function NotebooksLibrary({
   notes, books, visits, chatId, user, me, myName, theirName, textOf, loading,
-  tab, setTab, canPeek, onOpen, onPeek, onNewPage, log, whoOf, onOpenLog,
+  tab, setTab, canPeek, onOpen, onPeek, onNewPage, log, whoOf, onOpenLog, back = null,
 }) {
   const toast = useToast();
   const [gone, setGone] = useState(() => new Set()); // torn out, waiting for the Undo toast to go
@@ -529,14 +530,15 @@ export default function NotebooksLibrary({
 
   return (
     <div className="board-wrap nbl">
+      <BackLink back={back} />
       <header className="nbl-head">
         <h1>Notebooks</h1>
+        {/* New notebook is the one action here, on the Notebooks page and in Notebooks opened from the chat (it starts the notebook's first page) */}
         <div className="nbl-head-r">
-          <button type="button" className="btn nbl-new nbl-newbook-btn" aria-label="New notebook" title="Start a new notebook" aria-expanded={!!newBookAt}
+          <button type="button" className="btn primary nbl-new nbl-newbook-btn" title="Start a new notebook" aria-expanded={!!newBookAt}
             onClick={(e) => setNewBookAt(newBookAt ? null : { rect: e.currentTarget.getBoundingClientRect() })}>
             <I name="bookplus" size={16} /><span>New notebook</span>
           </button>
-          <button type="button" className="btn primary nbl-new" onClick={() => onNewPage()}><I name="plus" size={15} sw={2.4} />New page</button>
         </div>
       </header>
 

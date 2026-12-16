@@ -1,13 +1,12 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  MAX_MESSAGE, MAX_TASK_TEXT, MAX_VOICE_B64, MAX_VOICE_SECS, STICKER_PREVIEW, VOICE_PREVIEW,
-  BOOK_COLORS, MAIN_BOOK, addTask, createNotebook, deleteMessage, deleteNote, deleteNotebook, editMessage, emailOf, logNote, visitNote, watchNoteVisits,
+  MAX_MESSAGE, MAX_VOICE_B64, MAX_VOICE_SECS, STICKER_PREVIEW, VOICE_PREVIEW,
+  MAIN_BOOK, addTask, deleteMessage, editMessage, emailOf, visitNote, watchNoteVisits,
   watchNoteLog, watchNotebooks, isUnplaced, markChatRead, myPartnerEmail, nameOf, sendMessage, sendSticker,
-  newNoteId, sendTaskCard, sendVoiceNote, setTyping, startChat, taskPreview, updateTask, watchNotes, watchPerson, watchTasks,
+  sendTaskCard, sendVoiceNote, setTyping, startChat, taskPreview, updateTask, watchNotes, watchPerson, watchTasks,
 } from '@/lib/data';
 import { addDays, byDue, dueLabel, isOverdue, monthLabel, time12, todayKey } from '@/lib/dates';
-import Select, { inDropdown } from './Select';
 import { friendlyError } from '@/lib/firebase';
 import { EMAIL_RE, roleLabel } from '@/lib/permissions';
 import { Avatar, colorFor, displayName, nickOf, toDate } from '@/lib/people';
@@ -19,7 +18,6 @@ import BackLink from './BackLink';
 import EmojiPicker from './EmojiPicker';
 import Loading, { Spinner } from './Loading';
 import { useToast } from './Toast';
-import useNoteSaver from './useNoteSaver';
 import NotebookPage from './NotebookPage';
 import NotebooksLibrary from './NotebooksLibrary';
 import SharedTasks from './SharedTasks';
@@ -331,441 +329,11 @@ function ChatWelcome({ name, onOpen, onAddTask }) {
   );
 }
 
-// The notepad and notebook: + Task (or the 📓 in the header) opens it over the conversation (the whole screen on
-// phones), made like a paper pad: a spiral at the top, a cream ruled page with a red margin, handwriting, the date in
-// the corner. Everything written is saved as it's written into the chat's shared Notebook
-// (chats/{chatId}/notes), as one notebook page that both of you can open again, keep writing in, or tear out.
-// On a page, like a real pad:
-//   ☐ checklists (click a box to tick it), • bullets and 1. numbered lists that carry on when you press Enter
-//   blue, black or red ink · more sheets to flip through · tear a sheet off (and Undo)
-// Add task turns the page into a shared task (its title, and the rest as the task's notes); the page stays in the Notebook.
-// Ctrl+Enter adds; Esc closes.
-const MAX_NOTES = 2000;
-const INKS = [['blue', 'Blue ink'], ['black', 'Black ink'], ['red', 'Red ink']];
-const PREFIX = /^(☐ |☑ |• |\d+\. )/;
-const lineAt = (v, pos) => {
-  const start = v.lastIndexOf('\n', pos - 1) + 1;
-  const nl = v.indexOf('\n', pos);
-  return { start, end: nl < 0 ? v.length : nl };
-};
-// all the lines the selection touches: [{ start, end }]
-const linesIn = (v, a, b) => {
-  const out = [];
-  let p = a;
-  for (;;) {
-    const l = lineAt(v, p);
-    out.push(l);
-    if (l.end >= b || l.end >= v.length) break;
-    p = l.end + 1;
-  }
-  return out;
-};
-const padDate = (d = new Date()) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const hasWriting = (n) => !!(n.title.trim() || n.pages.some((p) => p.trim()));
-const BOOK_KEY = 'chat-notebook'; // the notebook open last, on this device
+// Notebooks: "Our notebook" (every chat has one), the notebook a page is in, and a page's text for its card
 const MAIN_TITLE = 'Our notebook';
 const bookOfNote = (n) => n.book || MAIN_BOOK;
 // a page's text for its card: a page written as blocks keeps # / > / --- markers in its text; the card shows them plainly
 const cardText = (n) => (n.pages || []).join('\n').trim().split('\n').map((l) => (l.trim() === '---' ? '—' : l.replace(/^#{1,3} /, '').replace(/^> /, ''))).join('\n');
-// what each of us did, as a line: "Wifey wrote “Brunch plan” in Our notebook"
-const LOG_TEXT = {
-  'book-new': (l) => <>started the notebook <b>{l.book}</b></>,
-  'book-delete': (l) => <>threw away the notebook <b>{l.book}</b></>,
-  'page-new': (l) => <>wrote <b>{l.page || 'a page'}</b> in {l.book}</>,
-  'page-edit': (l) => <>wrote more in <b>{l.page || 'a page'}</b> ({l.book})</>,
-  'page-task': (l) => <>made <b>{l.page}</b> a shared task</>,
-  'page-tear': (l) => <>tore <b>{l.page || 'a page'}</b> out of {l.book}</>,
-};
-
-function TaskNotepad({ start, notes, books, log, chatId, user, lists, listId, me, name, reply, replyName, onClose, onAdd, onOpenList, onOpenPage, inline = false }) {
-  const toast = useToast();
-  // write: the notepad · pages: one notebook's pages · shelf: all the notebooks · log: what each of us did
-  const [view, setView] = useState(start.view === 'book' ? 'shelf' : start.view === 'log' ? 'log' : start.view === 'pages' ? 'pages' : 'write');
-  const [bookId, setBookIdState] = useState(() => {
-    if (start.bookId) return start.bookId;
-    try { return localStorage.getItem(BOOK_KEY) || MAIN_BOOK; } catch { return MAIN_BOOK; }
-  });
-  const setBookId = (id) => { setBookIdState(id); try { localStorage.setItem(BOOK_KEY, id); } catch { /* not kept */ } };
-  const allBooks = useMemo(() => [{ id: MAIN_BOOK, title: MAIN_TITLE, color: 'mint' }, ...(books || [])], [books]);
-  const bookOf = (id) => allBooks.find((b) => b.id === id) || allBooks[0];
-  const book = bookOf(bookId);
-  useEffect(() => { if (books && !allBooks.some((b) => b.id === bookId)) setBookId(MAIN_BOOK); }, [books]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [newBook, setNewBook] = useState(null); // starting a notebook: { title, color }
-  // the page being written: { id, created (in the Notebook already), book, title, pages, ink, task }
-  const blank = (title = '', b = bookId) => ({ id: newNoteId(chatId), created: false, book: b, title, pages: [''], ink: 'blue', task: null });
-  const fromNote = (n) => ({ id: n.id, created: true, book: bookOfNote(n), title: n.title || '', pages: n.pages?.length ? [...n.pages] : [''], ink: n.ink || 'blue', task: n.task || null });
-  const [note, setNote] = useState(() => {
-    const n = start.noteId && (notes || []).find((x) => x.id === start.noteId);
-    return n ? fromNote(n) : blank(start.title || '');
-  });
-  const [page, setPage] = useState(0);
-  const [torn, setTorn] = useState(null); // the sheet just torn off: { text, at } (for Undo)
-  const [tearing, setTearing] = useState(null); // the notebook page asked to be torn out (tap again to do it)
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const titleEl = useRef(null);
-  const notesEl = useRef(null);
-  const { title, pages, ink } = note;
-  const text = pages[page] ?? '';
-  const total = pages.join('\n\n').trim().length;
-
-  // ---- saving into the Notebook, a moment after each change (and straight away on leaving the page)
-  const { dirty, latest, flush, tellPending, saveState, setSaveState } = useNoteSaver({
-    chatId, user, note, setNote, bookTitle: (id) => bookOf(id).title, hasWriting,
-    pageName: (n) => n.title.trim() || n.pages.join('\n').trim().split('\n')[0], onError: setErr,
-  });
-  const change = (patch) => { dirty.current = true; setErr(''); setNote((n) => ({ ...n, ...patch })); };
-
-  useEffect(() => { if (view === 'write') (title ? notesEl : titleEl).current?.focus(); }, [view, note.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const key = (e) => { if (e.key === 'Escape' && !inDropdown(e.target)) { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [onClose]);
-  useEffect(() => { if (!torn) return undefined; const t = setTimeout(() => setTorn(null), 6000); return () => clearTimeout(t); }, [torn]);
-
-  // ---- writing on the sheet
-  const setText = (v, caret) => {
-    change({ pages: pages.map((p, i) => (i === page ? v : p)) });
-    if (caret != null) requestAnimationFrame(() => { const el = notesEl.current; if (el) { el.focus(); el.setSelectionRange(caret, caret); } });
-  };
-  // ☐ / • / 1. on the lines the cursor is on (the same again takes it off)
-  const listify = (kind) => {
-    const el = notesEl.current;
-    const v = text;
-    const a = el ? el.selectionStart : v.length;
-    const b = el ? el.selectionEnd : v.length;
-    const ls = linesIn(v, a, b);
-    const want = { check: '☐ ', bullet: '• ', number: '1. ' }[kind];
-    const has = (s) => (kind === 'check' ? /^[☐☑] /.test(s) : kind === 'bullet' ? s.startsWith('• ') : /^\d+\. /.test(s));
-    const off = ls.every((l) => has(v.slice(l.start, l.end)));
-    let out = '';
-    let last = 0;
-    let n = 0;
-    let shift = 0;
-    for (const l of ls) {
-      const line = v.slice(l.start, l.end);
-      const bare = line.replace(PREFIX, '');
-      n += 1;
-      const next = off ? bare : (kind === 'number' ? `${n}. ` : want) + bare;
-      out += v.slice(last, l.start) + next;
-      last = l.end;
-      if (l.start <= a) shift += next.length - line.length;
-    }
-    out += v.slice(last);
-    setText(out, Math.max(0, a + shift));
-  };
-  // tick or untick the boxes on the lines the cursor is on
-  const tick = (v, a, b) => {
-    let out = v;
-    for (const l of linesIn(v, a, b).reverse()) {
-      const c = out[l.start];
-      if ((c === '☐' || c === '☑') && out[l.start + 1] === ' ') out = out.slice(0, l.start) + (c === '☐' ? '☑' : '☐') + out.slice(l.start + 1);
-    }
-    return out;
-  };
-  // a click on a box ticks it, like a pen on paper
-  const onPointerUp = () => {
-    const el = notesEl.current;
-    if (!el || el.selectionStart !== el.selectionEnd) return;
-    const pos = el.selectionStart;
-    const { start: s } = lineAt(text, pos);
-    if (pos - s <= 1 && /^[☐☑] /.test(text.slice(s, s + 2))) setText(tick(text, pos, pos), s + 2);
-  };
-  // Enter carries a list on (☑ starts a new ☐, numbers count up); Enter on an empty item ends the list
-  const onNotesKey = (e) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-    const el = e.currentTarget;
-    if (el.selectionStart !== el.selectionEnd) return;
-    const pos = el.selectionStart;
-    const { start: s } = lineAt(text, pos);
-    const m = text.slice(s, pos).match(PREFIX);
-    if (!m) return;
-    e.preventDefault();
-    if (text.slice(s, pos) === m[0] && lineAt(text, pos).end === pos) { setText(text.slice(0, s) + text.slice(pos), s); return; }
-    const nextPre = m[0] === '☑ ' ? '☐ ' : /^\d/.test(m[0]) ? `${parseInt(m[0], 10) + 1}. ` : m[0];
-    const ins = `\n${nextPre}`;
-    setText(text.slice(0, pos) + ins + text.slice(pos), pos + ins.length);
-  };
-
-  // ---- sheets on this page
-  const addSheet = () => { change({ pages: [...pages, ''] }); setPage(pages.length); requestAnimationFrame(() => notesEl.current?.focus()); };
-  const tearOff = () => {
-    if (!text.trim() && pages.length === 1) return;
-    setTorn({ text, at: page });
-    if (pages.length === 1) change({ pages: [''] });
-    else { change({ pages: pages.filter((_, i) => i !== page) }); setPage((p) => Math.max(0, Math.min(p, pages.length - 2))); }
-  };
-  const undoTear = () => {
-    if (!torn) return;
-    const empty = pages.length === 1 && !pages[0];
-    change({ pages: empty ? [torn.text] : [...pages.slice(0, torn.at), torn.text, ...pages.slice(torn.at)] });
-    setPage(empty ? 0 : torn.at);
-    setTorn(null);
-  };
-
-  // ---- the Notebook: open a page, start a new one, tear one out
-  const openNote = async (n) => { if (onOpenPage) { onOpenPage({ noteId: n.id, bookId: bookOfNote(n) }); return; } await flush(); tellPending(); setBookId(bookOfNote(n)); setNote(fromNote(n)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
-  const newPage = async (b = bookId) => { if (onOpenPage) { onOpenPage({ title: '', bookId: typeof b === 'string' ? b : bookId }); return; } await flush(); tellPending(); setBookId(b); setNote(blank('', b)); setPage(0); setTorn(null); setSaveState('idle'); setView('write'); };
-  const tearOut = async (n) => {
-    if (tearing !== n.id) { setTearing(n.id); return; }
-    setTearing(null);
-    try {
-      await deleteNote(chatId, n.id);
-      logNote(chatId, user, 'page-tear', bookOf(bookOfNote(n)).title, n.title || (n.pages || []).join('\n').trim().split('\n')[0]);
-      if (n.id === note.id) { dirty.current = false; setNote(blank()); setPage(0); }
-      toast(`Torn out of ${bookOf(bookOfNote(n)).title}`);
-    } catch (er) { toast(friendlyError(er), 'err'); }
-  };
-  // ---- notebooks: open one, start one, throw one away (with its pages)
-  const openBook = (id) => { setBookId(id); setView('pages'); };
-  const startBook = async () => {
-    const t = (newBook?.title || '').trim();
-    if (!t) return;
-    try {
-      const id = await createNotebook(chatId, user, t, newBook.color);
-      setNewBook(null);
-      openBook(id);
-    } catch (er) { toast(friendlyError(er), 'err'); }
-  };
-  const [binning, setBinning] = useState(false);
-  const throwAway = async () => {
-    if (!binning) { setBinning(true); return; }
-    setBinning(false);
-    const ids = (notes || []).filter((n) => bookOfNote(n) === book.id).map((n) => n.id);
-    try {
-      await deleteNotebook(chatId, user, book, ids);
-      if (ids.includes(note.id)) { dirty.current = false; setNote(blank('', MAIN_BOOK)); }
-      setBookId(MAIN_BOOK);
-      setView('shelf');
-      toast(`Threw away ${book.title}`);
-    } catch (er) { toast(friendlyError(er), 'err'); }
-  };
-
-  // ---- Save: the page goes into the notebook picked below (it's kept as you write too); the notepad closes
-  const savePage = async () => {
-    if (!hasWriting(latest.current)) { setErr('Write something first.'); titleEl.current?.focus(); return; }
-    setBusy(true);
-    setErr('');
-    dirty.current = true;
-    await flush();
-    tellPending();
-    setBusy(false);
-    if (!dirty.current) { toast(`Saved in ${bookOf(latest.current.book).title}`); onClose(); }
-  };
-  // move this page into another notebook
-  const moveTo = (b) => { setBookId(b); change({ book: b }); };
-
-  const tool = (label, onClick, children, extra = {}) => (
-    <button type="button" className="pad-tool" title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()} onClick={onClick} {...extra}>{children}</button>
-  );
-  const pagesIn = (id) => (notes || []).filter((n) => bookOfNote(n) === id);
-  const shown = pagesIn(book.id);
-  const taskList = note.task && lists.find((l) => l.id === note.task.listId);
-  const savedLabel = saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved'
-    : note.created || saveState === 'saved' ? `Saved in ${bookOf(note.book).title}` : `Saves in ${bookOf(note.book).title} as you write`;
-  const whoOf = (email, whoName) => (email === emailOf(user) ? 'You' : (whoName || name).split(' ')[0]);
-  const heads = {
-    write: ['Notepad', <span key="s" className={`pad-saved ${saveState}`}>{savedLabel}</span>],
-    pages: [book.title, `${shown.length} page${shown.length === 1 ? '' : 's'} · shared by ${me} & ${name}`],
-    shelf: ['Notebooks', `${allBooks.length} notebook${allBooks.length === 1 ? '' : 's'} · ${(notes || []).length} pages · ${me} & ${name}`],
-    log: ['Activity', `What ${me} & ${name} did in the notebooks`],
-  };
-  // inline (the Notebooks page on computers): the notebook is a page of its own, not a box over the page
-  const wrapProps = inline ? { className: 'pad-page' } : { className: 'pad-wrap', role: 'presentation', onPointerDown: (e) => { if (e.target === e.currentTarget) onClose(); } };
-  return (
-    <div {...wrapProps}>
-      <section className={`pad pad-v-${view === 'write' ? 'write' : 'list'} ink-${ink}${inline ? ' pad-inline' : ''}`}
-        {...(inline ? { 'aria-label': heads[view][0] } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': heads[view][0] })}
-        onKeyDown={(e) => { if (view === 'write' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); savePage(); } }}>
-        <header className="pad-h">
-          <span className="pad-ic" aria-hidden="true"><Svg name={view === 'write' ? 'addTask' : view === 'log' ? 'clock' : 'book'} size={18} /></span>
-          <div className="pad-h-b">
-            <h2>{heads[view][0]}</h2>
-            <p>{heads[view][1]}</p>
-          </div>
-          <span className="pad-views" role="tablist" aria-label="Notepad, notebooks or activity">
-            <button type="button" role="tab" aria-selected={view === 'write'} onClick={() => (onOpenPage ? onOpenPage({ title: '', bookId }) : setView('write'))}>Write</button>
-            <button type="button" role="tab" aria-selected={view === 'shelf' || view === 'pages'} onClick={async () => { await flush(); setView('shelf'); }}>Notebooks</button>
-            <button type="button" role="tab" aria-selected={view === 'log'} onClick={async () => { await flush(); setView('log'); }}>Activity</button>
-          </span>
-          {!inline && <button type="button" className="wa-ic" onClick={onClose} aria-label="Close" title="Close (it's saved)"><Svg name="close" /></button>}
-        </header>
-
-        {view === 'shelf' ? (
-          <div className="nb">
-            <div className="nb-shelf">
-              {newBook ? (
-                <form className={`nb-cover new c-${newBook.color}`} onSubmit={(e) => { e.preventDefault(); startBook(); }}>
-                  <input autoFocus value={newBook.title} maxLength={80} placeholder="Name it…" aria-label="The new notebook's name"
-                    onChange={(e) => setNewBook((b) => ({ ...b, title: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setNewBook(null); } }} />
-                  <span className="nb-colors" role="radiogroup" aria-label="Cover">
-                    {BOOK_COLORS.map((c) => (
-                      <button key={c} type="button" role="radio" aria-checked={newBook.color === c} aria-label={c} className={`nb-color c-${c}`}
-                        onClick={() => setNewBook((b) => ({ ...b, color: c }))} />
-                    ))}
-                  </span>
-                  <span className="nb-cover-acts">
-                    <button type="button" className="pad-tool" onClick={() => setNewBook(null)}>Cancel</button>
-                    <button type="submit" className="pad-add" disabled={!newBook.title.trim()}>Start it</button>
-                  </span>
-                </form>
-              ) : (
-                <button type="button" className="nb-new" onClick={() => setNewBook({ title: '', color: BOOK_COLORS[(allBooks.length) % BOOK_COLORS.length] })}>
-                  <span aria-hidden="true">＋</span>New notebook
-                </button>
-              )}
-              {allBooks.map((b) => {
-                const ps = pagesIn(b.id);
-                const last = ps[0];
-                return (
-                  <button key={b.id} type="button" className={`nb-cover c-${b.color || 'mint'}${b.id === note.book ? ' on' : ''}`} onClick={() => openBook(b.id)}>
-                    <span className="nb-label">
-                      <b>{b.title}</b>
-                      <span>{ps.length} page{ps.length === 1 ? '' : 's'}</span>
-                    </span>
-                    <span className="nb-cover-f">
-                      {last ? `${whoOf(last.updatedBy, last.updatedByName)} · ${last.updatedAt ? dayLabel(toDate(last.updatedAt)) : ''}`
-                        : b.id === MAIN_BOOK ? 'Every chat has one' : `Started by ${whoOf(b.createdBy, b.createdByName)}`}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : view === 'pages' ? (
-          <div className="nb">
-            <div className="nb-bar">
-              <button type="button" className="pad-tool" onClick={() => setView('shelf')}><Svg name="back" size={15} />Notebooks</button>
-              <span className={`nb-dot c-${book.color || 'mint'}`} aria-hidden="true" />
-              <b>{book.title}</b>
-              {book.id !== MAIN_BOOK && (
-                <button type="button" className={binning ? 'nb-tear on' : 'pad-tool'} onClick={throwAway} onBlur={() => setBinning(false)}
-                  title="Throw this notebook away, with its pages, for both of you">
-                  {binning ? `Throw away ${shown.length} page${shown.length === 1 ? '' : 's'} too?` : <><Svg name="trash" size={14} />Throw away</>}
-                </button>
-              )}
-            </div>
-            <div className="nb-grid">
-              <button type="button" className="nb-new" onClick={() => newPage(book.id)}><span aria-hidden="true">＋</span>New page</button>
-              {shown.map((n) => {
-                const body = cardText(n);
-                const when = n.updatedAt ? toDate(n.updatedAt) : null;
-                return (
-                  <article key={n.id} className={`nb-page ink-${n.ink || 'blue'}${n.id === note.id ? ' on' : ''}`}>
-                    <button type="button" className="nb-open" onClick={() => openNote(n)} aria-label={`Open ${n.title || 'untitled page'}`}>
-                      <span className="nb-date">{when ? padDate(when) : ''}</span>
-                      <b className="nb-title">{n.title || body.split('\n')[0] || 'Untitled'}</b>
-                      <span className="nb-body">{n.title ? body : body.split('\n').slice(1).join('\n')}</span>
-                    </button>
-                    <footer className="nb-f">
-                      <span>{whoOf(n.updatedBy, n.updatedByName)}{n.pages?.length > 1 ? ` · ${n.pages.length} sheets` : ''}</span>
-                      {n.task && <span className="nb-task" title="It's a shared task"><Svg name="check" size={12} sw={3} />Task</span>}
-                      <button type="button" className={tearing === n.id ? 'nb-tear on' : 'nb-tear'} onClick={() => tearOut(n)}
-                        onBlur={() => setTearing((x) => (x === n.id ? null : x))} aria-label={tearing === n.id ? 'Tap again to tear it out for both of you' : `Tear out ${n.title || 'this page'}`}>
-                        {tearing === n.id ? 'Tear out?' : <Svg name="trash" size={14} />}
-                      </button>
-                    </footer>
-                  </article>
-                );
-              })}
-            </div>
-            {!shown.length && <p className="nb-none">No pages yet. Everything either of you writes in this notebook is kept here for both of you.</p>}
-          </div>
-        ) : view === 'log' ? (
-          <div className="nb">
-            {(log || []).length ? (
-              <ol className="nb-log">
-                {log.map((l) => {
-                  const when = l.at ? toDate(l.at) : null;
-                  const mine = l.who === emailOf(user);
-                  return (
-                    <li key={l.id} className={mine ? 'mine' : ''}>
-                      <span className={`nb-log-ic k-${l.kind}`} aria-hidden="true">
-                        <Svg name={l.kind === 'page-task' ? 'check' : l.kind.endsWith('tear') || l.kind.endsWith('delete') ? 'trash' : 'book'} size={14} sw={l.kind === 'page-task' ? 3 : 2} />
-                      </span>
-                      <span className="nb-log-t"><b>{whoOf(l.who, l.whoName)}</b> {(LOG_TEXT[l.kind] || (() => 'did something'))(l)}</span>
-                      <span className="nb-log-when">{when ? `${dayLabel(when) === 'Today' ? '' : `${dayLabel(when)} · `}${clock(when)}` : ''}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-            ) : <p className="nb-none">Nothing yet. When either of you writes a page, starts a notebook or makes a page a task, it shows here for both of you.</p>}
-          </div>
-        ) : (
-          <>
-            <div className="pad-tools" role="toolbar" aria-label="Notepad tools">
-              {tool('Checklist', () => listify('check'), <><span aria-hidden="true">☐</span>Checklist</>)}
-              {tool('Tick the boxes on these lines', () => { const el = notesEl.current; const a = el?.selectionStart ?? 0; const b = el?.selectionEnd ?? 0; setText(tick(text, a, b), b); }, <span aria-hidden="true">☑</span>)}
-              {tool('Bullets', () => listify('bullet'), <span aria-hidden="true">•</span>)}
-              {tool('Numbered list', () => listify('number'), <span aria-hidden="true">1.</span>)}
-              <span className="pad-sep" aria-hidden="true" />
-              <span className="pad-inks" role="radiogroup" aria-label="Ink">
-                {INKS.map(([k, label]) => (
-                  <button key={k} type="button" role="radio" aria-checked={ink === k} aria-label={label} title={label}
-                    className={`pad-ink ${k}`} onMouseDown={(e) => e.preventDefault()} onClick={() => change({ ink: k })} />
-                ))}
-              </span>
-              <span className="pad-sep" aria-hidden="true" />
-              {tool('Tear off this sheet', tearOff, <><Svg name="trash" size={15} />Tear off</>, { disabled: !text.trim() && pages.length === 1 })}
-              {torn && <button type="button" className="pad-undo" onClick={undoTear}>Sheet torn off · Undo</button>}
-            </div>
-
-
-            <div className="pad-sheet">
-              <div className="pad-rings" aria-hidden="true" />
-              <div className="pad-paper">
-                <span className="pad-date" aria-hidden="true">{padDate()}</span>
-                <input ref={titleEl} className="pad-title" value={title} maxLength={MAX_TASK_TEXT} placeholder="Title…"
-                  aria-label="Title" onChange={(e) => change({ title: e.target.value })}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); notesEl.current?.focus(); } }} />
-                <textarea ref={notesEl} className="pad-notes" value={text} aria-label={`Notes, sheet ${page + 1} of ${pages.length}`} spellCheck
-                  placeholder={page === 0 ? 'Note down anything…\n☐ Tap Checklist for tick boxes\n• or bullets, numbers, another sheet' : 'Keep writing…'}
-                  onChange={(e) => setText(e.target.value)} onKeyDown={onNotesKey} onPointerUp={onPointerUp} />
-              </div>
-              <div className="pad-pages">
-                <button type="button" className="pad-tool" onClick={() => setPage((p) => p - 1)} disabled={page === 0} aria-label="Previous sheet"><Svg name="back" size={16} /></button>
-                <span aria-live="polite">Sheet {page + 1} of {pages.length}</span>
-                <button type="button" className="pad-tool" onClick={() => setPage((p) => p + 1)} disabled={page >= pages.length - 1} aria-label="Next sheet">
-                  <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Svg name="back" size={16} /></span>
-                </button>
-                <button type="button" className="pad-tool" onClick={addSheet} title="Another sheet on this page" disabled={pages.length >= 30}>＋ Sheet</button>
-                <span className={total > MAX_NOTES ? 'pad-count over' : 'pad-count'}>{total ? `${total}/${MAX_NOTES}` : ''}</span>
-              </div>
-            </div>
-
-            <footer className="pad-f">
-              {note.task ? (
-                <>
-                  <span className="pad-done"><Svg name="done" size={16} />This page is a shared task{taskList ? ` on ${taskList.title}` : ''}</span>
-                  <span className="pad-go">
-                    {taskList && onOpenList && <button type="button" className="pad-tool" onClick={() => onOpenList(taskList.id)}>Open its list</button>}
-                    <button type="button" className="pad-add" onClick={newPage}><span aria-hidden="true">＋</span>New page</button>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="pad-in">
-                    <span className="pad-in-l">Save in</span>
-                    <Select value={note.book} onChange={moveTo} label="The notebook it's saved in" placement="top start" className="pad-sel"
-                      options={allBooks.map((b) => ({ value: b.id, label: b.title }))} />
-                  </span>
-                  <span className="pad-go">
-                    <button type="button" className="pad-tool" onClick={() => newPage(note.book)} title="Start another page">＋ New page</button>
-                    <button type="button" className="pad-add" onClick={savePage} disabled={busy} title="Save to the notebook (Ctrl+Enter)">
-                      {busy ? <Spinner aria-hidden="true" /> : <Svg name="book" size={18} />}Save to notebook
-                    </button>
-                  </span>
-                </>
-              )}
-              {err && <p className="pad-err" role="alert">{err}</p>}
-            </footer>
-          </>
-        )}
-      </section>
-    </div>
-  );
-}
 
 // A task card's tick box (in the chat and in Shared Tasks)
 function TaskTick({ done, label, disabled, onClick }) {
@@ -1086,7 +654,6 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   const theirFirst = nicks?.mine || name.split(' ')[0];
 
   // ---- shared tasks: the notepad (+ Task opens it), the list they go on, the cards' live tasks, and All / Tasks only / Unchecked
-  const [pad, setPad] = useState(null); // the notepad, open: { title } to start from, or { view: 'book' } for the Notebook
   // Shared tasks, in place of the conversation: { view: 'tasks', tab } · { view: 'new', title } · { view: 'task', listId, id }.
   // Each step is a step in the history, so Back (the phone's too) goes back through them to the chat.
   const [stPage, setStPage] = useState(null);
@@ -1118,10 +685,6 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   const openTaskPage = (r) => goTasks({ view: 'task', listId: r.listId, id: r.id });
   const [notes, setNotes] = useState(null); // the shared Notebook's pages, newest first
   useEffect(() => watchNotes(chatId, setNotes, () => setNotes([])), [chatId]);
-  const [books, setBooks] = useState(null); // the notebooks we've started (besides "Our notebook")
-  useEffect(() => watchNotebooks(chatId, setBooks, () => setBooks([])), [chatId]);
-  const [noteLog, setNoteLog] = useState(null); // what each of us did in them
-  useEffect(() => watchNoteLog(chatId, setNoteLog, () => setNoteLog([])), [chatId]);
   const [show, setShow] = useState('all');
   const taskLists = useMemo(() => chatListsFor(lists, other), [lists, other]);
   const [listPick, setListPick] = useState(null);
@@ -1615,7 +1178,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
           {/* Shared tasks: a drawer wherever the panel beside the chat doesn't fit (or isn't there) */}
           <button type="button" className="wa-ic hide-xs tasks-btn" onClick={() => goTasks({ view: 'tasks' })}
             aria-label="Shared tasks" title="Shared tasks"><Svg name="addTask" /></button>
-          <button type="button" className={pad?.view === 'book' ? 'wa-ic hide-xs on' : 'wa-ic hide-xs'} onClick={() => setPad({ view: 'book' })}
+          <button type="button" className="wa-ic hide-xs" onClick={() => goTasks({ view: 'notebooks' })}
             aria-label="Notebooks" title={`Notebooks${notes?.length ? ` · ${notes.length} page${notes.length === 1 ? '' : 's'}` : ''}`}><Svg name="book" /></button>
           <button type="button" className={finding ? 'wa-ic hide-xs on' : 'wa-ic hide-xs'} onClick={() => (finding ? closeFind() : setFinding(true))}
             aria-label="Search messages" title="Search messages"><Svg name="search" /></button>
@@ -1628,7 +1191,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             { label: 'Add shared task', className: 'xs-only', onClick: openPad },
             { label: 'Contact info', onClick: onInfo },
             { label: 'Shared tasks', onClick: () => goTasks({ view: 'tasks' }) },
-            { label: 'Notebooks', onClick: () => setPad({ view: 'book' }) },
+            { label: 'Notebooks', onClick: () => goTasks({ view: 'notebooks' }) },
             { label: 'Search messages', onClick: () => setFinding(true) },
           ]} />
         </span>
@@ -1769,12 +1332,15 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
           </div>
         )}
       </form>
-      {pad && (
-        <TaskNotepad start={pad} notes={notes} books={books} log={noteLog} chatId={chatId} user={user} onOpenList={onOpenList} lists={taskLists} listId={addTo?.id} me={myFirst} name={theirFirst} reply={reply}
-          replyName={reply ? (reply.from === me ? 'You' : name) : ''} onClose={() => setPad(null)} onAdd={addFromPad} />
-      )}
     </div>
-    {stPage && (
+    {/* Notebooks, in place of the chat: the whole Notebooks dashboard (‹ Chat, or Back, comes back here) */}
+    {stPage?.view === 'notebooks' && (
+      <div className="chat-tasks chat-nb">
+        <NotebooksPage api={api} user={user} lists={lists} nicks={nicks} onOpenList={onOpenList} onOpenChat={toChat}
+          back={{ label: 'Chat', onClick: toChat }} />
+      </div>
+    )}
+    {stPage && stPage.view !== 'notebooks' && (
       <div className="chat-tasks">
         <SharedTasks page={stPage} go={goTasks} back={tasksBack} toChat={toChat} me={myFirst} name={theirFirst} uid={user.uid} user={user}
           tasks={railAll} loading={railItems.loading} shares={taskLists.length} onToggle={toggleTask} activity={taskActivity}
@@ -1985,7 +1551,7 @@ export function ChatIcon({ size = 18 }) {
 // The Notebooks page (sidebar → Notebooks), laid out like Love letters: every notebook the two of you share, each
 // with its pages as paper cards, newest first, and what each of you did lately. A page opens in the same notepad
 // as in the chat (and Add task there puts its card in the chat too).
-export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat, onOpenList, withPartner = false }) {
+export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat, onOpenList, withPartner = false, back = null }) {
   const toast = useToast();
   const { chatId, other } = api;
   const [notes, setNotes] = useState(null);
@@ -2109,7 +1675,7 @@ export function NotebooksPage({ api, user, lists = [], nicks = null, onOpenChat,
     <>
       <NotebooksLibrary notes={notes} books={allBooks} visits={visits} chatId={chatId} user={user} me={me}
         myName={nameOf(user)} theirName={name || theirFirst} textOf={textOf} loading={loading}
-        tab={tab} setTab={setTab} canPeek={wide}
+        tab={tab} setTab={setTab} canPeek={wide} back={back}
         onOpen={(id) => { setPeek(null); setPad({ noteId: id, bookId: bookOfNote((notes || []).find((n) => n.id === id) || {}) }); }}
         onPeek={setPeek} onNewPage={(bookId) => setPad(bookId ? { title: '', bookId } : { title: '' })} log={log} whoOf={whoOf}
         onOpenLog={(l) => {

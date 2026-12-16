@@ -13,3 +13,4 @@ npm-debug.log*
 service-account*.json
 
 firestore-debug.log
+.next-check/

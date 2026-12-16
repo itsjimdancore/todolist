@@ -5,7 +5,16 @@ process.env.NEXT_PUBLIC_BUILD_ID ||= process.env.VERCEL_GIT_COMMIT_SHA || String
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // a check build can go elsewhere (NEXT_DIST_DIR=.next-check) without touching a running dev server's .next
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   env: { NEXT_PUBLIC_BUILD_ID: process.env.NEXT_PUBLIC_BUILD_ID },
+  // sign in and sign up both live on / (the onboarding screens link to them by these names too)
+  async redirects() {
+    return [
+      { source: '/login', destination: '/', permanent: false },
+      { source: '/signup', destination: '/?auth=signup', permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

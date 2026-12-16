@@ -957,30 +957,190 @@ ul.tasks { list-style: none; margin: 0; padding: 0; }
   background: radial-gradient(800px 520px at 0% 0%, rgb(79 194 176 / .16), transparent 62%),
     radial-gradient(640px 420px at 100% 100%, rgb(79 194 176 / .09), transparent 62%), var(--surface); }
 .auth-logo, .auth-mobile-brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 18px; }
-.auth-pitch h2 { font-size: clamp(30px, 3.2vw, 44px); line-height: 1.08; letter-spacing: -.025em; max-width: 13ch; }
-.auth-pitch > p { color: var(--muted); max-width: 40ch; margin-top: 14px; font-size: 16px; }
-.auth-points { list-style: none; padding: 0; margin: 28px 0 0; display: flex; flex-direction: column; gap: 12px; }
-.auth-points li { display: flex; gap: 10px; align-items: center; font-size: 15px; }
-.auth-points .tick { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.auth-split { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+.auth-brand { gap: 28px; padding: 40px clamp(32px, 4.5vw, 72px) 36px;
+  background:
+    radial-gradient(900px 560px at 8% -10%, rgb(79 194 176 / .15), transparent 60%),
+    radial-gradient(700px 480px at 110% 110%, rgb(163 32 42 / .10), transparent 60%),
+    var(--surface); }
+/* a faint dotted table top under the desk */
+.auth-brand::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(rgb(229 236 234 / .07) 1px, transparent 1.2px); background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 35%, #000 80%, transparent 100%); }
+.auth-brand > * { position: relative; }
+/* the edge between the two sides is a wave (the panel itself is cut by it), not a straight line */
+.auth-brand { border-right: none; }
+.auth-brand::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 48px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2248%22%20height%3D%22360%22%20viewBox%3D%220%200%2048%20360%22%3E%3Cpath%20d%3D%22M24%200C2%2090%2046%2090%2024%20180S2%20270%2024%20360H48V0z%22%20fill%3D%22%230f1514%22%2F%3E%3Cpath%20d%3D%22M24%200C2%2090%2046%2090%2024%20180S2%20270%2024%20360%22%20fill%3D%22none%22%20stroke%3D%22%232c3a37%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E") repeat-y right top / 48px 360px; }
+.auth-pitch h2 { font-size: clamp(32px, min(3.4vw, 6.4vh), 50px); font-weight: 600; line-height: 1.06; letter-spacing: -.025em; max-width: 16ch; }
+.auth-pitch > p { color: var(--muted); max-width: 46ch; margin-top: 16px; font-size: 16px; line-height: 1.6; }
+.auth-private { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.auth-private svg { color: var(--accent); }
 
-/* the sample list card on the brand panel */
-.auth-mock { width: min(340px, 100%); padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg);
-  box-shadow: 0 30px 70px rgb(0 0 0 / .5); transform: rotate(-2deg); display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
-.auth-mock-h { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); font-size: 16px; }
-.auth-mock-avs { display: flex; }
-.auth-mock-avs i { width: 24px; height: 24px; margin-left: -7px; border: 2px solid var(--bg); border-radius: 50%; display: grid; place-items: center;
-  font-style: normal; font-size: 10px; font-weight: 700; color: #fff; font-family: var(--body); }
-.auth-mock-bar { height: 5px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
-.auth-mock-bar span { display: block; width: 66%; height: 100%; background: var(--accent); }
-.auth-mock-row { display: flex; align-items: center; gap: 10px; }
-.auth-mock-row span { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--muted); flex: none; }
-.auth-mock-row.done { color: var(--muted); text-decoration: line-through; }
-.auth-mock-row.done span { background: var(--accent); border-color: var(--accent); }
+/* ---- the desk: four things from the app, turned a little, overlapping like objects on a table ---- */
+/* the panel is exactly the window tall (it never scrolls): the desk takes what the words leave, and shrinks on short screens */
+.auth-brand { height: 100vh; height: 100dvh; position: sticky; top: 0; justify-content: flex-start; }
+.auth-pitch { flex: none; }
+.auth-private { flex: none; margin-top: auto; }
+.desk { position: relative; flex: 1 1 auto; min-height: 0; max-height: 400px; width: 100%; max-width: 560px; }
+.desk-o { position: absolute; box-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 24px 50px -12px rgb(0 0 0 / .65), 0 6px 14px rgb(0 0 0 / .3); }
+
+/* a ruled notebook page with a handwritten note */
+.desk-note { left: 0; top: 4%; width: 47%; min-width: 200px; padding: 22px 18px 20px 30px; border-radius: 4px; transform: rotate(-5deg);
+  display: flex; flex-direction: column; color: #2a3a4f; font-family: 'Caveat', cursive; font-size: 21px; line-height: 28px;
+  background:
+    linear-gradient(90deg, transparent 21px, rgb(214 80 80 / .55) 21px 22.5px, transparent 22.5px),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgb(120 150 190 / .35) 27px 28px),
+    #fbf7ec; background-position: 0 0, 0 22px, 0 0; }
+.desk-note b { font-size: 26px; font-weight: 700; color: #1d2b3e; }
+.desk-note-date { position: absolute; top: 4px; right: 12px; font-size: 16px; opacity: .6; }
+
+/* a shared list, as it looks in the app */
+.desk-list { right: 2%; top: 0; width: 50%; min-width: 220px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--bg); transform: rotate(3deg); display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.desk-list-h { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); font-size: 16px; }
+.desk-avs { display: flex; }
+.desk-avs i { width: 24px; height: 24px; margin-left: -7px; border: 2px solid var(--bg); border-radius: 50%; display: grid; place-items: center;
+  font: 700 10px var(--mono); color: #fff; }
+.desk-bar { height: 5px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.desk-bar span { display: block; width: 66%; height: 100%; background: var(--accent); }
+.desk-row { display: flex; align-items: center; gap: 10px; }
+.desk-row > span { flex: none; width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid var(--muted); display: grid; place-items: center; }
+.desk-row.done { color: var(--muted); text-decoration: line-through; }
+.desk-row.done > span { background: var(--accent); border-color: var(--accent); }
+.desk-row.done .tick { width: auto; height: auto; background: none; color: var(--accent-ink); }
+
+/* a love letter: an envelope with a wax seal */
+.desk-letter { left: 30%; bottom: 2%; width: 40%; min-width: 190px; aspect-ratio: 1.6; border-radius: 6px; transform: rotate(-2deg);
+  background: linear-gradient(160deg, #fdf5e2, #f0dcb4); overflow: hidden; }
+.desk-letter::before { content: ''; position: absolute; inset: 0 0 auto; height: 58%;
+  background: linear-gradient(160deg, #f6e7c8, #e6cc98); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 2px rgb(59 36 18 / .18)); }
+.desk-letter-to { position: absolute; left: 16px; bottom: 12px; font-family: 'Caveat', cursive; font-size: 22px; font-weight: 600; color: #3b2412; }
+.desk-seal { position: absolute; left: 50%; top: 58%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #c9363f, #a3202a 55%, #7a1219); color: rgb(255 225 220 / .85); font-size: 15px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / .35), inset 0 -2px 3px rgb(0 0 0 / .25); }
+
+/* a couple of chat bubbles */
+.desk-chat { right: 0; bottom: 14%; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; box-shadow: none; transform: rotate(2deg); }
+.desk-bub { max-width: 210px; padding: 8px 12px; border-radius: 14px; font-family: var(--mono); font-size: 13px; line-height: 1.35;
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / .6); }
+.desk-bub.them { align-self: flex-start; background: var(--sunk); color: var(--fg); border-bottom-left-radius: 4px; }
+.desk-bub.me { background: #1f5a4f; color: #e6f6f1; border-bottom-right-radius: 4px; }
+
+/* on load, once: the things settle onto the desk, one after another */
+@media (prefers-reduced-motion: no-preference) {
+  .desk-note { --r: -5deg; animation-delay: .05s; }
+  .desk-list { --r: 3deg; animation-delay: .18s; }
+  .desk-letter { --r: -2deg; animation-delay: .32s; }
+  .desk-chat { --r: 2deg; animation-delay: .5s; }
+  @keyframes desk-in { from { opacity: 0; transform: translateY(26px) rotate(calc(var(--r) * 2.2)) scale(.96); } to { opacity: 1; transform: rotate(var(--r)); } }
+}
+
+/* ---- playing with the desk ---- */
+.desk-o { --r: 0deg; transition: transform .35s cubic-bezier(.2, .9, .25, 1.1), box-shadow .35s; }
+.desk-note { --r: -5deg; z-index: 1; }
+.desk-list { --r: 3deg; z-index: 2; }
+.desk-letter { --r: -2deg; z-index: 3; }
+.desk-chat { --r: 2deg; z-index: 4; }
+/* point at a thing and it lifts off the table and straightens */
+.desk-o:hover { z-index: 6; transform: translateY(-8px) rotate(calc(var(--r) * .25)) scale(1.03);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 40px 70px -14px rgb(0 0 0 / .75), 0 10px 20px rgb(0 0 0 / .35); }
+.desk-chat:hover { box-shadow: none; }
+
+/* tick boxes you can tap: the notebook's and the list's */
+.desk-tap, .desk-row { all: unset; box-sizing: border-box; cursor: pointer; }
+.desk-tap { display: block; padding-right: 6px; border-radius: 4px; }
+.desk-tap:hover { background: rgb(79 120 190 / .08); }
+.desk-tap.on { color: #5b6b80; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.desk-row { display: flex; align-items: center; gap: 10px; margin: 0 -6px; padding: 2px 6px; border-radius: 7px; }
+.desk-row:hover { background: var(--sunk); }
+.desk-row > span { transition: background .2s, border-color .2s, transform .2s; }
+.desk-row:active > span { transform: scale(.85); }
+.desk-bar span { transition: width .5s cubic-bezier(.2, .9, .25, 1); }
+
+/* the love letter: an envelope with a note inside that rises when you point at it */
+.desk-letter { background: none; overflow: visible; box-shadow: none; }
+.desk-letter::before { content: none; }
+.desk-env { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: 6px; background: linear-gradient(160deg, #fdf5e2, #f0dcb4);
+  box-shadow: 0 24px 50px -12px rgb(0 0 0 / .65), 0 6px 14px rgb(0 0 0 / .3); }
+.desk-env::before { content: ''; position: absolute; inset: 0 0 auto; height: 58%;
+  background: linear-gradient(160deg, #f6e7c8, #e6cc98); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 2px rgb(59 36 18 / .18)); }
+.desk-paper { position: absolute; left: 9%; right: 9%; top: 8%; height: 80%; z-index: 0; padding: 10px 12px; border-radius: 3px;
+  background: #fffaf0; color: #3b2412; font-family: 'Caveat', cursive; font-size: 18px; line-height: 1.2; text-align: center;
+  box-shadow: 0 2px 6px rgb(0 0 0 / .25); transition: transform .45s cubic-bezier(.2, .9, .25, 1.1); }
+.desk-letter:hover .desk-paper { transform: translateY(-62%); }
+
+/* the chat: they ask, you type, your answer arrives; tick the last task and they answer back */
+.desk-typing { position: absolute; right: 0; bottom: 0; display: inline-flex; gap: 4px; padding: 10px 12px; border-radius: 14px 14px 4px 14px; background: #1f5a4f; }
+.desk-typing i { width: 6px; height: 6px; border-radius: 50%; background: #bfe9df; }
+.desk-bub.pop { border: 1px solid rgb(79 194 176 / .45); }
+
+/* the hint, handwritten, pointing at the list */
+.desk-hint { position: absolute; left: 34%; bottom: -46px; z-index: 5; display: flex; align-items: flex-end; gap: 2px; pointer-events: none;
+  font-family: 'Caveat', cursive; font-size: 21px; color: var(--accent); transform: rotate(-4deg); }
+.desk-hint svg { transform: translateY(-14px) scaleX(-1); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* the settling-in happens before anything else, and leaves the hover free afterwards */
+  .desk-o { animation: desk-in .7s cubic-bezier(.2, .9, .25, 1.05) backwards; }
+  .desk-typing { opacity: 0; animation: desk-typing 1.6s 1s; }
+  .desk-typing i { animation: desk-dot .9s ease-in-out infinite; }
+  .desk-typing i:nth-child(2) { animation-delay: .15s; }
+  .desk-typing i:nth-child(3) { animation-delay: .3s; }
+  .desk-bub.late { animation: desk-pop .4s 2.6s cubic-bezier(.2, .9, .25, 1.2) backwards; }
+  .desk-bub.pop { animation: desk-pop .45s cubic-bezier(.2, .9, .25, 1.3) backwards; }
+  .desk-hint { animation: desk-hint .5s 3s ease-out backwards; }
+  @keyframes desk-typing { 0% { opacity: 0; } 10%, 90% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes desk-dot { 50% { transform: translateY(-3px); opacity: .5; } }
+  @keyframes desk-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+  @keyframes desk-hint { from { opacity: 0; transform: rotate(-4deg) translateY(6px); } }
+}
+/* the typing dots only belong to the moment before the answer: without motion, the answer is simply there */
+@media (prefers-reduced-motion: reduce) { .desk-typing { display: none; } }
+
+@media (max-height: 760px) {
+  .auth-brand { gap: 20px; padding-top: 30px; padding-bottom: 26px; }
+  .auth-pitch > p { margin-top: 10px; font-size: 15px; }
+  .desk-note { font-size: 18px; line-height: 23px; padding: 16px 14px 14px 28px; background-position: 0 0, 0 16px, 0 0;
+    background-image: linear-gradient(90deg, transparent 21px, rgb(214 80 80 / .55) 21px 22.5px, transparent 22.5px),
+      repeating-linear-gradient(180deg, transparent 0 22px, rgb(120 150 190 / .35) 22px 23px); }
+  .desk-note b { font-size: 22px; }
+  .desk-list { padding: 12px 14px; gap: 7px; font-size: 13px; }
+  .desk-letter { width: 34%; min-width: 160px; }
+  .desk-bub { font-size: 12px; padding: 6px 10px; }
+}
+@media (max-height: 640px) { .desk-letter { left: 20%; width: 31%; min-width: 160px; bottom: 2%; } .desk-paper { font-size: 14px; } .desk-letter-to { font-size: 18px; left: 12px; bottom: 6px; } .desk-seal { width: 30px; height: 30px; margin: -15px 0 0 -15px; font-size: 12px; } }
+
+/* the form side: the same form, a touch more presence */
+.auth-main { background: var(--bg); }
+.auth-title h1 { font-size: 30px; font-weight: 600; }
+/* the form as a card raised off the page: a teal edge along its top that brightens while you're typing in it */
+.auth-card { position: relative; width: min(440px, 100%); padding: 26px 30px 30px; border: 1px solid var(--line); border-radius: 20px;
+  background: none; display: flex; flex-direction: column; gap: 22px; }
+.auth-card::before { content: ''; position: absolute; left: 24px; right: 24px; top: -1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgb(79 194 176 / .55), transparent); transition: opacity .3s, left .4s, right .4s; opacity: .6; }
+.auth-card:focus-within::before { opacity: 1; left: 0; right: 0; background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent); }
+.auth-card input:not([type=checkbox]), .auth-card input:not([type=checkbox]):focus { background: transparent; }
+.auth-card .google { background: transparent; }
+.auth-card .google:hover { border-color: #3d4f4b; }
+
+/* Sign in | Create account: a switch, its highlight sliding to the side you pick */
+.auth-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; background: transparent;
+  border: 1px solid var(--line); }
+.auth-tabs button { position: relative; z-index: 1; height: 38px; border: none; border-radius: 9px; background: none; color: var(--muted);
+  font: 600 14px var(--mono); cursor: pointer; transition: color .2s; }
+.auth-tabs button[aria-selected="true"] { color: var(--fg); }
+.auth-tabs button:hover { color: var(--fg); }
+.auth-tabs-on { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 9px; background: var(--sunk);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 4px 12px rgb(0 0 0 / .3); transition: transform .35s cubic-bezier(.2, .9, .25, 1.1); }
+.auth-tabs-on.right { transform: translateX(100%); }
+@media (prefers-reduced-motion: reduce) { .auth-tabs-on, .auth-card::before { transition: none; } }
+.auth-title h1 { font-size: 32px; }
 
 .auth-main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
   padding: max(32px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom)); }
 .auth-mobile-brand { display: none; }
-.auth-card { width: min(400px, 100%); }
+.auth-card { width: min(440px, 100%); }
 .auth-view { display: flex; flex-direction: column; gap: 18px; }
 @media (prefers-reduced-motion: no-preference) {
   .auth-view { animation: auth-in .32s cubic-bezier(.2, .8, .2, 1) both; }
@@ -1002,7 +1162,7 @@ ul.tasks { list-style: none; margin: 0; padding: 0; }
 .auth-card .field { gap: 6px; }
 .auth-card .field label { font-size: 13.5px; font-weight: 500; color: var(--fg); }
 .field-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.auth-card input:not([type=checkbox]) { width: 100%; height: 46px; padding: 0 14px; font-size: 15px; background: var(--surface); border-radius: 10px;
+.auth-card input:not([type=checkbox]) { width: 100%; height: 46px; padding: 0 14px; font-size: 15px; background: transparent; border-radius: 10px;
   transition: border-color .15s, box-shadow .15s; }
 .auth-card input::placeholder { color: var(--muted); opacity: .7; }
 .auth-card input:hover { border-color: #3d4f4b; }
@@ -1011,7 +1171,7 @@ ul.tasks { list-style: none; margin: 0; padding: 0; }
 .auth-card input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgb(242 134 122 / .2); }
 .auth-card .btn { height: 46px; font-size: 15px; border-radius: 10px; }
 .auth-card .btn.primary { font-weight: 600; }
-.auth-card .google { background: var(--surface); }
+.auth-card .google { background: transparent; }
 
 .pw { position: relative; }
 .pw input { padding-right: 48px !important; }
@@ -1105,37 +1265,69 @@ ul.tasks { list-style: none; margin: 0; padding: 0; }
    The auto margins centre it top-to-bottom, and shrink to nothing when it's taller than the screen
    (small phones, keyboard open), so the top never gets cut off. Headings and icons are centred too;
    labels, boxes and messages stay left-aligned so they're easy to read. */
-@media (max-width: 900px) {
+/* ---- the sign-in page below 1024px: one quiet, centred column ----
+   the two-tone wordmark, then email and password, Log in, "or", Google, and the way to the other step.
+   Wide screens keep the desk and the card (above). */
+.auth-narrow, .inp-ico { display: none; }
+.inp { position: relative; }
+@media (max-width: 1023px) {
   .auth-split { grid-template-columns: minmax(0, 1fr); }
-  .auth-brand { display: none; }
-  .auth-main { justify-content: flex-start; gap: 22px;
-    padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-    background: radial-gradient(520px 340px at 50% -8%, rgb(79 194 176 / .14), transparent 70%), var(--bg); }
-  .auth-mobile-brand { display: flex; justify-content: center; margin-top: auto; }
-  .auth-card { margin-bottom: auto; width: min(440px, 100%); padding: 30px 28px; border: 1px solid var(--line); border-radius: 18px;
-    background: var(--surface); box-shadow: 0 24px 60px rgb(0 0 0 / .35); }
-  .auth-card input:not([type=checkbox]), .auth-card .google { background: var(--bg); }
+  .auth-brand, .auth-wide, .auth-tabs { display: none; }
+  span.auth-narrow { display: inline; }
+  :is(p, button).auth-narrow, .inp-ico { display: block; }
+
+  .auth-main { min-height: 100dvh; align-items: stretch; justify-content: center; gap: 48px; background: var(--bg);
+    padding: max(env(safe-area-inset-top), 24px) max(env(safe-area-inset-right), 24px) max(env(safe-area-inset-bottom), 24px) max(env(safe-area-inset-left), 24px); }
+  .auth-mobile-brand { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0;
+    font: 700 32px/1 var(--display); letter-spacing: -.02em; color: var(--fg); }
+  .wm-a { color: var(--accent); }
+  .auth-card { width: 100%; max-width: 420px; margin: 0 auto; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; }
+  .auth-card::before { content: none; }
+
+  /* sign in / sign up: the page's heading is for screen readers (the wordmark says it); form first, Google after "or" */
+  .auth-view:has(> .google) { gap: 0; }
+  .auth-view:has(> .google) > .auth-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .auth-view > .auth-invite { margin-bottom: 20px; }
+  .auth-view > .auth-form { order: 1; gap: 18px; }
+  .auth-view > .or { order: 2; margin: 24px 0; font: 400 13px var(--mono); }
+  .auth-view > .google { order: 3; }
+  .auth-view > .auth-alt { order: 4; margin-top: 32px; font: 400 14px var(--mono); color: var(--muted); }
+  .auth-view > .auth-alt .link { font-weight: 600; }
+  /* forgot password, check your email: their own heading, centred */
   .auth-title { text-align: center; }
-  .auth-title p { max-width: 34ch; margin-left: auto; margin-right: auto; }
+  .auth-title h1 { font-family: var(--display); font-size: 26px; }
+  .auth-title p { max-width: 34ch; margin-left: auto; margin-right: auto; font-size: 15px; }
   .auth-badge { align-self: center; }
-  .auth-view > .btn, .auth-view > .auth-alt { align-self: stretch; }
+
+  .auth-card .field { gap: 8px; }
+  .auth-card .field label { font: 500 14px var(--mono); color: var(--fg); }
+  .auth-card input:not([type=checkbox]) { height: 52px; padding: 0 16px; border-radius: 12px; font-size: 16px; /* 16px: no iOS zoom */
+    background: var(--surface); border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent); }
+  .auth-card input:not([type=checkbox]):hover { border-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+  .auth-card input:not([type=checkbox]):focus { background: var(--surface); border-color: transparent; box-shadow: 0 0 0 2px var(--accent); }
+  .auth-card input[aria-invalid="true"] { border-color: var(--danger); }
+  .auth-card input[aria-invalid="true"]:focus { box-shadow: 0 0 0 2px var(--danger); }
+  .auth-card input::placeholder { color: var(--muted); opacity: .75; }
+  .inp input { padding-right: 46px; }
+  .inp-ico { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .pw input { padding-right: 52px !important; }
+  .pw-toggle { right: 4px; width: 44px; height: 44px; border-radius: 10px; }
+  .auth-forgot { align-self: flex-end; margin-top: 2px; font: 500 13px var(--mono); }
+  .field-err { color: var(--danger); font: 400 13px/1.4 var(--mono); }
+  .field-err .link { color: inherit; text-decoration: underline; }
+
+  .auth-card .btn { height: 52px; border-radius: 12px; font: 600 16px var(--mono); }
+  .auth-form > [type=submit] { margin-top: 10px; } /* 28px above Log in, with the form's gap */
+  .auth-card .google { gap: 10px; background: transparent; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); }
+  .auth-card :is(.btn, .link, .pw-toggle):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .auth-invite, .alert, .auth-tips { border-radius: 12px; }
   .auth-checking { min-height: 160px; }
 }
-/* Phones: no card frame (it would only eat width), a bit tighter */
-@media (max-width: 480px) {
-  .auth-main { gap: 26px; padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
-  .auth-card { padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; }
-  .auth-card input:not([type=checkbox]), .auth-card .google { background: var(--surface); }
-  .auth-view { gap: 16px; }
-  .auth-title h1 { font-size: 25px; }
-  .auth-title p { font-size: 14.5px; }
-  .auth-mobile-brand { font-size: 17px; }
-  .auth-card input:not([type=checkbox]) { font-size: 16px; } /* stops iPhones zooming in on focus */
-  .auth-card .btn { height: 48px; } /* easier to tap */
-}
-/* Short screens (landscape phones): start at the top instead of centring */
-@media (max-width: 900px) and (max-height: 520px) {
-  .auth-mobile-brand { margin-top: 0; }
+/* short screens (iPhone SE): a little less air */
+@media (max-width: 1023px) and (max-height: 700px) {
+  .auth-main { gap: 32px; }
+  .auth-view > .or { margin: 18px 0; }
+  .auth-view > .auth-alt { margin-top: 24px; }
 }
 a.btn { text-decoration: none; color: inherit; }
 a.btn.primary { color: var(--accent-ink); }
@@ -3187,7 +3379,8 @@ button.nm-l:hover { color: var(--fg); text-decoration: underline; }
   --wa-panel: var(--d-panel2); --wa-head: var(--d-raised); --wa-line: rgb(64 73 67 / .7); --wa-muted: var(--d-muted); --wa-green: var(--d-mint);
   color: var(--d-ink); font-family: 'Inter', var(--mono); background: var(--d-bg);
 }
-.chat-shell h1, .chat-shell h2, .chat-shell h3 { font-family: inherit; }
+/* the chat's own headings; not inside Notebooks opened from the chat, which keeps the Notebooks page's look (same specificity as before) */
+.chat-shell > :where(:not(.chat-nb)) :is(h1, h2, h3) { font-family: inherit; }
 .chat-shell button { transition: background-color 150ms var(--d-ease), color 150ms var(--d-ease), border-color 150ms var(--d-ease), transform 120ms var(--d-ease), opacity 180ms var(--d-ease); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .chat-shell.wide { grid-template-columns: 300px minmax(0, 1fr); }
@@ -4562,20 +4755,17 @@ button.nba-row:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .nba-chip { grid-column: 3; grid-row: 1 / 3; align-self: center; }
 }
 .nbl-head-r { flex: none; display: flex; align-items: center; gap: 8px; }
-.nbl-newbook-btn svg { color: var(--accent); }
+.nbl-newbook-btn { display: inline-flex; align-items: center; gap: 6px; }
 .nbl-newpop { width: 280px; padding-bottom: 10px; }
 .nbl-colors { display: flex; gap: 10px; padding: 8px 10px 4px; }
 .nbl-colors .nb-color { width: 26px; height: 26px; cursor: pointer; border-color: transparent; }
 .nbl-colors .nb-color.on { border-color: var(--fg); box-shadow: 0 0 0 2px var(--bg) inset; }
 .nbl-newpop .nbl-newpop-go { display: flex; margin: 10px 0 0; width: 100%; box-sizing: border-box; }
 .nbl-newpop { overflow-x: hidden; }
-/* phones: New notebook (an icon) and New page stay on the title's line, compact, at its right */
+/* phones: New notebook stays on the title's line, compact, at its right */
 @media (max-width: 560px) {
   .nbl-head h1 { font-size: 26px; }
   .nbl-head .nbl-new { flex: none; height: 34px; padding: 0 12px; }
-  .nbl-head .nbl-newbook-btn { width: 34px; padding: 0; justify-content: center; }
-  .nbl-newbook-btn span { display: none; }
-  .nbl-head-r { gap: 6px; }
 }
 @media (max-width: 360px) {
   .nbl-head h1 { font-size: 23px; }
@@ -4962,44 +5152,67 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 /* ---- Partner page: Settings as a bond (Partner.js Bond) ----
    You and them, joined by the two ways sharing goes. The one bold thing on the page; the rest stays quiet. */
 .bd { display: flex; flex-direction: column; gap: 40px; width: 100%; max-width: 900px; padding-top: 28px; }
-.bd-bond { display: grid; grid-template-columns: 170px minmax(0, 1fr) 170px; align-items: start; gap: 8px; padding: 30px 26px 28px;
-  border: 1px solid var(--line); border-radius: 22px; }
-.bd-p { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; }
-.bd-p .av { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--line); }
-.bd-bond.both .bd-p .av { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px color-mix(in srgb, var(--accent) 60%, transparent); }
-.bd-name { margin-top: 8px; font-family: var(--display); font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.bd-nick { font-size: 13px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
-.bd-nick em { font-style: normal; font-family: var(--display); font-size: 15px; font-weight: 600; color: var(--accent); }
-.bd-empty { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent);
-  font-family: var(--display); font-size: 28px; color: var(--muted); }
+.bd-bond { display: flex; flex-direction: column; gap: 22px; padding: 26px 28px 10px; border: 1px solid var(--line); border-radius: 22px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 55%, transparent), transparent 70%); }
 
-/* the two lanes: a line with an arrowhead, its caption under it */
-.bd-lanes { display: flex; flex-direction: column; justify-content: center; gap: 26px; min-height: 72px; padding-top: 8px; }
-.bd-lane { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.bd-line { position: relative; display: block; width: 100%; height: 2px;
-  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 6px, transparent 6px 12px); }
-.bd-line i { position: absolute; top: 50%; width: 9px; height: 9px; border-top: 2px solid color-mix(in srgb, var(--muted) 55%, transparent);
-  border-right: 2px solid color-mix(in srgb, var(--muted) 55%, transparent); }
-.bd-lane.to-them .bd-line i { right: 0; transform: translateY(-50%) rotate(45deg); }
-.bd-lane.to-me .bd-line i { left: 0; transform: translateY(-50%) rotate(-135deg); }
-.bd-lane.on .bd-line { background: var(--accent); }
-.bd-lane.on .bd-line i { border-color: var(--accent); }
-.bd-cap { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: 13px; color: var(--muted); line-height: 1.4; }
-.bd-cap b { font-size: 13.5px; font-weight: 600; color: var(--muted); }
-.bd-lane.on .bd-cap b { color: var(--fg); }
-.bd-do { padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
-.bd-do:hover { text-decoration: underline; }
-.bd-do:disabled { opacity: .5; cursor: default; }
+/* the two of us: faces side by side, our names, and how sharing stands */
+.bd-top { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.bd-pair { flex: none; display: flex; }
+.bd-pair > * { box-shadow: 0 0 0 3px var(--bg); }
+.bd-pair > * + * { margin-left: -14px; }
+.bd-bond.both .bd-pair > * { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+.bd-empty { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--bg);
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); font-family: var(--display); font-size: 22px; color: var(--muted); }
+.bd-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bd-title { font-family: var(--display); font-size: 26px; font-weight: 600; line-height: 1.2; letter-spacing: -.005em; overflow-wrap: anywhere; }
+.bd-status { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 13px; color: var(--p-write); }
+.bd-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.bd-status.on { color: var(--accent); }
 
-/* my name for them, written in place */
-.bd-nick-f { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; }
-.bd-nick-f label { font-size: 12px; color: var(--muted); }
-.bd-nick-f input { width: 100%; max-width: 170px; height: 34px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: none;
-  color: var(--accent); font-family: var(--display); font-size: 15px; font-weight: 600; text-align: center; }
-.bd-nick-f input::placeholder { color: var(--muted); font-family: inherit; font-weight: 400; font-size: 13px; }
-.bd-nick-f input:hover { border-color: var(--line); }
-.bd-nick-f input:focus { border-color: var(--accent); outline: none; background: var(--sunk); }
-.bd-hint { font-size: 11.5px; color: var(--muted); opacity: .8; }
+/* what we call each other: two notes, the pet names handwritten (the one bold thing here) */
+.bd-names { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.bd-note { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 16px 20px 14px; }
+.bd-note + .bd-note { border-left: 1px dashed var(--line); }
+.bd-note-l { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.bd-hand { font-family: 'Caveat', 'Segoe Script', cursive; font-size: 34px; font-weight: 600; line-height: 1.15; color: var(--accent); overflow-wrap: anywhere; }
+.bd-hand.none { font-size: 24px; color: var(--muted); opacity: .75; }
+/* while what they call me loads: a faint line where the name will be written */
+.bd-loading { display: block; width: 9em; max-width: 100%; height: 1.15em; border-radius: 8px; background: var(--sunk); animation: bd-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bd-loading { animation: none; } }
+.bd-title-wait { width: 11em; height: 1.1em; }
+.bd-nm { display: inline-block; max-width: 100%; } /* moves to the next line as a whole; only a name wider than the screen breaks inside */
+.bd-mail { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+
+/* my name for them, written in place: it looks like the other note until you touch it */
+.bd-nick-f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bd-nick-f input.bd-hand { width: 100%; height: auto; margin: 0 0 0 -8px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: none;
+  box-shadow: none; text-align: left; }
+.bd-nick-f input.bd-hand::placeholder { color: var(--muted); opacity: .7; }
+.bd-nick-f input.bd-hand:hover { border-color: var(--line); }
+.bd-nick-f input.bd-hand:focus { border-color: var(--accent); outline: none; background: var(--sunk); }
+.bd-nick-f input.bd-hand:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.bd-hint { font-size: 12px; color: var(--muted); opacity: .85; }
+
+/* the two ways sharing goes: a sentence each, On, or the one thing to do about it */
+.bd-ways { margin: 0; padding: 0; list-style: none; }
+.bd-ways li { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 10px 0; }
+.bd-ways li + li { border-top: 1px solid var(--line); }
+.bd-way { flex: none; fill: none; stroke: color-mix(in srgb, var(--p-write) 80%, transparent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 3 3; }
+.bd-way circle { fill: currentColor; stroke: none; color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.bd-ways li.on .bd-way { stroke: var(--accent); stroke-dasharray: none; }
+.bd-ways li.on .bd-way circle { color: var(--accent); }
+.bd-way-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14.5px; line-height: 1.4; }
+.bd-way-t b { font-weight: 600; }
+.bd-way-t span { font-size: 13.5px; color: var(--muted); }
+.bd-state { flex: none; font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--accent); }
+.bd-fix { flex: none; height: 34px; padding: 0 14px; text-decoration: none; display: inline-flex; align-items: center; }
+
+/* no partner yet: the email field, right under the empty circle's line */
+.bd-ask { padding-bottom: 18px; }
+.bd-ask .bd-add { max-width: 520px; margin-top: 0; }
+.bd-ask .bd-add input { flex: 1 1 220px; }
+.bd-ask .bd-add .btn { flex: none; height: 38px; padding: 0 20px; }
 
 /* no partner yet: the email field takes their place */
 .bd-add { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-top: 4px; }
@@ -5030,14 +5243,6 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 
 @media (max-width: 760px) {
   .bd { gap: 32px; padding-top: 18px; }
-  /* phones: the two of us side by side on top, the two lanes under us */
-  .bd-bond { grid-template-columns: 1fr 1fr; grid-template-areas: "me them" "lanes lanes"; gap: 22px 12px; padding: 22px 16px 20px; border-radius: 18px; }
-  .bd-p.is-me { grid-area: me; }
-  .bd-p.is-them { grid-area: them; }
-  .bd-lanes { grid-area: lanes; gap: 18px; min-height: 0; padding: 18px 4px 0; border-top: 1px solid var(--line); }
-  .bd-p .av, .bd-empty { width: 60px !important; height: 60px !important; font-size: 22px !important; }
-  .bd-name { font-size: 19px; }
-  .bd-nick-f input { max-width: none; }
   .bd-row { flex-wrap: wrap; }
   .bd-btns { width: 100%; }
   .bd-btns .btn { flex: 1; height: 40px; }
@@ -5045,22 +5250,102 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 .bd-skel { height: 220px; background: color-mix(in srgb, var(--sunk) 50%, transparent); animation: bd-pulse 1.4s ease-in-out infinite; }
 @keyframes bd-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .bd-skel { animation: none; } }
-.bd-do:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; text-decoration: none; }
-.bd-nick-f input:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
-/* each part in its place: me | the lanes | them, and (no partner yet) the email field under the empty circle */
-.bd-p.is-me { grid-column: 1; grid-row: 1; }
-.bd-lanes { grid-column: 2; grid-row: 1 / span 2; }
-.bd-p.is-them { grid-column: 3; grid-row: 1; }
-.bd-ask { grid-column: 3; grid-row: 2; }
 @media (max-width: 760px) {
-  .bd-bond:has(.bd-ask) { grid-template-areas: "me them" "ask ask" "lanes lanes"; }
-  .bd-p.is-me, .bd-p.is-them, .bd-lanes, .bd-ask { grid-column: auto; grid-row: auto; }
-  .bd-p.is-me { grid-area: me; }
-  .bd-p.is-them { grid-area: them; }
-  .bd-lanes { grid-area: lanes; }
-  .bd-ask { grid-area: ask; }
-  .bd-ask .bd-add { margin-top: 0; }
-  .bd-ask .bd-add input { flex: 1 1 160px; }
-  .bd-ask .bd-add .btn { flex: none; padding: 0 18px; height: 38px; }
-  .bd-bond:has(.bd-ask) .bd-name { font-size: 17px; }
+  .bd-bond { gap: 18px; padding: 20px 16px 6px; border-radius: 18px; }
+  .bd-top { gap: 14px; }
+  .bd-title { font-size: 20px; }
+  .bd-pair .av, .bd-empty { width: 46px !important; height: 46px !important; font-size: 18px !important; }
+  .bd-pair > * + * { margin-left: -12px; }
+  .bd-names { grid-template-columns: 1fr; }
+  .bd-note + .bd-note { border-left: none; border-top: 1px dashed var(--line); }
+  .bd-note { padding: 14px 16px 12px; }
+  .bd-hand { font-size: 30px; }
+  .bd-ways li { flex-wrap: wrap; gap: 6px 14px; }
+  .bd-ways .bd-fix { margin-left: 48px; }
+}
+
+/* ---------- Notebooks, in place of the chat (the chat's 📓 and menu → Notebooks): the whole dashboard, in the chat's panel ---------- */
+/* the app's own type and colours (not the chat's), and the full panel width (no 1080px column), as on the Notebooks page */
+.chat-nb { font-family: var(--body); color: var(--fg); background: var(--bg); }
+.chat-nb > :is(.nbl, .nbp-page) { width: 100%; max-width: none; margin: 0; }
+.chat-nb > .nbl { flex: none; padding: 16px 20px 24px; }
+.chat-nb > .nbl > .back-link { align-self: flex-start; margin-bottom: -6px; }
+.chat-nb > .nbp-page { flex: 1; min-height: 0; }
+@media (max-width: 600px) { .chat-nb > .nbl { padding: 12px 12px 20px; } }
+
+/* ---- first visit on a phone: /welcome and /onboarding (src/app/(onboarding)) ----
+   dark green, one teal glow behind the desk's things, a centred Lora heading, 56px pill buttons */
+.ob { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); color: var(--fg); text-align: center;
+  padding: max(env(safe-area-inset-top), 16px) max(env(safe-area-inset-right), 20px) max(env(safe-area-inset-bottom), 24px) max(env(safe-area-inset-left), 20px); }
+.ob-hero { position: relative; flex: none; height: 45dvh; min-height: 220px; }
+.ob-glow { position: absolute; inset: -10% -40px -10%; pointer-events: none;
+  background: radial-gradient(60% 40% at 50% 45%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 70%); }
+.ob-copy { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ob-copy h1 { font-family: var(--display); font-size: clamp(28px, 8.4vw, 36px); font-weight: 600; line-height: 1.12; letter-spacing: -.02em; max-width: 15ch; text-wrap: balance; }
+.ob-copy p { color: var(--muted); font-size: 16px; line-height: 1.5; max-width: 36ch; text-wrap: pretty; }
+.ob-badge { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); color: var(--fg); font: 600 13px var(--mono); }
+
+/* the welcome collage: the sign-in desk's own pieces, laid out as on the desk and scaled to fit */
+.ob-collage { position: absolute; left: 50%; top: 50%; width: 540px; height: 380px; transform: translate(-50%, -50%) scale(var(--s, 1)); }
+.ob-actions { position: relative; margin-top: auto; padding-top: 22px; }
+.ob-buttons { display: flex; flex-direction: column; gap: 12px; }
+.ob-collage .desk-hint { animation-delay: .6s; } /* in before the intro ticks the task for them */
+/* the privacy line holds the buttons' place during the intro */
+.ob-private { position: absolute; left: 0; right: 0; bottom: 0; top: 22px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 12px; color: var(--muted); font: 500 13.5px/1.45 var(--mono); text-wrap: balance; pointer-events: none; }
+.ob-private svg { flex: none; color: var(--accent); }
+.ob-btn { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 999px; text-decoration: none;
+  font: 600 16px var(--mono); color: var(--fg); background: var(--surface); border: 1px solid var(--line); transition: filter .15s, transform .15s; }
+.ob-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+  box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
+.ob-btn:active { transform: scale(.98); }
+.ob-btn:focus-visible, .ob-skip:focus-visible, .ob-knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ob-welcome .ob-copy { margin-top: 8px; }
+
+/* the slides: each is the whole stage, side by side as they move */
+.ob-slides { padding-left: 0; padding-right: 0; }
+.ob-stage { position: relative; flex: 1; min-height: 0; }
+.ob-slide { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 22px; padding: 0 max(env(safe-area-inset-left), 24px);
+  touch-action: pan-y; cursor: grab; }
+.ob-slides .ob-hero { height: 44dvh; min-height: 230px; }
+.ob-art { position: absolute; inset: 0; display: grid; place-items: center; }
+.ob-art .desk-o { position: relative; inset: auto; min-width: 0; animation: none; }
+.ob-art .desk-list { width: min(300px, 86vw); padding: 18px 20px; gap: 12px; font-size: 15px; transform: rotate(-3deg); }
+.ob-art .desk-letter { width: min(270px, 78vw); margin-top: 22%; transform: rotate(-3deg); } /* low, so the note has room to rise */
+.ob-art .desk-chat { width: min(270px, 80vw); gap: 8px; transform: rotate(2deg); }
+.ob-art .desk-bub { font-size: 14.5px; max-width: 230px; padding: 10px 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ob-art .desk-paper { animation: ob-rise .7s .55s cubic-bezier(.2, .9, .25, 1.1) both; } /* the note lifts out of its envelope */
+  @keyframes ob-rise { to { transform: translateY(-58%); } }
+}
+@media (prefers-reduced-motion: reduce) { .ob-art .desk-paper { transform: translateY(-58%); } }
+
+/* Skip · the Go knob in its track · 1/3 */
+.ob-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; padding: 12px max(env(safe-area-inset-left), 24px) 0; }
+.ob-skip { justify-self: start; height: 44px; padding: 0 6px; border: none; background: none; color: var(--muted); font: 500 15px var(--mono); }
+.ob-count { justify-self: end; height: 44px; display: grid; place-items: center; color: var(--muted); font: 500 15px var(--mono); font-variant-numeric: tabular-nums; }
+.ob-track { position: relative; width: 68px; height: 136px; padding: 6px; border-radius: 999px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  border: 1px solid var(--line); background: linear-gradient(180deg, transparent, var(--surface)); }
+.ob-chev { position: absolute; top: 12px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; line-height: 10px;
+  color: var(--accent); font-size: 18px; pointer-events: none; }
+.ob-chev i { font-style: normal; opacity: .25; }
+.ob-chev i:first-child { opacity: .45; }
+.ob-knob { width: 56px; height: 56px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-ink);
+  font: 700 16px var(--mono); touch-action: none; cursor: grab;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent), 0 10px 24px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .ob-chev { animation: ob-bob 1.6s ease-in-out infinite; }
+  @keyframes ob-bob { 50% { transform: translateY(-4px); } }
+}
+
+/* short phones (iPhone SE and smaller): the pictures give up room first */
+@media (max-height: 700px) {
+  .ob-hero, .ob-slides .ob-hero { height: 38dvh; min-height: 190px; }
+  .ob-slide { gap: 14px; }
+  .ob-copy { gap: 8px; }
+  .ob-copy p { font-size: 15px; line-height: 1.45; }
+  .ob-welcome .ob-hero { height: 36dvh; }
+  .ob-track { height: 120px; }
 }

@@ -1,13 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
 import { fb, firebaseConfigured } from '@/lib/firebase';
+import { needsWelcome } from '@/lib/onboarding';
 import { Splash } from '@/components/Loading';
 import Login from '@/components/Login';
 import Workspace from '@/components/Workspace';
 
 export default function Home() {
   const [user, setUser] = useState(undefined); // undefined = still checking
+  const router = useRouter();
 
   useEffect(() => {
     const f = fb();
@@ -16,8 +19,14 @@ export default function Home() {
     return onAuthStateChanged(f.auth, (u) => setUser(u));
   }, []);
 
+  // signed out on a phone: each time the app is opened, the welcome screen comes first (src/lib/onboarding.js)
+  const welcome = user === null && needsWelcome();
+  useEffect(() => {
+    if (welcome) router.replace('/welcome');
+  }, [welcome, router]);
+
   if (!firebaseConfigured) return <SetupNeeded />;
-  if (user === undefined) return <Splash hint="Signing you in" />;
+  if (user === undefined || welcome) return <Splash hint="Signing you in" />;
   if (!user) return <Login />;
   return <Workspace key={user.uid} user={user} />;
 }
