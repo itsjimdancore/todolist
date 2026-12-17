@@ -7,6 +7,7 @@ import { canWrite } from '@/lib/permissions';
 import Feedback from './Feedback';
 import Select from './Select';
 import { PinIcon } from './TaskDetails';
+import TaskModal, { detailsHandlers, runWith } from './TaskPopup';
 import { useToast } from './Toast';
 
 const NEW = '__new__';
@@ -21,11 +22,14 @@ export default function Unplaced({ list, tasks, lists, user }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [fbOpen, setFbOpen] = useState(null); // the task whose feedback is showing: its id
+  const [openId, setOpenId] = useState(null); // the task whose details popup is open: its id
   const open = (tasks || []).filter((t) => !t.archived)
     .sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999') || (a.start || '').localeCompare(b.start || ''));
+  // the popup follows the live task, and goes away once it's moved to a list, archived or deleted
+  const openTask = openId ? open.find((t) => t.id === openId) : null;
   if (!list || !open.length) return null;
   const targets = lists.filter((l) => canWrite(l.role) && !l.archived);
-  const run = (p, ok) => p.then(() => ok && toast(ok)).catch((e) => toast(`Not saved: ${friendlyError(e)}`, 'err'));
+  const run = runWith(toast);
 
   // make the list, then move the task into it
   async function toNewList(e, t) {
@@ -56,7 +60,7 @@ export default function Unplaced({ list, tasks, lists, user }) {
             <input type="checkbox" checked={t.done} onChange={() => run(updateTask(list, t, user, { done: !t.done }))}
               aria-label={`Mark “${t.text}” ${t.done ? 'not done' : 'done'}`} />
             <div className="up-b">
-              <span className="up-t">{t.text}</span>
+              <button type="button" className="t-open up-t" onClick={() => setOpenId(t.id)} title="Open the task's details">{t.text}</button>
               <span className="up-m">
                 {t.due ? (
                   <span className={isOverdue(t) ? 'late-txt' : ''}>{rangeLabel(t.due, t.until)}{t.start ? `, ${timeRange(t.start, t.mins)}` : ''}</span>
@@ -105,6 +109,10 @@ export default function Unplaced({ list, tasks, lists, user }) {
           </li>
         ))}
       </ul>
+      {openTask && (
+        <TaskModal task={openTask} list={{ ...list, title: 'Unplaced' }} write
+          on={detailsHandlers(list, openTask, user, run, () => setOpenId(null))} onClose={() => setOpenId(null)} />
+      )}
     </section>
   );
 }

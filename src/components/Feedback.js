@@ -8,7 +8,7 @@ import { RatingSlider } from './TaskDetails';
 import { useToast } from './Toast';
 
 // Feedback on a task, opened from its "Feedback" button: everyone who can comment on the list can rate the
-// experience (1-10) and/or say how it was, and reply to each other's feedback. Your own can be deleted, and the
+// experience (1-10) and say how it was, each posted on its own (two forms that don't depend on each other), and reply to each other's feedback. Your own can be deleted, and the
 // list's owner can delete any. Newest conversation last, replies under the feedback they answer.
 // lists: my open lists (to find my Re-done list) · canFile: I can change the task, so feedback saying it was
 // "re-done" files it (see fileRedone in lib/data.js)
@@ -19,7 +19,9 @@ export default function Feedback({ list, task, user, isOwner, lists = [], canFil
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState(null); // the feedback being answered: its id
   const [reply, setReply] = useState('');
-  const [busy, setBusy] = useState(false);
+  // each form posts on its own, so rating the experience never holds up (or clears) written feedback, and back
+  const [busy, setBusy] = useState({ rate: false, text: false, reply: false });
+  const setBusyOf = (k, v) => setBusy((b) => ({ ...b, [k]: v }));
 
   useEffect(
     () => watchFeedback(list.id, task.id, setItems, (e) => { setItems([]); toast(friendlyError(e), 'err'); }),
@@ -32,19 +34,21 @@ export default function Feedback({ list, task, user, isOwner, lists = [], canFil
   const rated = top.filter((f) => f.rating > 0);
   const avg = rated.length ? rated.reduce((n, f) => n + f.rating, 0) / rated.length : 0;
 
-  async function post(e, fields, done) {
+  // kind: 'rate' | 'text' | 'reply', the form posting (only that form waits)
+  async function post(e, kind, fields, done) {
     e.preventDefault();
-    if (busy) return;
-    setBusy(true);
+    if (busy[kind]) return;
+    setBusyOf(kind, true);
     try {
       await addFeedback(list, task, user, fields);
       done();
+      if (kind === 'rate') toast('Rating saved');
     } catch (err) {
       toast(`Not saved: ${friendlyError(err)}`, 'err');
-      setBusy(false);
+      setBusyOf(kind, false);
       return;
     }
-    setBusy(false);
+    setBusyOf(kind, false);
     // the feedback says it was re-done: file it (after the feedback is saved, so it moves along with the task)
     if (canFile && saysRedone(fields.text)) {
       try {
@@ -94,7 +98,7 @@ export default function Feedback({ list, task, user, isOwner, lists = [], canFil
       </div>
 
       {items === null ? <p className="muted small">Loading…</p> : top.length === 0 ? (
-        <p className="muted small">No feedback yet. Rate the experience or say how it went.</p>
+        <p className="muted small">No feedback yet. Rate the experience, say how it went, or both.</p>
       ) : (
         <ul className="fb-list">
           {top.map((f) => (
@@ -105,12 +109,12 @@ export default function Feedback({ list, task, user, isOwner, lists = [], canFil
                   {repliesTo(f.id).map((r) => <li key={r.id}>{entry(r)}</li>)}
                   {replyTo === f.id && (
                     <li>
-                      <form className="fb-reply" onSubmit={(e) => post(e, { text: reply, replyTo: f.id }, () => { setReply(''); setReplyTo(null); })}>
+                      <form className="fb-reply" onSubmit={(e) => post(e, 'reply', { text: reply, replyTo: f.id }, () => { setReply(''); setReplyTo(null); })}>
                         <input autoFocus maxLength={MAX_FEEDBACK} value={reply} onChange={(e) => setReply(e.target.value)}
                           onKeyDown={(e) => e.key === 'Escape' && setReplyTo(null)}
                           placeholder={`Reply to ${f.userId === user.uid ? 'yourself' : (shownName(f.userName, f.userEmail) || 'them').split(' ')[0]}…`}
                           aria-label="Your reply" />
-                        <button type="submit" className="btn small primary" disabled={busy || !reply.trim()}>Reply</button>
+                        <button type="submit" className="btn small primary" disabled={busy.reply || !reply.trim()}>Reply</button>
                       </form>
                     </li>
                   )}
@@ -121,14 +125,24 @@ export default function Feedback({ list, task, user, isOwner, lists = [], canFil
         </ul>
       )}
 
-      <form className="fb-new" onSubmit={(e) => post(e, { text, rating }, () => { setText(''); setRating(0); })}>
+      {/* Two separate forms: a rating and written feedback are posted on their own, in any order */}
+      <form className="fb-new" onSubmit={(e) => post(e, 'rate', { rating }, () => setRating(0))}>
         <RatingSlider value={rating} onChange={(e) => setRating(Number(e.target.value))} onCommit={() => {}}
-          ariaLabel="Rate the experience" hint="optional" />
-        <textarea rows={2} maxLength={MAX_FEEDBACK} value={text} onChange={(e) => setText(e.target.value)}
-          placeholder="How was it? (optional if you've rated it)" aria-label="Your feedback" />
+          ariaLabel="Rate the experience" />
         <div className="fb-new-f">
-          <button type="submit" className="btn small primary" disabled={busy || (!text.trim() && !rating)}>
-            {busy ? 'Posting…' : 'Post feedback'}
+          <button type="submit" className="btn small primary" disabled={busy.rate || !rating}>
+            {busy.rate ? 'Saving…' : 'Save rating'}
+          </button>
+        </div>
+      </form>
+
+      <form className="fb-new" onSubmit={(e) => post(e, 'text', { text }, () => setText(''))}>
+        <span className="rate-title">Feedback</span>
+        <textarea rows={2} maxLength={MAX_FEEDBACK} value={text} onChange={(e) => setText(e.target.value)}
+          placeholder="How was it?" aria-label="Your feedback" />
+        <div className="fb-new-f">
+          <button type="submit" className="btn small primary" disabled={busy.text || !text.trim()}>
+            {busy.text ? 'Posting…' : 'Post feedback'}
           </button>
         </div>
       </form>

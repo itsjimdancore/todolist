@@ -1,9 +1,11 @@
 'use client';
+import { useState } from 'react';
 import { updateTask } from '@/lib/data';
 import { dueLabel, isOverdue, monthLabel, rangeLabel, todayKey } from '@/lib/dates';
 import { friendlyError } from '@/lib/firebase';
 import { canWrite } from '@/lib/permissions';
 import { colorFor } from '@/lib/people';
+import TaskModal, { detailsHandlers, runWith } from './TaskPopup';
 import { useToast } from './Toast';
 
 // My List: "Not met", every task past its date that isn't done yet, from all my lists (and the ones shared with
@@ -12,6 +14,7 @@ import { useToast } from './Toast';
 // lists: every list I can see · tasksByList: { listId: tasks } · onOpen(listId): open a list · unplacedId: my Unplaced list
 export default function NotMet({ lists, tasksByList, user, onOpen, unplacedId = null }) {
   const toast = useToast();
+  const [openKey, setOpenKey] = useState(null); // the task whose details popup is open: 'listId/taskId'
   const rows = [];
   for (const l of lists || []) {
     if (l.kind === 'letter' || l.archived) continue;
@@ -19,7 +22,21 @@ export default function NotMet({ lists, tasksByList, user, onOpen, unplacedId = 
       if (!t.archived && isOverdue(t)) rows.push({ t, l });
     }
   }
-  if (!rows.length) return null;
+  // the popup follows the live task. It stays open while the task is being fixed (given a new date, ticked off),
+  // even though that takes it out of Not met, and goes away only if the task is deleted.
+  const opened = (() => {
+    if (!openKey) return null;
+    const [lid, tid] = openKey.split('/');
+    const l = (lists || []).find((x) => x.id === lid);
+    const t = l && (tasksByList?.[lid] || []).find((x) => x.id === tid);
+    return t ? { t, l } : null;
+  })();
+  const popup = opened && (
+    <TaskModal task={opened.t} list={opened.l.id === unplacedId ? { ...opened.l, title: 'Unplaced' } : opened.l}
+      write={canWrite(opened.l.role)} onClose={() => setOpenKey(null)}
+      on={detailsHandlers(opened.l, opened.t, user, runWith(toast), () => setOpenKey(null))} />
+  );
+  if (!rows.length) return popup || null;
   // the longest-missed first
   const lastDue = ({ t }) => {
     const r = (Array.isArray(t.rounds) ? t.rounds : []).filter((x) => x.due).pop();
@@ -51,7 +68,7 @@ export default function NotMet({ lists, tasksByList, user, onOpen, unplacedId = 
                 onChange={() => run(updateTask(l, t, user, { done: true }), `“${t.text}” met`)}
                 aria-label={`Mark “${t.text}” as met`} title={write ? 'Mark as met' : "You can't change this list"} />
               <div className="nm-b">
-                <span className="nm-t">{t.text}</span>
+                <button type="button" className="t-open nm-t" onClick={() => setOpenKey(`${l.id}/${t.id}`)} title="Open the task's details">{t.text}</button>
                 <span className="nm-m">
                   <span className="late-txt">{was(t)}</span>
                   {l.id === unplacedId ? <span className="nm-l">Unplaced</span> : (
@@ -71,6 +88,7 @@ export default function NotMet({ lists, tasksByList, user, onOpen, unplacedId = 
           );
         })}
       </ul>
+      {popup}
     </section>
   );
 }

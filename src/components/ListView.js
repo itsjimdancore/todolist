@@ -19,8 +19,7 @@ import { PERMISSIONS, canComment, canWrite, roleLabel } from '@/lib/permissions'
 import { shownName } from '@/lib/people';
 import PeopleStack from './PeopleStack';
 import BackLink from './BackLink';
-import { byDue, dueLabel, monthLabel, rangeLabel } from '@/lib/dates';
-import { stepsPatch } from '@/lib/steps';
+import { byDue, dueLabel, monthLabel } from '@/lib/dates';
 import { useToast } from './Toast';
 import AddTask from './AddTask';
 import TaskItem from './TaskItem';
@@ -30,8 +29,7 @@ import Comments from './Comments';
 import { unreadCount, useCommentsSeen } from '@/lib/useCommentsSeen';
 import ShareModal from './ShareModal';
 import Loading from './Loading';
-import TaskDetails from './TaskDetails';
-import { inDropdown } from './Select';
+import TaskModal, { detailsHandlers } from './TaskPopup';
 import SearchBox, { has, norm } from './SearchBox';
 
 // lists: my open lists (from My List), so a task can be grouped into one of them, or ungrouped back to where it was
@@ -178,32 +176,7 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
 
   // the popup follows the live task, and goes away if the task is deleted
   const openTask = openId ? (tasks || []).find((t) => t.id === openId) : null;
-  const detailsOn = (t) => {
-    const p = taskProps(t);
-    return {
-      toggle: p.onToggle,
-      text: (text) => text !== t.text && run(updateTask(list, t, user, { text }), 'Task renamed'),
-      notes: (notes) => (t.notes || '') !== notes && run(updateTask(list, t, user, { notes }), 'Notes saved'),
-      location: (location) => (t.location || '') !== location &&
-        run(updateTask(list, t, user, { location }), location ? 'Location saved' : 'Location removed'),
-      steps: (steps) => run(updateTask(list, t, user, stepsPatch(steps)), 'Saved'),
-      due: p.onDue,
-      until: (until) => (t.until || null) !== until &&
-        run(updateTask(list, t, user, { until: until || null }, 'task-due', until || t.due), until ? `Runs ${rangeLabel(t.due, until).toLowerCase()}` : 'Just the one day now'),
-      month: p.onMonth,
-      rounds: (rounds) => run(updateTask(list, t, user, { rounds }, 'task-due'), 'Saved'),
-      rating: (rating) => run(updateTask(list, t, user, { rating }), rating ? `Rated ${rating}/10` : 'Rating removed'),
-      schedule: (due, start, mins) => {
-        const patch = { due, start: start || null, mins: start ? mins : null };
-        if ((t.start || null) === patch.start && (t.mins || null) === patch.mins) return;
-        run(updateTask(list, t, user, patch), start ? 'Time saved' : 'Set to all day');
-      },
-      addLink: p.onAddLink,
-      removeLink: p.onRemoveLink,
-      archive: p.onArchive,
-      remove: () => { setOpenId(null); p.onDelete(); },
-    };
-  };
+  const detailsOn = (t) => detailsHandlers(list, t, user, run, () => setOpenId(null));
 
   return (
     <div className="list-wrap">
@@ -348,25 +321,6 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
       {shareOpen && (
         <ShareModal list={list} members={members} contacts={contacts} user={user} onClose={() => setShareOpen(false)} />
       )}
-    </div>
-  );
-}
-
-// A task's details as a popup over the list (a sheet from the bottom on phones)
-function TaskModal({ task, list, write, on, onClose }) {
-  // leave the field being typed in first, so its text saves (fields save when you click away)
-  const close = useRef(null);
-  close.current = () => { document.activeElement?.blur?.(); onClose(); };
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && !inDropdown(e.target) && close.current();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
-  return (
-    <div className="scrim task-scrim" onMouseDown={(e) => e.target === e.currentTarget && close.current()}>
-      <div className="modal task-modal" role="dialog" aria-modal="true" aria-label={task.text}>
-        <TaskDetails task={task} list={list} write={write} on={on} onClose={() => close.current()} />
-      </div>
     </div>
   );
 }
