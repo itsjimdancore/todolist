@@ -42,7 +42,7 @@ export default function Feedback({ list, task, user, isOwner, lists = [], canFil
     try {
       await addFeedback(list, task, user, fields);
       done();
-      if (kind === 'rate') toast('Rating saved');
+      toast(kind === 'rate' ? 'Rating saved' : kind === 'reply' ? 'Reply posted' : 'Feedback posted');
     } catch (err) {
       toast(`Not saved: ${friendlyError(err)}`, 'err');
       setBusyOf(kind, false);

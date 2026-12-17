@@ -127,7 +127,7 @@ export async function deliver(a, items, origin, senderEmail) {
       // repeated ones of the same type on one list replace each other; only comments alert again
       data: {
         title: msg.title, body: msg.body, link: `${origin}/?list=${doc.listId}${canReply ? '&reply=1' : ''}`,
-        tag: `list-${doc.listId}-${group}`, renotify: group === 'comments' ? '1' : '', reply: canReply ? '1' : '',
+        tag: `list-${doc.listId}-${group}`, renotify: group === 'comments' || group === 'feedback' ? '1' : '', reply: canReply ? '1' : '',
         ...(replyToken ? { replyToken, replyUrl: `${origin}/api/reply`, replyTo: (doc.fromName || doc.fromEmail || '').slice(0, 60) } : {}),
       },
       webpush: { headers: { Urgency: 'high', TTL: String(24 * 3600) } },

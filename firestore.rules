@@ -820,7 +820,7 @@ service cloud.firestore {
 
     match /activity/{activityId} {
       function mayActivity(kind, role) {
-        return (kind in ['comment', 'comment-edit', 'comment-delete'] && canComment(role))
+        return (kind in ['comment', 'comment-edit', 'comment-delete', 'feedback', 'feedback-reply', 'rating'] && canComment(role))
           || (kind in ['task-add', 'task-edit', 'task-done', 'task-undone', 'task-due', 'task-notes', 'task-archive',
                        'task-restore', 'task-delete', 'task-link', 'task-unlink', 'letter-edit'] && canWrite(role))
           || (kind in ['list-create', 'list-rename', 'list-archive', 'access-back', 'list-unarchive', 'list-delete',
@@ -834,7 +834,7 @@ service cloud.firestore {
       function mayReceive(kind, list, to) {
         return to == list.ownerEmail
           || ownersPartner(list, to)
-          || (kind in ['comment', 'comment-edit', 'comment-delete']
+          || (kind in ['comment', 'comment-edit', 'comment-delete', 'feedback', 'feedback-reply', 'rating']
             ? list.roles.get(to, '') in ['comment', 'readwrite']
             : to in list.memberEmails);
       }

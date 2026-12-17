@@ -485,6 +485,13 @@ describe('comment notifications', () => {
     await assertFails(send('commenter', 'stranger'));
   });
   test('people who cannot comment cannot send them', () => assertFails(send('writer', 'owner')));
+  test('feedback, replies and ratings notify the people who see the feedback', async () => {
+    await assertSucceeds(send('commenter', 'owner', { kind: 'feedback', detail: 'Pack boxes' }));
+    await assertSucceeds(send('owner', 'rw', { kind: 'feedback-reply', detail: 'Pack boxes' }));
+    await assertSucceeds(send('commenter', 'owner', { kind: 'rating', text: 'Pack boxes', detail: '8' }));
+    await assertFails(send('commenter', 'reader', { kind: 'feedback' }));
+    await assertFails(send('writer', 'owner', { kind: 'rating', detail: '8' }));
+  });
   test('cannot pretend to be someone else', () =>
     assertFails(addDoc(collection(as('commenter'), 'activity'), { ...note('commenter', 'owner'), fromEmail: 'rw@test.com' })));
   test('cannot notify yourself', () => assertFails(send('commenter', 'commenter')));

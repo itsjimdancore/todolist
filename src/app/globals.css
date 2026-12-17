@@ -167,6 +167,10 @@ input:not([type=checkbox]):not([type=radio]), textarea, select { border: 1px sol
 .nt-ic.k-comment .nt-ic-mini { background: var(--p-comment); color: #1d1533; }
 .nt-kind.k-comment, .nt-kind.k-comment-edit { color: var(--p-comment); }
 .nt-kind.k-comment-delete { color: var(--muted); }
+/* feedback and ratings on a task */
+.nt-ic.k-feedback .av { font-size: 13px !important; }
+.nt-ic.k-feedback .nt-ic-mini { background: #f0b45b; color: #2a1d06; }
+.nt-kind.k-feedback, .nt-kind.k-feedback-reply, .nt-kind.k-rating { color: #f0b45b; }
 .nt-gone { text-decoration: line-through; opacity: .75; }
 .nt-dot { opacity: .6; }
 .nt-acts { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 12px rgb(0 0 0 / .3); }

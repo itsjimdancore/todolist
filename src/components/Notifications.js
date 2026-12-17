@@ -7,7 +7,7 @@ import {
 import { addDays, dueLabel, fromKey, time12, timeRange, todayKey } from '@/lib/dates';
 import { friendlyError } from '@/lib/firebase';
 import { canComment, roleLabel } from '@/lib/permissions';
-import { ACT, NOTE_ACT, didText, firstName, isComment, notifyCopy, noteDid, who } from '@/lib/activityText';
+import { ACT, NOTE_ACT, didText, firstName, isComment, isFeedback, isTalk, notifyCopy, noteDid, who } from '@/lib/activityText';
 import { AWAY_EVERY_MS, AWAY_MS, awayForExact, backShownRecently, lastActiveAt } from '@/lib/useAwayNotices';
 import { Avatar, colorFor, displayName, shownName, toDate } from '@/lib/people';
 import { useToast } from './Toast';
@@ -245,7 +245,7 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
     //  "Partner is back" pops up the moment their card says so (useAwayNotices); this one only if that didn't.)
     const live = items.filter((n) => !n.self && (n.kind === 'share' || ACT[n.kind] || (n.kind === 'note' && n.at.getTime() >= startedAt.current - 60000)));
     if (known.current) {
-      const fresh = live.filter((n) => !n.read && !known.current.has(n.id) && !(n.kind !== 'share' && n.listId && n.listId === openListId)
+      const fresh = live.filter((n) => !n.read && !known.current.has(n.id) && !(n.kind !== 'share' && !isFeedback(n) && n.listId && n.listId === openListId)
         && !(n.kind === 'partner-back' && backShownRecently(n.from?.email)));
       if (fresh.length === 1) {
         const c = copyOf(fresh[0]);
@@ -347,7 +347,9 @@ const KIND = {
   overdue: { label: 'Not met', cta: 'Open task' },
 };
 
-const isUpdate = (n) => (!!ACT[n.kind] && !isComment(n)) || n.kind === 'note';
+const isUpdate = (n) => (!!ACT[n.kind] && !isTalk(n)) || n.kind === 'note';
+// feedback and comments show their words (a rating's text is the task, already in the headline)
+const quoted = (n) => isTalk(n) && n.kind !== 'rating';
 const REMINDER = new Set(['due', 'overdue', 'partner-away']);
 const labelOf = (n) => (n.kind === 'note' ? NOTE_ACT[n.noteKind]?.label || KIND.note.label : (ACT[n.kind] || KIND[n.kind]).label);
 const noteText = (n) => noteDid({ kind: n.noteKind, book: n.book, page: n.page });
@@ -393,7 +395,7 @@ export function Headline({ n }) {
 
 export function KindIcon({ n, size = 36 }) {
   if (n.kind === 'share' || n.kind === 'partner-add' || n.kind === 'partner-away' || n.kind === 'note' || ACT[n.kind]) {
-    const k = n.kind === 'share' ? 'share' : n.kind === 'note' ? 'note' : n.kind === 'partner-away' ? 'away' : n.kind === 'partner-back' ? 'back' : isComment(n) ? 'comment' : n.music ? 'music' : 'update';
+    const k = n.kind === 'share' ? 'share' : n.kind === 'note' ? 'note' : n.kind === 'partner-away' ? 'away' : n.kind === 'partner-back' ? 'back' : isComment(n) ? 'comment' : isFeedback(n) ? 'feedback' : n.music ? 'music' : 'update';
     return (
       <span className={`nt-ic k-${k}`} style={{ width: size, height: size }}>
         <Avatar person={n.from} size={size} />
@@ -406,6 +408,8 @@ export function KindIcon({ n, size = 36 }) {
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></svg>
           ) : n.kind === 'share' || n.kind === 'partner-add' ? (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
+          ) : isFeedback(n) ? (
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" /></svg>
           ) : isComment(n) ? (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z" /></svg>
           ) : n.music ? (
@@ -667,7 +671,7 @@ export default function Notifications({ api, user, onOpen, onViewAll, onSettings
             )}
           </div>
 
-          <PushPrompt user={user} ready={items.some((n) => !n.self && (n.kind === 'share' || isComment(n)))} />
+          <PushPrompt user={user} ready={items.some((n) => !n.self && (n.kind === 'share' || isTalk(n)))} />
           <button type="button" className="np-f" onClick={() => { setOpen(false); onViewAll(); }}>
             View all notifications
           </button>
@@ -705,6 +709,7 @@ const FILTERS = {
   share: { label: 'Shared with you', short: 'Shared', test: (n) => n.kind === 'share' || n.kind === 'partner-add' },
   updates: { label: 'Updates', short: 'Updates', test: isUpdate },
   comments: { label: 'Comments', short: 'Comments', test: isComment },
+  feedback: { label: 'Feedback & ratings', short: 'Feedback', test: isFeedback },
   reminders: { label: 'Reminders', short: 'Reminders', test: (n) => REMINDER.has(n.kind) },
   mine: { label: 'My activity', short: 'Mine', test: (n) => !!n.self },
 };
@@ -1001,7 +1006,7 @@ function Reading({ n, api, onGo }) {
         </div>
       </header>
       <h2 className="ntx-art-t"><Headline n={n} /></h2>
-      {isComment(n) && n.text && <blockquote className="ntx-quote">{n.text}</blockquote>}
+      {quoted(n) && n.text && <blockquote className="ntx-quote">{n.text}</blockquote>}
       <Details n={n} noTime />
       {(cta || n.stopId || !n.partner) && (
         <div className="ntx-acts">
@@ -1053,7 +1058,7 @@ function Details({ n, noTime = false }) {
     return (
       <div className="ntp-d">
         {ACT[n.kind].noList ? null : n.gone ? <span className="ntp-list-chip nt-gone">{n.listTitle}</span> : list}
-        {isComment(n) && n.text && <span className={n.kind === 'comment-delete' ? 'ntp-notes nt-gone' : 'ntp-notes'} title={n.text}>“{n.text}”</span>}
+        {quoted(n) && n.text && <span className={n.kind === 'comment-delete' ? 'ntp-notes nt-gone' : 'ntp-notes'} title={n.text}>“{n.text}”</span>}
         {!noTime && <span className="ntp-d-extra">{fullTime(n.at)}</span>}
       </div>
     );

@@ -33,6 +33,10 @@ export const ACT = {
   comment: { label: 'New comment', group: 'comments', did: () => 'commented on' },
   'comment-edit': { label: 'Comment edited', group: 'comments', did: () => 'edited a comment on' },
   'comment-delete': { label: 'Comment deleted', group: 'comments', did: () => 'deleted a comment on' },
+  // feedback on a task (Feedback.js). text: the words (a rating: the task); detail: the task (a rating: 1-10)
+  feedback: { label: 'New feedback', group: 'feedback', did: (n) => `left feedback on ${quote(n.detail)} in` },
+  'feedback-reply': { label: 'Feedback reply', group: 'feedback', did: (n) => `replied to feedback on ${quote(n.detail)} in` },
+  rating: { label: 'New rating', group: 'feedback', did: (n) => `rated ${quote(n.text)} ${n.detail}/10 in` },
   'task-add': { label: 'Task added', did: (n) => `added ${quote(n.text)}${n.detail ? `, due ${dueText(n.detail)},` : ''} to` },
   'task-edit': { label: 'Task changed', did: (n) => `renamed ${quote(n.detail)} to ${quote(n.text)} in` },
   'task-done': { label: 'Task done', did: (n) => `completed ${quote(n.text)} in` },
@@ -80,6 +84,9 @@ export const ACT = {
 export const didText = (n) => (((n.self || n.partner) && ACT[n.kind].mine) || ACT[n.kind].did)(n);
 
 export const isComment = (n) => ACT[n.kind]?.group === 'comments';
+export const isFeedback = (n) => ACT[n.kind]?.group === 'feedback';
+// comments and feedback: people talking about a list, their words quoted
+export const isTalk = (n) => isComment(n) || isFeedback(n);
 export const who = (n) => (n.self ? 'You' : n.from.displayName || n.from.email);
 export const where = (n) => (n.letter ? `the love letter “${n.listTitle}”` : `“${n.listTitle}”`);
 // What device notifications can be turned on or off for (Notification settings). All on until changed.
@@ -88,6 +95,7 @@ export const NOTIFY_GROUPS = [
   { key: 'share', label: 'Shared with me', hint: 'A list or love letter is shared with you' },
   { key: 'tasks', label: 'Tasks', hint: 'Added, done, renamed, dates, details, links, archived or deleted' },
   { key: 'comments', label: 'Comments', hint: 'New, edited or deleted comments' },
+  { key: 'feedback', label: 'Feedback & ratings', hint: 'Someone rates the experience of a task, leaves feedback on it or replies' },
   { key: 'members', label: 'People & access', hint: 'Someone joins or leaves, or your access changes' },
   { key: 'lists', label: 'List & letter changes', hint: 'Created, renamed, archived, deleted, or written in' },
   { key: 'music', label: 'Music', hint: 'Songs added, removed or played' },
@@ -117,6 +125,7 @@ export function notifyGroup(kind) {
   if (kind === 'share') return 'share';
   if (kind === 'chat') return 'chat';
   if (isComment({ kind })) return 'comments';
+  if (isFeedback({ kind })) return 'feedback';
   if (kind.startsWith('task-')) return 'tasks';
   if (kind.startsWith('member-') || kind.startsWith('access-')) return 'members';
   if (kind.startsWith('music-')) return 'music';
@@ -162,6 +171,12 @@ export function notifyCopy(n) {
   } else if ((kind === 'comment' || kind === 'comment-edit') && n.text) {
     title = `Comment on ${list}`;
     body = `${name}: ${n.text}`;
+  } else if ((kind === 'feedback' || kind === 'feedback-reply') && n.text) {
+    title = `${kind === 'feedback' ? 'Feedback' : 'Reply'} on ${quote(n.detail || list)}`;
+    body = `${name}: ${n.text}`;
+  } else if (kind === 'rating') {
+    title = `New rating on ${list}`;
+    body = `${name} rated ${quote(n.text)} ${n.detail}/10`;
   } else {
     // the list is the title, so "completed “Pack boxes” in" reads as "completed “Pack boxes”"
     title = ACT[kind].noList ? 'My music' : list;

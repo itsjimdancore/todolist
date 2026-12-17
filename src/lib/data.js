@@ -965,16 +965,24 @@ export function watchFeedback(listId, taskId, onData, onError) {
   return onSnapshot(query(feedbackCol(listId, taskId), orderBy('createdAt', 'asc')), (s) => onData(withId(s)), onError);
 }
 
+// Like a comment, each feedback, rating or reply also leaves a notification (bell, Notifications page, a pop-up
+// and a device notification) for everyone else who can see the feedback, in the same batch, so the two go together
 export function addFeedback(list, task, user, { text = '', rating = 0, replyTo = null }) {
-  return addDoc(feedbackCol(list.id, task.id), {
-    text: text.trim().slice(0, MAX_FEEDBACK),
-    rating: replyTo ? 0 : Math.max(0, Math.min(10, Math.round(rating) || 0)),
+  const words = text.trim().slice(0, MAX_FEEDBACK);
+  const stars = replyTo ? 0 : Math.max(0, Math.min(10, Math.round(rating) || 0));
+  const b = writeBatch(db());
+  b.set(doc(feedbackCol(list.id, task.id)), {
+    text: words,
+    rating: stars,
     ...(replyTo ? { replyTo } : {}),
     userId: user.uid,
     userName: nameOf(user).slice(0, 120),
     userEmail: emailOf(user),
     createdAt: serverTimestamp(),
   });
+  if (stars) notify(b, list, user, 'rating', { text: task.text, detail: String(stars) });
+  if (words) notify(b, list, user, replyTo ? 'feedback-reply' : 'feedback', { text: words, detail: task.text, log: !stars });
+  return send(b);
 }
 
 export const deleteFeedback = (list, task, fb) => deleteDoc(doc(feedbackCol(list.id, task.id), fb.id));
@@ -1029,7 +1037,11 @@ export function deleteComment(list, comment, user) {
 //   the list itself    list-rename, list-archive, list-unarchive, list-delete,
 //                      member-added, member-removed, access-changed, access-removed   (owner only)
 //   leaving            member-left
+//   feedback           feedback, feedback-reply, rating               (to people who can see the comments)
 const canSeeComments = (permission) => permission === 'comment' || permission === 'readwrite';
+const FEEDBACK_KINDS = ['feedback', 'feedback-reply', 'rating'];
+// comments and feedback only go to the people who can see them
+const talkKind = (kind) => kind.startsWith('comment') || FEEDBACK_KINDS.includes(kind);
 
 // My partner's email while we're linked (lib/partner.js keeps it current): changes to my lists tell them too
 let myPartner = null;
@@ -1043,7 +1055,7 @@ function notify(batch, list, user, kind, { text = '', detail = '', only = null, 
   const me = emailOf(user);
   if (log) logSelf(batch, user, kind, { text, detail, target: (only || []).join(', '), list });
   const roles = list.roles || {};
-  const members = kind.startsWith('comment') ? Object.keys(roles).filter((e) => canSeeComments(roles[e])) : Object.keys(roles);
+  const members = talkKind(kind) ? Object.keys(roles).filter((e) => canSeeComments(roles[e])) : Object.keys(roles);
   const partner = myPartner && list.ownerId === user.uid && !list.partnerOff ? [myPartner] : [];
   const to = (only || [list.ownerEmail, ...members, ...partner]).filter((e) => e && e !== me && !skip.includes(e));
   for (const email of new Set(to)) {
