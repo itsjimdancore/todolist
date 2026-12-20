@@ -891,35 +891,43 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     if (atBottom.current && newCount) setNewCount(0);
   };
+  const focusWait = useRef(0); // the keyboard takes ~300ms to slide up; scroll to the newest after it
+  useEffect(() => () => clearTimeout(focusWait.current), []);
   const earlier = () => { keepFrom.current = scroller.current.scrollHeight - scroller.current.scrollTop; loadMore(); };
 
   // ---- phones, like WhatsApp: the conversation fills the screen and the keyboard pushes only the box up.
   // The app is sized to the part of the screen the keyboard leaves free, so the header stays at the top,
   // the page never slides or grows, and the newest message stays just above the box.
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv || !window.matchMedia('(max-width: 860px)').matches) return undefined;
+    if (!window.matchMedia('(max-width: 860px)').matches) return undefined;
+    const vv = window.visualViewport; // older browsers: fall back to the window's own height
     const root = document.documentElement;
     root.classList.add('chat-full');
     let raf = 0;
     const fit = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        root.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
-        if (window.scrollY) window.scrollTo(0, 0); // iPhone slides the whole page up to show the box; undo that
+        const h = Math.round(vv ? vv.height : window.innerHeight);
+        root.style.setProperty('--app-height', `${h}px`);
+        // the keyboard is up when the visible part is well short of the page (iPhone keeps innerHeight);
+        // the composer then drops the home-bar gap so it sits right on the keyboard
+        root.classList.toggle('kb-open', window.innerHeight - h > 120);
+        window.scrollTo(0, 0); // iPhone slides the whole page up to show the box; undo that
         const el = scroller.current;
         if (el && atBottom.current) el.scrollTop = el.scrollHeight;
       });
     };
     fit();
-    vv.addEventListener('resize', fit);
-    vv.addEventListener('scroll', fit);
+    vv?.addEventListener('resize', fit);
+    vv?.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
     return () => {
       cancelAnimationFrame(raf);
-      vv.removeEventListener('resize', fit);
-      vv.removeEventListener('scroll', fit);
-      root.classList.remove('chat-full');
-      root.style.removeProperty('--vvh');
+      vv?.removeEventListener('resize', fit);
+      vv?.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+      root.classList.remove('chat-full', 'kb-open');
+      root.style.removeProperty('--app-height');
     };
   }, []);
 
@@ -1070,6 +1078,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     }
     setSending(false);
     input.current?.focus();
+    toBottom(true);
   }
 
   const startReply = (m) => { setEditing(null); setReply(m); setMenu(null); input.current?.focus(); };
@@ -1121,7 +1130,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     const el = input.current;
     if (el && !(window.CSS?.supports?.('field-sizing', 'content'))) {
       el.style.height = 'auto';
-      el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+      el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
     }
     const sc = scroller.current;
     if (sc && atBottom.current) sc.scrollTop = sc.scrollHeight;
@@ -1302,6 +1311,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
                   placeholder={editing ? 'Edit your message' : 'Type a message…'}
                   aria-label="Message" enterKeyHint={coarse.current ? 'enter' : 'send'}
                   onChange={(e) => onType(e.target.value)}
+                  onFocus={() => { clearTimeout(focusWait.current); focusWait.current = setTimeout(() => toBottom(true), 300); }}
                   onBlur={() => { if (lastTyping.current) { lastTyping.current = 0; setTyping(chatId, user, false).catch(() => {}); } }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !coarse.current) { e.preventDefault(); submit(); }

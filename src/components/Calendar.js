@@ -887,26 +887,62 @@ function MiniMonth({ year, month, today, cursor, byDay, holidays, onPickMonth, o
   );
 }
 
-// A page of 12 years: pick one to see its months
+// A page of 12 years: pick one to see its months. Above it, jump straight to any year:
+// type it in, or pick one of the years that have tasks
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2200;
 function YearsView({ start, current, selected, byDay, onPick }) {
-  const tasksIn = (yr) => {
-    let n = 0;
-    for (const [key, items] of byDay) if (key.startsWith(`${yr}-`)) n += items.length;
-    return n;
+  const counts = new Map();
+  for (const [key, items] of byDay) {
+    const yr = Number(key.slice(0, 4));
+    if (items.length) counts.set(yr, (counts.get(yr) || 0) + items.length);
+  }
+  const withTasks = [...counts.keys()].sort((p, q) => p - q);
+  const [typed, setTyped] = useState('');
+  const n = Number(typed);
+  const valid = /^\d{4}$/.test(typed) && n >= MIN_YEAR && n <= MAX_YEAR;
+  const go = (e) => {
+    e.preventDefault();
+    if (!valid) return;
+    setTyped('');
+    onPick(n);
   };
   return (
-    <section className="yrs" aria-label={`Years ${start} to ${start + 11}`}>
-      {Array.from({ length: 12 }, (_, i) => start + i).map((yr) => {
-        const n = tasksIn(yr);
-        return (
-          <button key={yr} type="button" className={['yrs-y', yr === current && 'now', yr === selected && 'sel'].filter(Boolean).join(' ')}
-            onClick={() => onPick(yr)} aria-current={yr === current ? 'date' : undefined}>
-            <b>{yr}</b>
-            <span>{n ? `${n} task${n > 1 ? 's' : ''}` : yr === current ? 'This year' : ''}</span>
-          </button>
-        );
-      })}
-    </section>
+    <>
+      <div className="yrs-jump">
+        <form className="yrs-go" onSubmit={go}>
+          <label htmlFor="yrs-go-in">Go to year</label>
+          <input id="yrs-go-in" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="off"
+            placeholder={String(current)} value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            aria-invalid={typed.length === 4 && !valid} />
+          <button type="submit" className="btn" disabled={!valid}>Go</button>
+          {typed.length === 4 && !valid && <span className="yrs-go-err" role="alert">Pick a year from {MIN_YEAR} to {MAX_YEAR}</span>}
+        </form>
+        {withTasks.length > 0 && (
+          <nav className="yrs-has" aria-label="Years with tasks">
+            <span>Years with tasks</span>
+            <div className="yrs-has-list">
+              {withTasks.map((yr) => (
+                <button key={yr} type="button" className={['yrs-chip', yr === current && 'now', yr >= start && yr <= start + 11 && 'here'].filter(Boolean).join(' ')}
+                  onClick={() => onPick(yr)} title={`${counts.get(yr)} task${counts.get(yr) > 1 ? 's' : ''}`}>{yr}</button>
+              ))}
+            </div>
+          </nav>
+        )}
+      </div>
+      <section className="yrs" aria-label={`Years ${start} to ${start + 11}`}>
+        {Array.from({ length: 12 }, (_, i) => start + i).map((yr) => {
+          const c = counts.get(yr) || 0;
+          return (
+            <button key={yr} type="button" className={['yrs-y', yr === current && 'now', yr === selected && 'sel'].filter(Boolean).join(' ')}
+              onClick={() => onPick(yr)} aria-current={yr === current ? 'date' : undefined}>
+              <b>{yr}</b>
+              <span>{c ? `${c} task${c > 1 ? 's' : ''}` : yr === current ? 'This year' : ''}</span>
+            </button>
+          );
+        })}
+      </section>
+    </>
   );
 }
 

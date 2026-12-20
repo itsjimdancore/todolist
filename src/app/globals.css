@@ -1661,7 +1661,30 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
 .yr-hol-n { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .yr-hol-m { font-size: 12px; color: var(--muted); }
 
-/* a page of years */
+/* a page of years, and above it: type a year, or jump to one that has tasks */
+.yrs-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 14px; }
+.yrs-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.yrs-go label { font-size: 13px; color: var(--muted); }
+.yrs-go input { width: 88px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  font-family: var(--mono); font-size: 15px; letter-spacing: .04em; }
+.yrs-go input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.yrs-go input[aria-invalid="true"] { border-color: #f15c6d; }
+.yrs-go .btn { height: 36px; }
+.yrs-go .btn:disabled { opacity: .5; cursor: default; }
+.yrs-go-err { flex-basis: 100%; font-size: 12px; color: #f15c6d; }
+.yrs-has { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.yrs-has > span { flex: none; font-size: 13px; color: var(--muted); }
+.yrs-has-list { min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
+.yrs-chip { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg);
+  font-family: var(--mono); font-size: 12.5px; }
+.yrs-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.yrs-chip.now { color: var(--accent); }
+.yrs-chip.here { border-color: var(--accent); }
+@media (max-width: 560px) {
+  .yrs-jump { gap: 10px; }
+  .yrs-has { flex-direction: column; align-items: flex-start; gap: 6px; flex-basis: 100%; }
+  .yrs-has-list { max-width: 100%; }
+}
 .yrs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .yrs-y { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 104px; padding: 12px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); cursor: pointer; }
@@ -3034,7 +3057,7 @@ button.nm-l:hover { color: var(--fg); text-decoration: underline; }
 .chat-e2e { align-self: center; max-width: 420px; margin: 4px 0 10px; padding: 6px 12px; border-radius: 8px; background: #182229;
   color: #e9c46a; font-size: 12.5px; text-align: center; }
 .chat-empty { align-self: center; margin: 24px 0; color: var(--muted); font-size: 15px; }
-.chat-day { align-self: center; position: sticky; top: 6px; z-index: 2; margin: 10px 0 6px; }
+.chat-day { align-self: center; position: sticky; top: 6px; z-index: 5; margin: 14px 0 10px; padding: 3px; border-radius: 999px; background: var(--chat-bg); }
 .chat-day span { display: inline-block; padding: 5px 12px; border-radius: 8px; background: #182229; color: var(--muted); font-size: 12.5px;
   box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
 
@@ -3460,6 +3483,7 @@ button.nm-l:hover { color: var(--fg); text-decoration: underline; }
 .chat-shell .chat-inner { gap: 4px; padding: 20px clamp(12px, 4%, 48px) 16px; }
 .chat-shell .chat-day span, .chat-shell .chat-e2e { border-radius: 999px; background: var(--d-raised); color: var(--d-muted); box-shadow: none; }
 .chat-shell .chat-day span { padding: 4px 12px; font-size: 12px; }
+.chat-shell .chat-day { background: var(--d-bg); } /* a solid halo the colour of the chat, so a stuck date never shows bubbles through it */
 .chat-shell .chat-e2e { font-size: 12px; }
 .chat-shell .chat-empty { color: var(--d-muted); font-size: 14px; text-align: center; }
 
@@ -3551,7 +3575,7 @@ button.tk-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .chat-shell .chat-pill { align-items: center; gap: 6px; padding: 6px; border: 1px solid rgb(64 73 67 / .5); border-radius: 999px; background: var(--d-raised); }
 .chat-shell .chat-pill:focus-within { border-color: var(--d-line); }
 .chat-shell .chat-pill .wa-ic { width: 36px; height: 36px; }
-.chat-shell .chat-pill .chat-in { min-height: 36px; padding: 7px 4px !important; color: var(--d-ink); font-size: 14px; }
+.chat-shell .chat-pill .chat-in { min-height: 36px; max-height: 120px; overflow-y: auto; resize: none; padding: 7px 4px !important; color: var(--d-ink); font-size: 14px; }
 .chat-shell .chat-pill .chat-in::placeholder { color: rgb(191 201 193 / .8); }
 .chat-shell .chat-row { align-items: center; }
 .task-chip { flex: none; height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: none; border-radius: 999px;
@@ -4017,11 +4041,20 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 /* Phones, like WhatsApp: an open conversation fills the screen. The app is sized to the space the keyboard
-   leaves (--vvh, set by the chat), the page itself never scrolls or grows, and the app's top bar steps aside
+   leaves (--app-height, set by the chat), the page itself never scrolls or grows, and the app's top bar steps aside
    so the chat header sits at the top. The top bar comes back on the Chats list. */
 @media (max-width: 860px) {
   html.chat-full, html.chat-full body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-  html.chat-full .shell { height: var(--vvh, 100dvh); }
+  html.chat-full, html.chat-full body { margin: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html.chat-full .shell { height: var(--app-height, 100dvh); }
+  html.chat-full .chat-scroll { -webkit-overflow-scrolling: touch; }
+  html.chat-full .chat-h { flex-shrink: 0; }
+  /* the composer sits in the column, never fixed; above the home bar, and right on the keyboard when it's up */
+  html.chat-full .chat-shell .chat-compose { position: relative; flex-shrink: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom)) !important; }
+  html.chat-full.kb-open .chat-shell .chat-compose { padding-bottom: 8px !important; }
+  /* no zoom on focus: every box in the chat at 16px or more (the pill keeps its size by trimming padding) */
+  .chat-shell input:not([type="range"]):not([type="file"]), .chat-shell textarea, .chat-shell select, .chat-shell [contenteditable="true"] { font-size: 16px !important; }
+  .chat-shell .chat-pill .chat-in { padding-top: 6px !important; padding-bottom: 6px !important; }
   html.chat-full .side { border-bottom: none; }
   html.chat-full .side-top { display: none; }
   html.chat-full .main { padding-top: 0; }
