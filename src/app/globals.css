@@ -5421,3 +5421,18 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .cal-menu-i i { width: 10px; height: 10px; }
   .cal-menu .link { align-self: stretch; margin: 8px 0 0; height: 46px; border-radius: 12px; background: var(--sunk); font-size: 15px; text-align: center; }
 }
+
+/* ---- phones: what you're typing, shown on a strip right on top of the keyboard (TypingPreview) */
+.type-peek { position: fixed; left: 0; right: 0; z-index: 1000; transform: translateY(-100%); display: flex; flex-direction: column; gap: 2px;
+  padding: 6px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: var(--surface);
+  border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgb(0 0 0 / .25); pointer-events: auto; }
+.type-peek-l { font-size: 11.5px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-peek-t { max-height: 4.2em; overflow-y: auto; font-size: 15px; line-height: 1.4; color: var(--fg); white-space: pre-wrap;
+  overflow-wrap: anywhere; scrollbar-width: none; }
+.type-peek-ph { color: var(--muted); }
+.type-peek-c { display: inline-block; width: 2px; height: 1.15em; margin: 0 -1px; vertical-align: text-bottom; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .type-peek-c { animation: peek-blink 1s steps(1) infinite; }
+  @keyframes peek-blink { 50% { opacity: 0; } }
+}
+@media (pointer: fine) { .type-peek { display: none; } }

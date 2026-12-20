@@ -1307,7 +1307,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
                   title="Add a shared task"><Svg name="addTask" size={17} /><span>Task</span></button>
                 <button type="button" className={emoji ? 'wa-ic on' : 'wa-ic'} onClick={() => setEmoji((o) => !o)}
                   aria-label={emoji ? 'Close emoji' : 'Emoji'} aria-expanded={emoji} title="Emoji and stickers"><Svg name="smile" size={22} /></button>
-                <textarea ref={input} className="chat-in" rows={1} value={text} maxLength={MAX_MESSAGE}
+                <textarea ref={input} className="chat-in" rows={1} data-no-preview value={text} maxLength={MAX_MESSAGE}
                   placeholder={editing ? 'Edit your message' : 'Type a message…'}
                   aria-label="Message" enterKeyHint={coarse.current ? 'enter' : 'send'}
                   onChange={(e) => onType(e.target.value)}

@@ -1,4 +1,5 @@
 ﻿import './globals.css';
+import TypingPreview from '@/components/TypingPreview';
 
 export const metadata = {
   title: 'Shared To-Do',
@@ -20,7 +21,10 @@ export default function RootLayout({ children }) {
           href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Caveat:wght@500..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&family=Inter:wght@400..700&display=swap"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <TypingPreview />
+      </body>
     </html>
   );
 }
