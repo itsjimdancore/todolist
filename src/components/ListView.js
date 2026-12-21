@@ -16,7 +16,7 @@ import {
   watchTasks,
 } from '@/lib/data';
 import { PERMISSIONS, canComment, canWrite, roleLabel } from '@/lib/permissions';
-import { shownName } from '@/lib/people';
+import { colorFor, shownName } from '@/lib/people';
 import PeopleStack from './PeopleStack';
 import BackLink from './BackLink';
 import { byDue, dueLabel, monthLabel } from '@/lib/dates';
@@ -101,6 +101,10 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
   // sorted by due date (see byDue): setting or changing a date moves the task into place
   const active = (tasks || []).filter((t) => !t.archived).sort(byDue);
   const archived = (tasks || []).filter((t) => t.archived);
+  // the ring beside the name on phones: the same one the list has on My List
+  const doneN = active.filter((t) => t.done).length;
+  const leftN = active.length - doneN;
+  const pct = active.length ? Math.round((doneN / active.length) * 100) : 0;
   // searching: a task's text, its notes (every step's text), location and links
   const q = norm(query);
   const matches = (t) => !q || has(t.text, q) || has(t.notes, q) || has(t.location, q) ||
@@ -179,10 +183,14 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
   const detailsOn = (t) => detailsHandlers(list, t, user, run, () => setOpenId(null));
 
   return (
-    <div className="list-wrap">
+    <div className="list-wrap" style={{ '--lc': colorFor(list.id) }}>
       <header className="bar lv-bar">
         <div className="bar-left">
           <BackLink back={back} />
+          <span className={leftN === 0 && active.length ? 'lv-ring is-done' : 'lv-ring'} style={{ '--p': pct }}
+            role="img" aria-label={tasks === null ? 'Loading' : active.length ? `${doneN} of ${active.length} done` : 'No tasks yet'}>
+            <b aria-hidden="true">{tasks === null || !active.length ? '' : leftN === 0 ? '✓' : leftN}</b>
+          </span>
           {renaming ? (
             <form onSubmit={saveTitle} className="rename">
               <input id="list-title" autoFocus maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} />

@@ -5621,3 +5621,58 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 @media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
   .board .bcard:not(.add) { transition: background-color .12s ease; }
 }
+
+/* ---------- An open list on phones: a ring beside the name, round ticks in the list's colour ---------- */
+.lv-ring { display: none; }
+@media (max-width: 860px) {
+  /* header: ‹ back on its own line, then [ring] [name / who it's shared with] */
+  .lv-bar .bar-left { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: center; }
+  .lv-bar .bar-left > .back-link { grid-column: 1 / -1; justify-self: start; margin-bottom: 4px; }
+  .lv-bar .bar-left > :not(.back-link):not(.lv-ring) { grid-column: 2; min-width: 0; }
+  .lv-bar .bar-left > h1 { font-size: 22px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lv-bar .bar-left > .meta { line-height: 1.4; }
+  .lv-ring { grid-column: 1; grid-row: 2 / span 2; display: grid; place-items: center; position: relative; width: 48px; height: 48px; border-radius: 50%;
+    background: conic-gradient(var(--lc, var(--accent)) calc(var(--p, 0) * 1%), var(--line) 0); }
+  .lv-ring::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--bg); }
+  .lv-ring b { position: relative; font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lv-ring.is-done b { color: var(--ok); }
+
+  /* search: as tall as the add box, 16px so iPhone doesn't zoom, no "/" key hint on a phone */
+  .lv-search .cal-search { height: 42px; border-radius: 10px; }
+  .lv-search .cal-search input[type=search] { font-size: 16px; }
+  .lv-search .cal-search-k { display: none; }
+
+  /* a task: a round tick in the list's colour, with a 44px tap area around the 24px circle */
+  .lv-tasks .task { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 6px; padding: 14px 12px; }
+  .lv-tasks .task input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 44px; height: 44px; margin: -10px; padding: 0;
+    border: none; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle, transparent 0 10px, var(--lc, var(--accent)) 10.5px 12px, transparent 12.5px); }
+  .lv-tasks .task input[type=checkbox]:checked {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1514' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat,
+      radial-gradient(circle, var(--ok) 0 12px, transparent 12.5px); }
+  .lv-tasks .task input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+  .lv-tasks .task input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: -8px; }
+  .lv-tasks .task .t { font-size: 16px; line-height: 1.4; }
+  .lv-tasks .task.done .t { color: var(--muted); }
+  .lv-tasks .task .step-lines { margin-top: 4px; font-size: 13.5px; }
+  .lv-tasks .task .t-fb-btn { margin-top: 8px; }
+  .lv-tasks .task > .due-wrap .due:not(.icon-only), .lv-tasks .task > .due:not(.icon-only) { height: 32px; padding: 0 12px; }
+  .lv-tasks .task .by { font-size: 11.5px; }
+
+  /* Archived: a quiet row at the end of the tasks, easy to tap */
+  .lv-tasks .arch-toggle { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; background: transparent; font-size: 14px; }
+
+  /* "Delete this list…" is in the ⋮ menu at the top, so it isn't repeated at the bottom */
+  .list-wrap .danger-zone { display: none; }
+}
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .lv-tasks .task input[type=checkbox]:checked { animation: lv-tick .22s ease-out; }
+  .lv-ring { transition: background .3s; }
+}
+@keyframes lv-tick { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@media (max-width: 340px) {
+  .lv-bar .bar-left { grid-template-columns: 40px minmax(0, 1fr); column-gap: 10px; }
+  .lv-ring { width: 40px; height: 40px; }
+  .lv-ring b { font-size: 13px; }
+  .lv-bar .bar-left > h1 { font-size: 20px; }
+}
