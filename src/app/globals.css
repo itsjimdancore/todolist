@@ -5547,3 +5547,77 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 .chat-float-day { position: absolute; top: 8px; left: 50%; translate: -50% 0; z-index: 7; pointer-events: none; }
 .chat-float-day span { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--d-raised, #272b28);
   color: var(--d-muted, #bfc9c1); font-size: 12px; white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .45); }
+
+/* ---------- My List on phones: lists as compact rows, not tall cards ----------
+   Each list is one row: a ring in the list's own colour (the same colour it has in search) that fills as tasks are
+   ticked off, with how many are left in it; the name; its next open tasks on one line; whose it is and when it
+   changed. Finished lists show ✓ and step back. Computers keep the card grid (the ring and that line are phone-only). */
+.bcard-ring, .bcard-sub { display: none; }
+@media (max-width: 640px) {
+  /* the header: the name and a compact New list; the explanatory line goes (the rows explain themselves) */
+  .board-wrap { gap: 14px; }
+  .board-wrap > .bar { flex-wrap: nowrap; align-items: center; }
+  .board-wrap > .bar .meta { display: none; }
+  .board-wrap > .bar .btn.primary { height: 38px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+
+  /* the tabs: one line of chips that scrolls sideways if it must, never two rows */
+  .board-tools { gap: 10px; }
+  .board-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; align-self: stretch; gap: 6px; padding: 0; background: none;
+    border-radius: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-right: calc(-1 * var(--pg-r)); padding-right: var(--pg-r); }
+  .board-tabs::-webkit-scrollbar { display: none; }
+  .board-tabs .tab { flex: none; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: none;
+    font-size: 13.5px; color: var(--muted); }
+  .board-tabs .tab.on { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+  .board-tabs .tab.on .count { color: var(--accent); }
+
+  /* the rows */
+  .board { gap: 8px; }
+  .board .bcard:not(.add) {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; row-gap: 3px; align-items: start;
+    min-height: 0; padding: 12px 6px 12px 12px; border-radius: 14px; -webkit-tap-highlight-color: transparent; }
+  .board .bcard:not(.add) > * { grid-column: 2; min-width: 0; }
+  .board .bcard:not(.add):active { background: var(--sunk); }
+  .board .bcard:not(.add):hover { box-shadow: none; }
+  /* what the row leaves out: the owner line, the bar and "3/8 done" (the ring says it), the avatar footer */
+  .board .bcard:not(.add) > :is(.bcard-meta, .progress, .small.muted, .bcard-f) { display: none; }
+
+  /* the ring: done tasks fill it in the list's colour; the number is what's left (a full ring with ✓ when all are done) */
+  .board .bcard:not(.add) > .bcard-ring { display: grid; grid-column: 1; grid-row: 1 / span 4; align-self: center; place-items: center; position: relative;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: conic-gradient(var(--lc, var(--accent)) calc(var(--p, 0) * 1%), var(--line) 0); }
+  .bcard-ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--surface); }
+  .bcard-ring b { position: relative; font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .bcard.is-done .bcard-ring b { color: var(--ok); }
+
+  .board .bcard-h { align-items: center; gap: 2px; margin-right: 0; }
+  .board .bcard-title { font-size: 17px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+  .board .bcard-h .menu > button, .board .bcard-h > .menu { flex: none; }
+  /* the drag handle sits on the right, by ⋮, so the ring and the name stay together */
+  .board .bcard-h > .grip { order: 1; width: 30px; height: 34px; margin: 0; }
+  .board .bcard-h > :not(.grip):not(.bcard-title) { order: 2; }
+  .board .star { margin-right: 4px; }
+  .bcard.is-done .bcard-title { color: var(--muted); }
+
+  /* the next open tasks, on one line */
+  .board .bcard-tasks { display: block; flex: none; font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .board .bcard-tasks li { display: inline; padding: 0; overflow: visible; white-space: nowrap; }
+  .board .bcard-tasks li::before { display: none; }
+  .board .bcard-tasks li + li::before { content: ', '; display: inline; position: static; width: auto; height: auto; border: none; }
+  .board .bcard-tasks.hits { white-space: normal; }
+  .board .bcard-tasks.hits li { display: block; }
+  .board .bcard-tasks.hits li + li::before { content: none; }
+
+  .board .bcard-sub { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+  .board .bcard-sub > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board .bcard-sub .pill { flex: none; }
+  .board .bcard-when { margin-left: auto; padding-right: 8px; flex: none; }
+
+  .board .bcard-grouped { margin-top: 6px; }
+
+  /* the dashed New list card only when there are no lists yet (the header button does it otherwise) */
+  .board .bcard.add.more { display: none; }
+  .board .bcard.add { min-height: 160px; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .board .bcard:not(.add) { transition: background-color .12s ease; }
+}

@@ -208,7 +208,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
           ))}
           {/* New list comes after my lists */}
           {tab === 'active' && (
-            <button className="bcard add" type="button" onClick={onNew}>
+            <button className={shown.length ? 'bcard add more' : 'bcard add'} type="button" onClick={onNew}>
               <span className="plus-big" aria-hidden="true">+</span>
               {shown.length ? 'New list' : 'Create your first list'}
             </button>
@@ -315,6 +315,8 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, dragging, gr
   const open = (tasks || []).filter((t) => !t.archived);
   const done = open.filter((t) => t.done).length;
   const pct = open.length ? Math.round((done / open.length) * 100) : 0;
+  const left = open.length - done;
+  const finished = open.length > 0 && left === 0;
   // tasks grouped into this list from another one: each can be ungrouped (sent back) right here
   const grouped = list.archived || !canWrite(list.role) ? [] : open.filter((t) => t.fromListId);
   const people = [{ email: list.ownerEmail, displayName: list.ownerName }, ...(list.memberEmails || []).map((email) => ({ email }))];
@@ -328,8 +330,12 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, dragging, gr
   }
 
   return (
-    <article ref={cardRef} onClick={openFromCard}
-      className={['bcard', list.archived && 'archived', dragging && 'dragging'].filter(Boolean).join(' ')}>
+    <article ref={cardRef} onClick={openFromCard} style={{ '--lc': colorFor(list.id), '--p': pct }}
+      className={['bcard', list.archived && 'archived', dragging && 'dragging', finished && 'is-done'].filter(Boolean).join(' ')}>
+      {/* phones: a ring in the list's colour that fills as tasks are ticked off, with how many are left */}
+      <span className="bcard-ring" aria-label={tasks === null ? 'Loading' : finished ? 'All done' : `${left} of ${open.length} left`}>
+        <b aria-hidden="true">{tasks === null ? '' : finished ? '✓' : left}</b>
+      </span>
       <div className="bcard-h">
         {grip && (
           <button className="grip" type="button" title="Drag to reorder" aria-label={`Move “${list.title}” (arrow keys)`} {...grip}>
@@ -399,6 +405,14 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, dragging, gr
       <div className="bcard-f">
         <div className="avatars">{people.slice(0, 5).map((p) => <Avatar key={p.email} person={p} size={26} />)}</div>
         <span className="small muted">{timeAgo(list.updatedAt)}</span>
+      </div>
+
+      {/* phones: whose it is, what I can do with it, and when it last changed, on one line */}
+      <div className="bcard-sub">
+        <span>{list.role === 'owner' ? 'Yours' : `${(shownName(list.ownerName, list.ownerEmail) || list.ownerEmail).split(' ')[0]}'s`}</span>
+        {list.role !== 'owner' && <span className={`pill ${list.role}`}>{roleLabel(list.role)}</span>}
+        {list.archived && <span className="pill read">Archived</span>}
+        <span className="bcard-when">{timeAgo(list.updatedAt)}</span>
       </div>
     </article>
   );
