@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { addTaskLink, deleteTask, removeTaskLink, updateTask } from '@/lib/data';
 import { dueLabel, monthLabel, rangeLabel } from '@/lib/dates';
 import { friendlyError } from '@/lib/firebase';
@@ -92,10 +93,13 @@ export default function TaskModal({ task, list, write, on, onClose }) {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
   if (phone) {
-    return (
+    // straight into <body>: inside a list, a size container (container-type) holds a fixed page to its own width,
+    // and the list behind showed down both sides
+    return createPortal(
       <div className="task-page" role="dialog" aria-modal="true" aria-label={task.text} style={{ '--lc': colorFor(list.id) }}>
         <TaskDetails page task={task} list={list} write={write} on={on} onClose={() => close.current()} />
-      </div>
+      </div>,
+      document.body,
     );
   }
   return (

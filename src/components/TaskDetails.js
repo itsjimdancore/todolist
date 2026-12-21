@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_MINS, addDays, dueLabel, monthLabel, rangeLabel, fromMin, isOverdue, timeRange, toMin, todayKey } from '@/lib/dates';
-import { colorFor, shownName } from '@/lib/people';
+import { badgeOf, colorFor, shownName } from '@/lib/people';
 import { changeRound, removeRound, roundView, roundsOf } from '@/lib/rounds';
 import { AlarmRow } from './Alarm';
+import PropIcon from './PropIcon';
 import DuePicker from './DuePicker';
 import Select from './Select';
 import TaskLinks, { LinkIcon } from './TaskLinks';
@@ -50,17 +51,19 @@ const STATUS = { archived: 'Archived', done: 'Done', late: 'Not met', open: 'Ope
 const statusOf = (t) => (t.archived ? 'archived' : t.done ? 'done' : isOverdue(t) ? 'late' : 'open');
 
 // Date, Until, Time, each later round, the schedule and the alarm: the "when" of a task
-function WhenRows({ task: t, list: l, canEdit, on }) {
+function WhenRows({ task: t, list: l, canEdit, on, page = false }) {
+  // on the phone's page each row's name has a small icon before it, like a properties panel
+  const dt = (icon, label) => <dt>{page && <PropIcon name={icon} />}{label}</dt>;
   return (
     <>
       {roundsOf(t).length > 0 && <dt className="round-h">Round 1</dt>}
-      <dt>Date</dt>
+      {dt('date', 'Date')}
       {/* on a day (then a time below), or sometime during a month (no time; its steps can have their own dates) */}
       <dd><DuePicker value={t.due || null} month={t.month || null} task={t} canEdit={canEdit} onChange={on.due} onMonth={on.month} /></dd>
       {/* runs over several days: from the date above to this one (like a time's from and to) */}
       {t.due && on.until && (canEdit || t.until) && (
         <>
-          <dt>Until</dt>
+          {dt('until', 'Until')}
           <dd>
             <DuePicker value={t.until && t.until > t.due ? t.until : null} min={addDays(t.due, 1)} canEdit={canEdit}
               onChange={on.until} label="End date (optional)" />
@@ -69,7 +72,7 @@ function WhenRows({ task: t, list: l, canEdit, on }) {
       )}
       {t.due && (
         <>
-          <dt>Time</dt>
+          {dt('time', 'Time')}
           <dd>
             {canEdit ? (
               <TimeFields start={t.start || null} mins={t.mins || DEFAULT_MINS} idPrefix={`td-${t.id}`}
@@ -90,17 +93,19 @@ function WhenRows({ task: t, list: l, canEdit, on }) {
         </>
       )}
       {/* rings for me (only me) when its date and start time arrive, while the app is open */}
-      <AlarmRow task={t} list={l} />
+      <AlarmRow task={t} list={l} page={page} />
     </>
   );
 }
 
-// Phones: a task opens as a page of its own. A bar with ‹ back to the list; the task's status, its name and
-// when it happens at the top; then what's going to be done, the when card, and who added it; and a bar at the
+// Phones: a task opens as a page of its own, under the app's top bar (which stays, as on every page).
+// A bar with ‹ back to the list; the task's name with its status and when under it; a Details panel (date,
+// until, time, alarm, who added it), one row each; what's going to be done as a checklist; and a bar at the
 // bottom, where the thumb is, with Archive, Delete and the big Mark done.
 function TaskPage({ task: t, list: l, write, on, onClose }) {
   const canEdit = write && !t.archived;
   const st = statusOf(t);
+  const by = shownName(t.createdByName, t.createdBy) || 'Someone';
   const when = t.due ? `${rangeLabel(t.due, t.until)}${t.start ? ` · ${timeRange(t.start, t.mins)}` : ''}` : t.month ? monthLabel(t.month) : '';
   return (
     <>
@@ -113,22 +118,28 @@ function TaskPage({ task: t, list: l, write, on, onClose }) {
       </header>
       <div className="tp-body">
         <div className="tp-hero">
-          <span className={`tp-status is-${st}`}>{STATUS[st]}</span>
           <h1 className={t.done ? 'tp-title done' : 'tp-title'}>
             <TitleField key={t.id} value={t.text} canEdit={canEdit} onSave={on.text} />
           </h1>
-          {when && <p className="tp-when">{when}</p>}
+          <p className="tp-meta">
+            <span className={`tp-status is-${st}`}><i aria-hidden="true" />{STATUS[st]}</span>
+            {when && <span className="tp-when">{when}</span>}
+          </p>
         </div>
-        <OverallRating key={`r-${t.id}`} task={t} canEdit={canEdit} onSave={on.rating} />
-        <StepsField key={`s-${t.id}`} value={stepsOf(t)} canEdit={canEdit} onSave={on.steps} />
-        <TaskLinks links={t.links} canEdit={canEdit} onRemove={on.removeLink} />
-        <section className="tp-sec" aria-label="When">
-          <h2 className="tp-h">When</h2>
+        <section className="tp-sec" aria-label="Details">
+          <h2 className="tp-h">Details</h2>
           <dl className="cal-panel-d tp-dl">
-            <WhenRows task={t} list={l} canEdit={canEdit} on={on} />
+            <WhenRows task={t} list={l} canEdit={canEdit} on={on} page />
+            <dt><PropIcon name="person" />Added by</dt>
+            <dd className="tp-by">
+              <span className="av" style={{ background: colorFor(t.createdBy || by) }} aria-hidden="true">{badgeOf(by, t.createdBy)}</span>
+              <span>{by}</span>
+            </dd>
           </dl>
         </section>
-        <p className="tp-by">Added by {shownName(t.createdByName, t.createdBy) || 'someone'}</p>
+        <StepsField key={`s-${t.id}`} value={stepsOf(t)} canEdit={canEdit} onSave={on.steps} page />
+        <TaskLinks links={t.links} canEdit={canEdit} onRemove={on.removeLink} />
+        <OverallRating key={`r-${t.id}`} task={t} canEdit={canEdit} onSave={on.rating} />
         {!write && <p className="cal-hint">You can view this task but not change it.</p>}
       </div>
       {write && <TaskActions page archived={!!t.archived} done={t.done} onToggle={on.toggle} onArchive={on.archive} onDelete={on.remove} />}
@@ -274,7 +285,7 @@ const withKeys = (steps) => (steps.length ? steps : [emptyStep()]).map((s) => ({
 
 // "What's going to be done", step by step. Each step: what (a line), where (a line), Open in Maps above them on
 // the right, and a link if wanted. + adds another step. Saved when you click away from a field.
-function StepsField({ value, canEdit, onSave }) {
+function StepsField({ value, canEdit, onSave, page = false }) {
   const [steps, setSteps] = useState(() => withKeys(value));
   const [badUrl, setBadUrl] = useState(null); // key of the step whose link isn't a web address
   const saved = JSON.stringify(value);
@@ -333,66 +344,102 @@ function StepsField({ value, canEdit, onSave }) {
   const enterBlurs = (e) => e.key === 'Enter' && e.currentTarget.blur();
 
   return (
-    <div className="steps">
-      <span className="steps-h">What&apos;s going to be done</span>
-      {steps.map((s, i) => (
-        <div className={s.done ? 'step done' : 'step'} key={s.key}>
-          <div className="step-top">
-            {/* tick it off once there's something written to do */}
-            {s.text.trim() ? (
-              <label className="step-tick">
-                <input type="checkbox" checked={!!s.done} onChange={() => change(s.key, { done: !s.done })}
-                  aria-label={`Step ${i + 1}: ${s.done ? 'done' : 'mark as done'}`} />
-                <span>{s.done ? 'Done' : steps.length > 1 ? `Step ${i + 1}` : 'Mark done'}</span>
-              </label>
-            ) : <span className="step-n">{steps.length > 1 ? `Step ${i + 1}` : ''}</span>}
-            {/* its own day (no time), beside the tick */}
-            {s.text.trim() && (
-              <span className="step-due">
-                <DuePicker value={s.due || null} task={{ due: s.due, done: s.done }} onChange={(due) => change(s.key, { due: due || '' })} />
-              </span>
-            )}
-            <span className="step-gap" />
-            {(steps.length > 1 || s.text || s.location || s.url) && (
-              <button type="button" className="ic step-x" onClick={() => remove(s.key)} aria-label={`Remove step ${i + 1}`}>✕</button>
-            )}
-          </div>
+    <div className={page ? 'steps psteps' : 'steps'}>
+      <span className="steps-h">
+        What&apos;s going to be done
+        {page && steps.some((s) => s.text.trim()) && (
+          <span className="steps-count">{steps.filter((s) => s.done).length}/{steps.filter((s) => s.text.trim()).length}</span>
+        )}
+      </span>
+      {steps.map((s, i) => {
+        const has = !!s.text.trim();
+        // tick it off once there's something written to do
+        const tick = has ? (
+          <label className="step-tick">
+            <input type="checkbox" checked={!!s.done} onChange={() => change(s.key, { done: !s.done })}
+              aria-label={`Step ${i + 1}: ${s.done ? 'done' : 'mark as done'}`} />
+            {!page && <span>{s.done ? 'Done' : steps.length > 1 ? `Step ${i + 1}` : 'Mark done'}</span>}
+          </label>
+        ) : page ? <span className="step-tick-off" aria-hidden="true" /> : <span className="step-n">{steps.length > 1 ? `Step ${i + 1}` : ''}</span>;
+        // its own day (no time)
+        const due = has && (
+          <span className="step-due">
+            <DuePicker value={s.due || null} task={{ due: s.due, done: s.done }} onChange={(d) => change(s.key, { due: d || '' })} />
+          </span>
+        );
+        const x = (steps.length > 1 || s.text || s.location || s.url) && (
+          <button type="button" className="ic step-x" onClick={() => remove(s.key)} aria-label={`Remove step ${i + 1}`}>✕</button>
+        );
+        const what = (
           <input type="text" className="line-in step-what" maxLength={MAX_STEP_TEXT} value={s.text} onChange={set(s.key, 'text')}
             onBlur={() => save()} onKeyDown={enterBlurs} autoComplete="off" autoFocus={!!s.fresh}
             placeholder={i ? 'What happens next?' : "What's going to be done?"} aria-label={`Step ${i + 1}: what's going to be done`} />
+        );
+        const where = (
           <span className="line-row">
             <PinIcon />
             <input type="text" className="line-in" maxLength={MAX_LOCATION} value={s.location} onChange={set(s.key, 'location')}
               onBlur={() => save()} onKeyDown={enterBlurs} autoComplete="off"
-              placeholder="Location, e.g. Westlands, Nairobi" aria-label={`Step ${i + 1}: location`} />
+              placeholder={page ? 'Add a location' : 'Location, e.g. Westlands, Nairobi'} aria-label={`Step ${i + 1}: location`} />
             {s.location.trim() && <a className="td-maps" href={mapsUrl(s.location.trim())} target="_blank" rel="noopener noreferrer"
               aria-label={`Open ${s.location.trim()} in Maps`}>Maps ↗</a>}
           </span>
-          {/* once it's ticked off: how was it? Saved when you let go of the slider */}
-          {s.done && (
-            <RatingSlider value={s.rating} onChange={set(s.key, 'rating')} onCommit={() => save()}
-              ariaLabel={`Step ${i + 1}: rate the experience`} />
-          )}
-          {s.url || s.linkOpen ? (
-            <span className="line-row">
-              <LinkIcon />
-              {/* not type="url": the browser would refuse a bare "example.com" */}
-              <input type="text" className="line-in" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={2000}
-                value={s.url} onChange={set(s.key, 'url')} onBlur={() => save()} onKeyDown={enterBlurs} autoComplete="off"
-                autoFocus={!!s.linkOpen && !s.url} placeholder="Link (optional)" aria-label={`Step ${i + 1}: link`} />
-              {normalizeUrl(s.url) && <a className="td-maps" href={normalizeUrl(s.url)} target="_blank" rel="noopener noreferrer">Open ↗</a>}
-            </span>
-          ) : (
-            <button type="button" className="ic step-link-add" onClick={() => openLink(s.key)}>
-              + Link <span className="opt">optional</span>
-            </button>
-          )}
-          {badUrl === s.key && <p className="link-err" role="alert">Enter a web address, like example.com</p>}
-        </div>
-      ))}
+        );
+        // once it's ticked off: how was it? Saved when you let go of the slider
+        const rate = s.done && (
+          <RatingSlider value={s.rating} onChange={set(s.key, 'rating')} onCommit={() => save()}
+            ariaLabel={`Step ${i + 1}: rate the experience`} />
+        );
+        const linkOpen = !!(s.url || s.linkOpen);
+        const link = linkOpen && (
+          <span className="line-row">
+            <LinkIcon />
+            {/* not type="url": the browser would refuse a bare "example.com" */}
+            <input type="text" className="line-in" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={2000}
+              value={s.url} onChange={set(s.key, 'url')} onBlur={() => save()} onKeyDown={enterBlurs} autoComplete="off"
+              autoFocus={!!s.linkOpen && !s.url} placeholder="Link (optional)" aria-label={`Step ${i + 1}: link`} />
+            {normalizeUrl(s.url) && <a className="td-maps" href={normalizeUrl(s.url)} target="_blank" rel="noopener noreferrer">Open ↗</a>}
+          </span>
+        );
+        const addLink = !linkOpen && (
+          <button type="button" className="ic step-link-add" onClick={() => openLink(s.key)}>
+            {page ? <><LinkIcon />Link</> : <>+ Link <span className="opt">optional</span></>}
+          </button>
+        );
+        const err = badUrl === s.key && <p className="link-err" role="alert">Enter a web address, like example.com</p>;
+
+        // the phone's page: a checklist card. The tick, what and ✕ on one line; under them, lined up with the
+        // words, where it is, then its date and + Link as small chips
+        if (page) return (
+          <div className={s.done ? 'step pstep done' : 'step pstep'} key={s.key}>
+            <div className="ps-main">{tick}{what}{x}</div>
+            <div className="ps-sub">
+              {where}
+              {link}
+              {rate}
+              {(due || addLink) && <div className="ps-chips">{due}{addLink}</div>}
+              {err}
+            </div>
+          </div>
+        );
+        return (
+          <div className={s.done ? 'step done' : 'step'} key={s.key}>
+            {/* the tick, its date and ✕: left out while there's nothing to show (a lone, empty step) */}
+            {(has || steps.length > 1 || s.location || s.url) && (
+              <div className="step-top">{tick}{due}<span className="step-gap" />{x}</div>
+            )}
+            {what}
+            {where}
+            {rate}
+            {link}
+            {addLink}
+            {err}
+          </div>
+        );
+      })}
       {steps.length < MAX_STEPS && (
         <button type="button" className="step-add" onClick={() => setSteps((cur) => [...cur, { ...emptyStep(), key: ++stepSeq, fresh: true }])}>
-          <span aria-hidden="true">+</span> Add another
+          <span aria-hidden="true">+</span> {page ? 'Add a step' : 'Add another'}
         </button>
       )}
     </div>
@@ -541,7 +588,12 @@ export function TimeFields({ start, mins, onChange, idPrefix }) {
   const [badTo, setBadTo] = useState(null);
   useEffect(() => setBadTo(null), [start, mins]);
   const emit = (f, t) => onChange({ start: fromMin(f), mins: t - f });
+  // To stays where it was put: changing From (its time, or AM / PM) moves To only when To would otherwise come
+  // before it, and then keeps the same length. A To just picked but held (before From) is used once From moves
+  // before it: tapping To → AM, then From → AM, gives exactly those two.
   const setFrom = (f) => {
+    const keep = badTo != null && badTo > f ? badTo : to > f ? to : null;
+    if (keep != null) return emit(f, keep);
     const t = Math.min(f + (to - from), 1440);
     emit(f, t > f ? t : Math.min(f + DEFAULT_MINS, 1440));
   };

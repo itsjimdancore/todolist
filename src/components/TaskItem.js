@@ -60,16 +60,27 @@ export default function TaskItem({ task, list = null, write, me, onOpen, onToggl
         )}
         {!editing && <StepLines task={task} />}
         {!editing && feedback && (
-          <button type="button" className={fbOpen ? 't-fb-btn on' : 't-fb-btn'} onClick={() => setFbOpen((o) => !o)} aria-expanded={fbOpen}>
-            💬 Feedback
+          <button type="button" className={fbOpen ? 't-fb-btn t-fb-in on' : 't-fb-btn t-fb-in'} onClick={() => setFbOpen((o) => !o)} aria-expanded={fbOpen}>
+            <ChatIcon /> Feedback
           </button>
         )}
         {!editing && linking && write && !task.archived && (
           <div className="task-links"><AddLink links={task.links} onAdd={onAddLink} setAdding={setLinking} /></div>
         )}
       </div>
-      <DuePicker value={task.due || null} month={task.month || null} task={task} canEdit={write && !task.archived}
-        onChange={onDue} onMonth={onMonth} time={task.start || null} until={task.until || null} />
+      {/* the date, and on phones Feedback beside it: one line of chips that wraps when the date is long.
+          (display: contents on computers, so the date sits in the row as before) */}
+      <div className="t-meta">
+        <DuePicker value={task.due || null} month={task.month || null} task={task} canEdit={write && !task.archived}
+          onChange={onDue} onMonth={onMonth} time={task.start || null} until={task.until || null} />
+        {/* phones: the same Feedback button as above, here (the one above is hidden there) */}
+        {!editing && feedback && (
+          <button type="button" className={fbOpen ? 't-fb-btn t-fb-meta on' : 't-fb-btn t-fb-meta'} onClick={() => setFbOpen((o) => !o)}
+            aria-expanded={fbOpen}>
+            <ChatIcon /> Feedback
+          </button>
+        )}
+      </div>
       <span className="by" title={`Updated ${timeAgo(task.updatedAt)}${edited}`}>{by}</span>
       {write && (
         <TaskMenu task={task} onEdit={startEdit} onOpen={onOpen} onLink={() => setLinking(true)} onArchive={onArchive} onDelete={onDelete}
@@ -77,6 +88,14 @@ export default function TaskItem({ task, list = null, write, me, onOpen, onToggl
       )}
       {fbOpen && feedback && <div className="t-fb">{feedback()}</div>}
     </li>
+  );
+}
+
+function ChatIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" />
+    </svg>
   );
 }
 

@@ -812,7 +812,7 @@ ul.tasks { list-style: none; margin: 0; padding: 0; }
   .task input[type=checkbox] { grid-area: cb; width: 22px; height: 22px; margin: 1px 0 0; }
   .task .t { grid-area: t; min-width: 0; font-size: 15px; line-height: 1.4; }
   .task .t input { font-size: 16px; }
-  .task > .due-wrap, .task > .due { grid-area: meta; justify-self: start; }
+  .task > .t-meta { grid-area: meta; justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
   .task .by { grid-area: meta; justify-self: end; align-self: center; }
   .task .due.empty:not(.icon-only) { opacity: .7; }
   .task .task-menu { grid-area: more; }
@@ -1453,6 +1453,8 @@ mark { padding: 0 1px; border-radius: 3px; background: rgb(79 194 176 / .28); co
 /* People who left a list, in the Share window */
 .arow.gone .nm { color: var(--muted); }
 .arow.gone .nm .em { display: block; font-size: 11px; }
+.arow .nm .em { display: block; font-size: 11px; } /* their email, under the name */
+.share-link-h { display: flex; align-items: center; gap: 6px; margin-bottom: 0; }
 
 /* ---------- Due dates: the pill on a task, and its picker ---------- */
 .due-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center;
@@ -4080,7 +4082,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 640px) { .up-new { flex: 1; } .up-new input { flex: 1; width: auto; } }
 
 /* ---- feedback on a task: the small button on the row, and the panel under it */
-.t-fb-btn { margin-top: 4px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12px; color: var(--muted); }
+.t-fb-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12px; color: var(--muted); }
+.t-fb-btn svg { flex: none; }
+.t-meta { display: contents; } /* the date (and on phones Feedback): their own line of chips on phones */
+.t-fb-meta { display: none; } /* phones only: Feedback on the row's last line, beside the date */
 .t-fb-btn:hover, .t-fb-btn.on { color: var(--fg); border-color: var(--accent); }
 .t-fb { flex-basis: 100%; padding: 4px 0 6px 28px; }
 .fb { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
@@ -5655,9 +5660,22 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .lv-tasks .task .t { font-size: 16px; line-height: 1.4; }
   .lv-tasks .task.done .t { color: var(--muted); }
   .lv-tasks .task .step-lines { margin-top: 4px; font-size: 13.5px; }
-  .lv-tasks .task .t-fb-btn { margin-top: 8px; }
-  .lv-tasks .task > .due-wrap .due:not(.icon-only), .lv-tasks .task > .due:not(.icon-only) { height: 32px; padding: 0 12px; }
-  .lv-tasks .task .by { font-size: 11.5px; }
+  /* the row: [tick] [name, its steps] [⋯], then one line of matching chips, date and Feedback, and who added it
+     on the right. The name has the top line to itself, nothing squeezed in beside it. */
+  .lv-tasks .task { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "cb t more" ". meta by"; row-gap: 10px; }
+  .lv-tasks .task .t { font-weight: 500; }
+  .lv-tasks .task > .t-meta { grid-area: meta; }
+  .lv-tasks .task .t-fb-in { display: none; }
+  .lv-tasks .task .t-fb-meta { display: inline-flex; margin: 0; }
+  .lv-tasks .task .by { grid-area: by; align-self: end; line-height: 30px; }
+  .lv-tasks .task .t-meta .due:not(.icon-only), .lv-tasks .task .t-fb-meta {
+    height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk);
+    font-size: 13px; color: var(--muted); max-width: 100%; white-space: nowrap; }
+  .lv-tasks .task .t-meta .due.empty { border-style: solid; opacity: 1; }
+  .lv-tasks .task .t-meta .due.set { color: var(--fg); }
+  .lv-tasks .task .t-meta .due.late { color: var(--danger); border-color: rgb(242 134 122 / .35); background: var(--danger-soft); }
+  .lv-tasks .task .t-fb-meta.on { color: var(--fg); border-color: var(--accent); }
+  .lv-tasks .task .by { font-size: 12px; }
 
   /* Archived: a quiet row at the end of the tasks, easy to tap */
   .lv-tasks .arch-toggle { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; background: transparent; font-size: 14px; }
@@ -5730,73 +5748,117 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .modal.task-modal .td-acts .btn { height: 48px; border-radius: 12px; }
 }
 
-/* ---------- Phones: a task opens as a page of its own (TaskPage in TaskDetails.js) ---------- */
-.task-page { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; height: 100dvh; background: var(--bg); }
+/* ---------- Phones: a task opens as a page of its own (TaskPage in TaskDetails.js) ----------
+   It sits under the app's top bar (Shared To-Do, ☰, 🔔), which stays as on every other page. Below it: a bar
+   with ‹ back to the list; the title with its status and when; a Details panel of rows (icon, name, value);
+   what's going to be done as a checklist of cards; and the action bar at the bottom, in reach of the thumb. */
+.task-page { position: fixed; left: 0; right: 0; bottom: 0; top: calc(var(--topbar, 0px) + env(safe-area-inset-top) + 1px); z-index: 35;
+  display: flex; flex-direction: column; background: var(--bg); }
 @media (prefers-reduced-motion: no-preference) {
   .task-page { animation: tp-in .22s cubic-bezier(.2, .8, .2, 1); }
 }
 @keyframes tp-in { from { transform: translateX(24px); opacity: 0; } }
-/* the top bar: ‹ back to the list (its colour dot and name) */
-.tp-bar { flex: none; display: flex; align-items: center; min-height: 56px; padding: env(safe-area-inset-top) 8px 0 4px; border-bottom: 1px solid var(--line); }
+/* ‹ back to the list (its colour dot and name) */
+.tp-bar { flex: none; display: flex; align-items: center; min-height: 48px; padding: 0 8px 0 4px; border-bottom: 1px solid var(--line); }
 .tp-back { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; padding: 0 12px 0 6px; border: none; border-radius: 12px;
-  background: none; color: var(--fg); font-size: 16px; }
+  background: none; color: var(--fg); font-size: 15px; font-weight: 500; }
 .tp-back:active { background: var(--sunk); }
 .tp-back svg { flex: none; color: var(--accent); }
 .tp-back i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .tp-back span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* the page itself scrolls between the bars */
+/* the page scrolls between the bars */
 .tp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   display: flex; flex-direction: column; gap: 24px; padding: 24px 16px 32px; }
 .tp-body > * { flex-shrink: 0; min-width: 0; }
-/* the top: its status, its name big, and when it happens. A line in the list's colour ties it to its list. */
-.tp-hero { padding-left: 14px; border-left: 3px solid var(--lc, var(--accent)); }
-.tp-status { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; font-weight: 600;
+.task-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea) { font-size: 16px; } /* no zoom-in on iPhone */
+
+/* the title, then its status and when on one line */
+.tp-title { margin: 0; font-size: 26px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tp-title.done { color: var(--muted); }
+.tp-title .td-title { display: block; width: 100%; }
+.tp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; }
+.tp-status { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
   background: var(--accent-soft); color: var(--accent); }
+.tp-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .tp-status.is-late { background: var(--danger-soft); color: var(--danger); }
 .tp-status.is-done { background: var(--ok-soft); color: var(--ok); }
 .tp-status.is-archived { background: var(--sunk); color: var(--muted); }
-.tp-title { margin: 12px 0 0; font-size: 28px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.tp-title.done { color: var(--muted); }
-.tp-title .td-title { display: block; width: 100%; }
-.tp-when { margin: 8px 0 0; font-family: var(--mono); font-size: 15px; color: var(--muted); }
-/* section names: "What's going to be done" and "When" look alike */
-.task-page .steps-h, .tp-h { margin: 0; font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--muted); }
+.tp-when { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+
+/* section names: small capitals */
 .tp-sec { display: flex; flex-direction: column; gap: 8px; }
-.task-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea) { font-size: 16px; } /* no zoom-in on iPhone */
-.task-page .steps input.line-in:not([type=checkbox]):not([type=radio]) { padding: 10px 2px; }
-.task-page .step { padding: 12px 14px 10px; border-radius: 14px; }
-.task-page .step-x { min-width: 40px; min-height: 40px; }
-.task-page .step-tick { min-height: 40px; font-size: 13.5px; }
-.task-page .step-tick input { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--lc, var(--accent));
-  border-radius: 50%; background: transparent; }
-.task-page .step-tick input:checked { border-color: var(--ok);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1514' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat var(--ok); }
-.task-page .step-due .due { height: 36px; padding: 0 14px; font-size: 13.5px; }
-.task-page .step-link-add { padding: 8px 0; font-size: 14px; }
-.task-page .step-add { min-height: 44px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
-/* When: one card of rows, the name on the left, its value on the right */
+.task-page .steps-h, .tp-h { display: flex; align-items: center; gap: 8px; margin: 0 0 0 4px; font-family: var(--mono); font-size: 12px; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.steps-count { padding: 1px 8px; border-radius: 999px; background: var(--sunk); font-size: 11px; letter-spacing: 0; color: var(--fg); }
+
+/* Details: one panel of rows. An icon and the name on the left, the value on the right */
 .task-page .cal-panel-d { grid-template-columns: auto minmax(0, 1fr); gap: 0; align-items: stretch; padding: 0 16px;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 15px; }
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font-size: 15px; }
 .task-page .cal-panel-d > dt, .task-page .cal-panel-d > dd { display: flex; align-items: center; min-height: 56px; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); }
-.task-page .cal-panel-d > dt { font-size: 15px; color: var(--muted); }
-.task-page .cal-panel-d > dd { justify-content: flex-end; text-align: right; min-width: 0; padding-left: 12px; overflow-wrap: anywhere; }
+.task-page .cal-panel-d > dt { gap: 12px; font-size: 15px; color: var(--muted); }
+.task-page .prop-ic { flex: none; color: var(--muted); opacity: .85; }
+.task-page .cal-panel-d > dd { justify-content: flex-end; text-align: right; min-width: 0; padding-left: 12px; overflow-wrap: anywhere; color: var(--fg); }
 .task-page .cal-panel-d > :is(dt, dd):nth-child(-n+2) { border-top: none; }
 .task-page .cal-panel-d > dd:is(:has(.tf-range), .round-tree-dd) { grid-column: 1 / -1; justify-content: flex-start; text-align: left; min-height: 0; padding: 0 0 14px; border-top: none; }
 .task-page .cal-panel-d > dt.round-h { grid-column: 1 / -1; min-height: 44px; margin: 0; padding-top: 8px; }
 .task-page .cal-panel-d .time-fields { align-items: flex-end; }
 .task-page .cal-panel-d > dd:has(.tf-range) .time-fields { align-items: flex-start; }
 .task-page .cal-panel-d .time-sel { height: 40px; }
-.task-page .cal-panel-d .due { height: 38px; padding: 0 14px; font-size: 14.5px; }
-.task-page .cal-panel-d > dd.alarm-row { flex-wrap: wrap; row-gap: 4px; }
-.task-page .alarm-sw { height: 38px; padding: 0 14px; border-radius: 19px; }
-.task-page .alarm-hint { flex-basis: 100%; font-size: 12.5px; }
-.tp-by { margin: -8px 0 0; font-size: 13.5px; color: var(--muted); }
+.task-page .cal-panel-d .due { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
+/* the alarm: its name with the hint under it, the switch alone on the right */
+.task-page .cal-panel-d > dt.alarm-dt { align-items: center; }
+.alarm-l { display: flex; flex-direction: column; gap: 2px; }
+.task-page .alarm-dt .alarm-hint { white-space: normal; max-width: 8em; line-height: 1.3; font-family: inherit; font-size: 12.5px; color: var(--muted); opacity: .8; }
+.task-page .cal-panel-d > dd.alarm-row { flex-wrap: nowrap; }
+.task-page .alarm-sw { height: 36px; padding: 0 14px; border-radius: 18px; }
+/* who added it: their badge and name */
+.task-page dd.tp-by { gap: 8px; white-space: nowrap; }
+.task-page dd.tp-by > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.task-page .cal-panel-d > dt { white-space: nowrap; }
+.tp-by .av { width: 24px; height: 24px; font-size: 10px; font-weight: 700; }
+
+/* What's going to be done: a checklist of cards. The tick, the words and ✕ on the first line; under them,
+   lined up with the words, where it is, its link, and its date and + Link as small chips */
+.psteps { display: flex; flex-direction: column; gap: 8px; }
+.psteps .step.pstep { position: static; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px 12px 14px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.psteps .step.pstep.done { border-color: color-mix(in srgb, var(--ok) 30%, var(--line)); }
+.ps-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.psteps .step-tick { flex: none; display: grid; place-items: center; min-height: 40px; }
+.psteps .step-tick input { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--lc, var(--accent));
+  border-radius: 50%; background: transparent; cursor: pointer; }
+.psteps .step-tick input:checked { border-color: var(--ok);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1514' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat var(--ok); }
+.psteps .step-tick input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.step-tick-off { flex: none; width: 22px; height: 22px; border: 2px dashed var(--line); border-radius: 50%; }
+.psteps .ps-main input.line-in.step-what:not([type=checkbox]):not([type=radio]) { flex: 1; min-width: 0; padding: 8px 0; border-bottom: none;
+  font-size: 17px; font-weight: 500; }
+.psteps .ps-main .step-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: var(--muted); }
+.ps-sub { display: flex; flex-direction: column; gap: 4px; padding: 0 8px 0 34px; min-width: 0; }
+.ps-sub .line-row { gap: 8px; min-height: 36px; color: var(--muted); }
+.psteps .ps-sub input.line-in:not([type=checkbox]):not([type=radio]) { padding: 6px 0; border-bottom: 1px solid transparent; font-size: 15px; }
+.psteps .ps-sub input.line-in:not([type=checkbox]):not([type=radio]):focus { border-bottom-color: var(--accent); }
+.ps-sub .td-maps { flex: none; font-size: 13px; }
+.ps-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.ps-chips .step-due { display: flex; min-width: 0; }
+.ps-chips .due, .ps-chips .step-link-add { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--sunk); font-size: 13px; font-weight: 500; color: var(--muted); }
+.ps-chips .due.empty { border-style: solid; }
+.ps-chips .due.set { color: var(--fg); }
+.ps-chips .due.late { color: var(--danger); border-color: rgb(242 134 122 / .35); background: var(--danger-soft); }
+.ps-chips .step-link-add svg { width: 14px; height: 14px; }
+.psteps .step-rate { padding: 8px 0 4px; }
+/* + Add a step: the whole width, easy to hit with a thumb */
+.task-page .step-add { align-self: stretch; justify-content: center; min-height: 48px; padding: 0 16px; border-radius: 16px; font-size: 14px;
+  color: var(--accent); background: transparent; }
+.task-page .step-add:active { background: var(--sunk); }
+
 /* the bottom bar, in reach of the thumb: Archive and Delete small, Mark done big */
-.tp-actions { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+.tp-actions { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); background: var(--surface); }
-.tp-ic { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 64px; height: 52px;
-  border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 12px; }
-.tp-ic svg { width: 20px; height: 20px; }
+.tp-ic { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 60px; height: 52px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--muted); font-size: 11.5px; }
+.tp-ic svg { width: 19px; height: 19px; }
 .tp-ic:active { background: var(--sunk); }
 .tp-ic.del { color: var(--danger); }
 .tp-done { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border: 1px solid transparent; border-radius: 14px;
@@ -5812,10 +5874,6 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 /* typing (the name or a step): the bottom bar steps aside for the keyboard */
 .task-page:has(.tp-body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea):focus) .tp-actions { display: none; }
 @keyframes tp-pop { 0% { transform: scale(.95); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
-/* a step's ✕ in its top right corner, so the tick and the date get the rest of the line (and wrap together) */
-.task-page .step { position: relative; }
-.task-page .step-top { padding-right: 36px; }
-.task-page .step-top > .step-x { position: absolute; top: 6px; right: 4px; }
 
 /* ---------- My List rows on phones: who's on it, its next date, and + / Share, on the row's last line ---------- */
 .qa-scrim { display: none; }
@@ -5895,11 +5953,12 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .list-wrap .lv-bar .bar-right { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 0; }
   .list-wrap .lv-bar .bar-right > :is(.avatars, .btn:not(.primary)) { display: none; }
-  /* Share: just its icon, in the accent colour */
-  .list-wrap .lv-bar .bar-right > .btn.primary { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: 12px;
-    background: transparent; color: var(--accent); font-size: 0; box-shadow: none; }
-  .list-wrap .lv-bar .bar-right > .btn.primary svg { width: 22px; height: 22px; }
-  .list-wrap .lv-bar .bar-right > .btn.primary:active { background: var(--sunk); }
+  /* Share: a tinted pill with its icon and word, so it reads as the button it is */
+  .list-wrap .lv-bar .bar-right > .btn.primary { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; margin-left: 6px;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+    font-size: 14px; font-weight: 600; box-shadow: none; }
+  .list-wrap .lv-bar .bar-right > .btn.primary svg { width: 17px; height: 17px; }
+  .list-wrap .lv-bar .bar-right > .btn.primary:active { transform: scale(.96); background: color-mix(in srgb, var(--accent) 22%, transparent); }
   .list-wrap .lv-bar .bar-right > .menu { margin-right: -10px; }
   .list-wrap .lv-bar .dots { margin: 0; }
 }
@@ -5910,23 +5969,133 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 }
 
 /* ---------- Share on phones: a sheet up from the bottom, like the app's other sheets ----------
-   Its title stays at the top and Done / Share at the bottom, in reach of the thumb; what's between scrolls. */
+   A handle and the title at the top, Done / Share at the bottom in reach of the thumb; between them, scrolling:
+   contacts as rows with a round tick on the right · an email box with a big + · who can do what as four tiles,
+   two by two · the people who have it, each with their email under the name · the link as one card with Copy. */
 @media (max-width: 640px) {
-  .scrim.share-scrim { place-items: end stretch; padding: 0; }
-  .modal.share-modal { display: flex; flex-direction: column; width: 100%; max-height: 92dvh; overflow: hidden;
-    border-radius: 18px 18px 0 0; border-bottom: none; }
-  .share-modal > .m-h { flex: none; padding: 14px 8px 12px 16px; }
-  .share-modal > .m-h h2 { font-size: 18px; }
-  .share-modal > .m-h .ic { min-width: 44px; min-height: 44px; font-size: 16px; }
-  .share-modal > .m-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+  .scrim.share-scrim { place-items: end stretch; padding: 0; z-index: 45; } /* over the app's top bar, dimmed too */
+  .modal.share-modal { position: relative; display: flex; flex-direction: column; width: 100%; max-height: 92dvh; overflow: hidden;
+    border-radius: 20px 20px 0 0; border-bottom: none; }
+  .share-modal > .m-h { flex: none; padding: 22px 8px 10px 16px; border-bottom: none; }
+  .share-modal > .m-h::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px;
+    border-radius: 2px; background: var(--line); }
+  .share-modal > .m-h h2 { font-size: 19px; }
+  .share-modal > .m-h .ic { min-width: 44px; min-height: 44px; font-size: 16px; border-radius: 12px; }
+  .share-modal > .m-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 24px; padding: 8px 16px 20px; }
+  .share-modal .sec-l { margin-bottom: 10px; }
+  .share-modal :is(input:not([type=checkbox]):not([type=radio]), textarea) { font-size: 16px; height: 48px; border-radius: 12px; } /* no zoom-in on iPhone */
+
+  /* contacts: one card of rows; the tick is a circle on the right that fills in */
+  .share-modal .contacts { max-height: 232px; border-radius: 14px; background: var(--surface); }
+  .share-modal .contact { min-height: 56px; gap: 12px; padding: 8px 14px; }
+  .share-modal .contact .av { width: 36px !important; height: 36px !important; font-size: 13px !important; flex: none; }
+  .share-modal .contact .c-txt { flex: 1; }
+  .share-modal .contact .c-txt > span:first-child { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .share-modal .contact input { order: 3; flex: none; appearance: none; -webkit-appearance: none; width: 24px; height: 24px; margin: 0;
+    border: 2px solid var(--line); border-radius: 50%; display: grid; place-items: center; transition: background .15s, border-color .15s; }
+  .share-modal .contact input:checked { border-color: var(--accent); background: var(--accent); }
+  .share-modal .contact input:checked::after { content: ''; width: 6px; height: 11px; margin-top: -2px; border: solid var(--accent-ink);
+    border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+  .share-modal .contact.on { background: var(--accent-soft); }
+  .share-modal .contacts .empty { padding: 14px; font-size: 14px; line-height: 1.45; }
+  .share-modal .search { margin-bottom: 10px; }
+
+  .share-modal .email-row { gap: 8px; }
+  .share-modal .plus { width: 48px; height: 48px; border-radius: 12px; font-size: 24px; }
+  .share-modal .chip { min-height: 32px; padding: 4px 4px 4px 12px; font-size: 14px; }
+  .share-modal .chip button { width: 28px; height: 28px; }
+
+  /* who can do what: four tiles, two by two; the picked one has the accent and a tick */
+  .share-modal .perms { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .share-modal .perm { position: relative; flex-direction: column; gap: 4px; min-height: 0; padding: 12px; border-radius: 14px; }
+  .share-modal .perm input { position: absolute; opacity: 0; pointer-events: none; }
+  .share-modal .perm b { font-size: 14.5px; }
+  .share-modal .perm small { font-size: 12.5px; line-height: 1.35; }
+  .share-modal .perm.on::after { content: "✓"; position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface);
+    display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; }
+  .share-modal .perm:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* people with access, the partner, those who left: one card of rows */
+  .share-modal .access { gap: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .share-modal .arow { min-height: 60px; gap: 12px; padding: 10px 12px 10px 14px; }
+  .share-modal .arow + .arow { border-top: 1px solid var(--line); }
+  .share-modal .arow .av { width: 36px !important; height: 36px !important; font-size: 13px !important; flex: none; }
+  .share-modal .arow .nm { font-size: 15px; line-height: 1.3; }
+  .share-modal .arow .nm .em { margin-top: 2px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .share-modal .arow .access-sel { height: 36px; border-radius: 10px; font-size: 13.5px; }
+  .share-modal .arow .btn { flex: none; height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13.5px; }
+  .share-modal .share-long { display: none; }
+
+  /* the link: one card with Copy */
+  .share-modal .linkrow { gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--sunk); }
+  .share-modal .linkrow .small { font-size: 13px; line-height: 1.45; }
+  .share-modal .linkrow input { height: 44px; font-size: 13px !important; background: var(--surface); text-overflow: ellipsis; }
+  .share-modal .linkrow .btn { height: 44px; padding: 0 16px; border-radius: 12px; }
+
   .share-modal > .m-f { flex: none; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
-  .share-modal > .m-f .sum { text-align: center; font-size: 13px; }
+  .share-modal > .m-f .sum { text-align: center; font-size: 13px; color: var(--accent); }
+  .share-modal > .m-f .sum.none { display: none; }
   .share-modal > .m-f .row { display: flex; gap: 8px; }
-  .share-modal > .m-f .row .btn { flex: 1; height: 48px; border-radius: 12px; font-size: 16px; }
+  .share-modal > .m-f .row .btn { flex: 1; height: 50px; border-radius: 14px; font-size: 16px; }
   .share-modal > .m-f .row .btn.primary { flex: 1.6; }
-  .share-modal :is(input:not([type=checkbox]):not([type=radio]), textarea) { font-size: 16px; } /* no zoom-in on iPhone */
-  .share-modal .contact, .share-modal .perm { min-height: 48px; }
+}
+/* the narrowest phones: someone's access goes on its own line under their name, so the name has the room */
+@media (max-width: 360px) {
+  .share-modal .arow:has(.access-sel) { display: grid; grid-template-columns: 36px minmax(0, 1fr); row-gap: 8px; }
+  .share-modal .arow .access-sel { grid-column: 2; justify-self: start; }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
   .modal.share-modal { animation: qa-up .24s cubic-bezier(.2, .8, .2, 1); }
+}
+
+/* ---------- Date pickers on phones: a bottom sheet (DuePicker.js draws it straight into <body>) ----------
+   Everywhere a date is picked (Add a task's calendar, a task's Date and Until, a step's date, the board and
+   the calendar): along the bottom of the screen, the whole width, a handle at the top, the page dimmed behind
+   it (a tap there closes it), as tall as fits under the app's top bar and scrolling inside if it must, and the
+   quick picks and days big enough for a thumb. */
+.due-scrim { display: none; }
+.due-pop { z-index: 95; }
+@media (max-width: 640px) {
+  .due-scrim { display: block; position: fixed; inset: 0; z-index: 94; background: rgb(5 10 9 / .55); }
+  .due-pop { left: 0 !important; right: 0; bottom: 0; width: auto; padding: 22px 16px max(16px, env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--topbar, 0px) - env(safe-area-inset-top) - 16px); border: none; border-top: 1px solid var(--line);
+    border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / .45); overscroll-behavior: contain; }
+  .due-pop::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px;
+    background: var(--line); }
+  .due-pop .due-q { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px; }
+  .due-pop .due-q small { font-size: 12px; }
+  .due-pop .due-sep { flex: none; margin: 8px 4px; }
+  .due-pop .due-mh { flex: none; padding: 4px 0 6px 8px; }
+  .due-pop .due-mh b { font-size: 15px; }
+  .due-pop .due-mh .ic { min-width: 44px; min-height: 40px; font-size: 20px; }
+  .due-pop .due-grid { gap: 4px; }
+  .due-pop .due-d { height: 42px; border-radius: 10px; font-size: 15px; }
+  .due-pop .due-clear { flex: none; height: 44px; margin-top: 8px; border-radius: 12px; font-size: 14px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .due-pop { animation: due-up .22s cubic-bezier(.2, .8, .2, 1); }
+    .due-scrim { animation: due-fade .18s ease-out; }
+  }
+}
+@keyframes due-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes due-fade { from { opacity: 0; } }
+
+/* ---------- The task page's Time row ----------
+   All day: a tick on the right of the row. With a time: From and To on a line each, across the whole card,
+   the clock time filling the line and AM | PM beside it, all big enough for a thumb. */
+@media (max-width: 640px) {
+  .task-page .cal-panel-d > dd:has(.tf-range) .time-fields { width: 100%; gap: 12px; }
+  .task-page .time-fields .chk { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
+  .task-page .time-fields .chk input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .task-page .tf-range { width: 100%; grid-template-columns: 44px minmax(0, 1fr); gap: 10px 8px; }
+  .task-page .tf-l { min-width: 0; font-size: 14px; }
+  .task-page .clock { display: flex; gap: 8px; width: 100%; min-width: 0; }
+  .task-page .clock .time-sel { flex: 1; width: auto; min-width: 0; height: 44px; border-radius: 12px; font-size: 16px; }
+  .task-page .seg.ampm { flex: none; padding: 3px; border-radius: 12px; }
+  .task-page .seg.ampm button { height: 38px; min-width: 48px; padding: 0 12px; border-radius: 9px; font-size: 14px; }
+  .task-page .tf-err { font-size: 13px; }
+}
+/* the narrowest phones: someone's access goes on its own line under their name, so the name has the room */
+@media (max-width: 360px) {
+  .share-modal .arow:has(.access-sel) { display: grid; grid-template-columns: 36px minmax(0, 1fr); row-gap: 8px; }
+  .share-modal .arow .access-sel { grid-column: 2; justify-self: start; }
 }

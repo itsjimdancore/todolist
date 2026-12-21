@@ -7,6 +7,7 @@ import { ringWhen } from '@/lib/alarms';
 import { useAlarmSound } from '@/lib/useAlarms';
 import { colorFor } from '@/lib/people';
 import { useTone } from './CallScreen';
+import PropIcon from './PropIcon';
 import { useToast } from './Toast';
 
 const AlarmCtx = createContext(null);
@@ -28,7 +29,8 @@ export function BellIcon({ size = 16, off = false }) {
 
 // A task's alarm, in its details: on or off for me. Needs a date and a start time (an all-day task has no
 // moment to ring at). Anyone who can see the task can set one; it rings only for them.
-export function AlarmRow({ task: t, list: l }) {
+// page: the phone's task page, where the hint sits under the word Alarm and the switch has the right side to itself
+export function AlarmRow({ task: t, list: l, page = false }) {
   const api = useAlarmApi();
   const toast = useToast();
   if (!api || t.archived) return null;
@@ -37,16 +39,21 @@ export function AlarmRow({ task: t, list: l }) {
   const flip = () => api.toggle(l, t, !on)
     .then(() => toast(on ? 'Alarm off' : when ? `Alarm set for ${time12(when.slice(11))}, ${dueLabel(when.slice(0, 10)).toLowerCase()}` : 'Alarm on: it rings once the task has a time'))
     .catch(() => toast("Couldn't change the alarm", 'err'));
+  const hint = (
+    <span className="alarm-hint">
+      {t.done ? 'Done: it won’t ring' : !when ? 'Give it a time to ring at' : on ? `Rings ${dueLabel(when.slice(0, 10)).toLowerCase()} at ${time12(when.slice(11))}` : 'Ring me when it starts'}
+    </span>
+  );
   return (
     <>
-      <dt>Alarm</dt>
+      {page ? (
+        <dt className="alarm-dt"><PropIcon name="alarm" /><span className="alarm-l">Alarm{hint}</span></dt>
+      ) : <dt>Alarm</dt>}
       <dd className="alarm-row">
         <button type="button" className={on ? 'alarm-sw on' : 'alarm-sw'} role="switch" aria-checked={on} onClick={flip}>
           <BellIcon off={!on} /> {on ? 'On' : 'Off'}
         </button>
-        <span className="alarm-hint">
-          {t.done ? 'Done: it won’t ring' : !when ? 'Give it a time to ring at' : on ? `Rings ${dueLabel(when.slice(0, 10)).toLowerCase()} at ${time12(when.slice(11))}` : 'Ring me when it starts'}
-        </span>
+        {!page && hint}
       </dd>
     </>
   );

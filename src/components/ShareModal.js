@@ -40,7 +40,9 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const shown = contacts.filter((c) => `${c.displayName || ''} ${c.email}`.toLowerCase().includes(search.toLowerCase()));
+  // People who already have access are listed once, under "People with access", not again among the contacts
+  const free = contacts.filter((c) => !memberEmails.has(c.email));
+  const shown = free.filter((c) => `${c.displayName || ''} ${c.email}`.toLowerCase().includes(search.toLowerCase()));
 
   function togglePick(email) {
     if (single) {
@@ -182,30 +184,32 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
             </div>
           )}
           {!full && (<>
+          {/* everyone in my contacts already has it: nothing to pick here, so no section */}
+          {(free.length > 0 || contacts.length === 0) && (
           <div>
             <span className="sec-l">{single ? 'Who is it for?' : 'From your contacts'}</span>
-            <input id="contact-search" className="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search contacts" />
+            {free.length > 5 && (
+              <input id="contact-search" className="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search contacts" />
+            )}
             <div className="contacts">
               {shown.length === 0 && (
                 <div className="empty">
                   {contacts.length ? 'No contacts match.' : 'People you share lists with become your contacts. Add an email below to start.'}
                 </div>
               )}
-              {shown.map((c) => {
-                const has = memberEmails.has(c.email);
-                return (
-                  <label key={c.email} className={has ? 'contact has' : 'contact'}>
-                    <input type="checkbox" checked={picked.has(c.email)} disabled={has} onChange={() => togglePick(c.email)} />
-                    <Avatar person={c} size={26} />
-                    <span className="c-txt">
-                      <span>{displayName(c)}</span>
-                      <span className="em">{has ? 'Already has access' : left.includes(c.email) ? `${c.email} · left this list` : c.email}</span>
-                    </span>
-                  </label>
-                );
-              })}
+              {shown.map((c) => (
+                <label key={c.email} className={picked.has(c.email) ? 'contact on' : 'contact'}>
+                  <input type="checkbox" checked={picked.has(c.email)} onChange={() => togglePick(c.email)} />
+                  <Avatar person={c} size={26} />
+                  <span className="c-txt">
+                    <span>{displayName(c) === c.email ? c.email.split('@')[0] : displayName(c)}</span>
+                    <span className="em">{left.includes(c.email) ? `${c.email} · left this list` : c.email}</span>
+                  </span>
+                </label>
+              ))}
             </div>
           </div>
+          )}
 
           <div>
             <label className="sec-l" htmlFor="email-input">{single ? 'Or their email address' : 'Or add email addresses'}</label>
@@ -256,10 +260,15 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
               <div className="access">
                 {members.map((m) => {
                   const p = nameByEmail[m.email] || { email: m.email };
+                  // no name yet: the start of their email stands in for one, with the whole email under it
+                  const nm = displayName(p) === m.email ? m.email.split('@')[0] : displayName(p);
                   return (
                     <div className="arow" key={m.email}>
                       <Avatar person={p} size={28} />
-                      <span className="nm" title={m.email}>{displayName(p)}</span>
+                      <span className="nm" title={m.email}>
+                        {nm}
+                        <span className="em">{m.email}</span>
+                      </span>
                       <Select id={`access-${m.email}`} className="access-sel" value={m.permission} onChange={(v) => onAccessChange(m, v)}
                         label={`Access for ${m.email}`} placement="bottom end"
                         options={[
@@ -292,7 +301,7 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
                     </>
                   ) : (
                     <button className="btn" type="button" disabled={busy} onClick={() => setPartnerSure(true)}
-                      title={`Take ${displayName(partnerP)} off this list only`}>Remove from this list</button>
+                      title={`Take ${displayName(partnerP)} off this list only`}>Remove<span className="share-long"> from this list</span></button>
                   )}
                 </div>
               </div>
@@ -325,6 +334,10 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
           )}
 
           <div className="linkrow">
+            <span className="sec-l share-link-h">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
+              Link to this list
+            </span>
             <span className="muted small">
               People you share with get a notification in the app. You can also send them this link. It only opens for
               people you&apos;ve shared with, after they sign in with that email.
@@ -342,7 +355,7 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
         </div>
 
         <div className="m-f">
-          <span className="sum">
+          <span className={recipients.length ? 'sum' : 'sum none'}>
             {recipients.length
               ? `${recipients.length} ${recipients.length === 1 ? 'person' : 'people'} will get ${PERMISSIONS[perm].label.toLowerCase()} access`
               : full ? '' : 'No one selected yet'}

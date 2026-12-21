@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { dueLabel, rangeLabel, fromKey, isOverdue, monthDays, monthKeyOf, monthLabel, monthTitle, quickDates, thisMonthKey, toKey, todayKey } from '@/lib/dates';
 
 const HEADS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -22,28 +23,35 @@ export default function DuePicker({ value, onChange, task, canEdit = true, compa
   const [open, setOpen] = useState(null); // where the picker sits on screen while open
   const box = useRef(null);
   const btn = useRef(null);
+  const pop = useRef(null); // the picker itself: drawn straight into <body>, so not inside `box`
   const overdue = task ? isOverdue(task) : false;
 
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(null);
-    const onDown = (e) => box.current && !box.current.contains(e.target) && close();
+    const inside = (el) => box.current?.contains(el) || pop.current?.contains(el);
+    // a tap on the scrim closes it on its click instead: gone at mousedown, the click would land on what's behind
+    const onDown = (e) => !inside(e.target) && !e.target.classList?.contains('due-scrim') && close();
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation(); // close just the picker, not the dialog or panel it's in
       close();
     };
-    // it's placed against the window, so it can't follow its button once something scrolls
-    const onScroll = (e) => !box.current?.contains(e.target) && close();
+    // a popover is placed against the window, so it can't follow its button once something scrolls. On phones
+    // it's a sheet along the bottom that doesn't depend on the button, and the keyboard going away (it does
+    // when the button is tapped from the Add a task box) resizes and scrolls the window: that mustn't close it.
+    const sheet = window.matchMedia?.(PHONE).matches;
+    const onScroll = (e) => !sheet && !inside(e.target) && close();
+    const onResize = () => !sheet && close();
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey, true);
       window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', onResize);
     };
   }, [open]);
 
@@ -79,12 +87,23 @@ export default function DuePicker({ value, onChange, task, canEdit = true, compa
         aria-label={set ? `${label}. Change the date` : `Add a ${what.toLowerCase()}`} title={set ? 'Change the date' : `Add a ${what.toLowerCase()}`}>
         <CalIcon size={set || compact ? 13 : 12} />{label}
       </button>
-      {open && <Popover value={value} onPick={pick} at={open} month={month} onMonth={onMonth ? pickMonth : null} min={min} />}
+      {/* into <body>: inside a list (a size container) or a page with its own layer, a fixed popover is placed
+          against that and not the screen, and on phones the sheet ended up off the bottom or under the top bar.
+          The scrim (phones only) dims the page and takes the tap that closes it, so it doesn't land behind. */}
+      {open && createPortal(
+        <>
+          <div className="due-scrim" aria-hidden="true" onClick={() => setOpen(null)} />
+          <Popover ref={pop} value={value} onPick={pick} at={open} month={month} onMonth={onMonth ? pickMonth : null} min={min} />
+        </>,
+        document.body,
+      )}
     </div>
   );
 }
 
-function Popover({ value, onPick, at, month, onMonth, min }) {
+const PHONE = '(max-width: 640px)'; // where the picker is a sheet along the bottom (globals.css)
+
+function Popover({ ref, value, onPick, at, month, onMonth, min }) {
   const [mode, setMode] = useState(month && !value ? 'month' : 'day');
   const start = value ? fromKey(value) : min ? fromKey(min) : month ? fromKey(`${month}-01`) : new Date();
   const [ym, setYm] = useState([start.getFullYear(), start.getMonth()]);
@@ -93,7 +112,7 @@ function Popover({ value, onPick, at, month, onMonth, min }) {
   const shift = (n) => setYm(([yy, mm]) => [new Date(yy, mm + n, 1).getFullYear(), new Date(yy, mm + n, 1).getMonth()]);
 
   return (
-    <div className="due-pop" role="dialog" aria-label="Due date" style={{ left: at.left, top: at.top }}>
+    <div className="due-pop" ref={ref} role="dialog" aria-label="Due date" style={{ left: at.left, top: at.top }}>
       {onMonth && (
         <div className="due-modes" role="tablist" aria-label="When it happens">
           <button type="button" role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>
