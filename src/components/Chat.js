@@ -905,14 +905,29 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     if (first || atBottom.current || last.from === me) toBottom(!first);
     else if (last.from !== me) setNewCount((n) => n + 1);
   }, [messages, me]);
+  // the one floating date at the top while scrolling: the day of the topmost message on screen. The date
+  // separators themselves stay in the list (between messages), so they never pile up on each other.
+  const [floatDay, setFloatDay] = useState(null);
+  const floatWait = useRef(0);
+  useEffect(() => () => clearTimeout(floatWait.current), []);
   const onScroll = () => {
     const el = scroller.current;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 200);
     if (atBottom.current && newCount) setNewCount(0);
+    const top = el.getBoundingClientRect().top;
+    let day = null;
+    for (const d of el.querySelectorAll('.chat-day')) {
+      if (d.getBoundingClientRect().top < top + 4) day = d; else break;
+    }
+    // shown only once its own separator has gone off the top, and only while scrolling (gone a second after)
+    setFloatDay(day && !atBottom.current ? day.textContent : null); // not for the jump to the newest on opening
+    clearTimeout(floatWait.current);
+    floatWait.current = setTimeout(() => setFloatDay(null), 1200);
   };
   const focusWait = useRef(0); // the keyboard takes ~300ms to slide up; scroll to the newest after it
   useEffect(() => () => clearTimeout(focusWait.current), []);
+  const fitRef = useRef(null); // phones: re-measure the space above the keyboard
   const earlier = () => { keepFrom.current = scroller.current.scrollHeight - scroller.current.scrollTop; loadMore(); };
 
   // ---- phones, like WhatsApp: the conversation fills the screen and the keyboard pushes only the box up.
@@ -938,6 +953,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
       });
     };
     fit();
+    fitRef.current = fit;
     vv?.addEventListener('resize', fit);
     vv?.addEventListener('scroll', fit);
     window.addEventListener('resize', fit);
@@ -946,6 +962,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
       vv?.removeEventListener('resize', fit);
       vv?.removeEventListener('scroll', fit);
       window.removeEventListener('resize', fit);
+      fitRef.current = null;
       root.classList.remove('chat-full', 'kb-open');
       root.style.removeProperty('--app-height');
     };
@@ -1290,6 +1307,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
       </div>
 
       {/* scrolled up: a round ⌄ back to the newest, with how many came in meanwhile */}
+      {floatDay && <div className="chat-float-day" aria-hidden="true"><span>{floatDay}</span></div>}
       {(away || newCount > 0) && (
         <button type="button" className="chat-down" onClick={() => toBottom(true)}
           aria-label={newCount ? `${newCount} new message${newCount > 1 ? 's' : ''}. Go to the newest` : 'Go to the newest message'}>
@@ -1340,16 +1358,6 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             </button>
           </div>
         )}
-        {/* camera / gallery → the sticker editor (this chat sends stickers made from photos, not the photos themselves) */}
-        <input ref={cameraIn} type="file" accept="image/*" capture="environment" hidden
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(f); }} />
-        <input ref={galleryIn} type="file" accept="image/*" hidden
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(f); }} />
-        {photo && typeof document !== 'undefined' && createPortal(
-          <StickerEditor file={photo} onClose={() => setPhoto(null)}
-            onSend={async (s) => { await sendMade(s); setPhoto(null); }} />,
-          document.body,
-        )}
         {(reply || editing) && (
           <div className="chat-bar">
             <div className="chat-bar-b">
@@ -1379,7 +1387,13 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
                   placeholder={editing ? 'Edit your message' : 'Message'}
                   aria-label="Message" enterKeyHint={coarse.current ? 'enter' : 'send'}
                   onChange={(e) => onType(e.target.value)}
-                  onFocus={() => { setAttach(false); clearTimeout(focusWait.current); focusWait.current = setTimeout(() => toBottom(true), 300); }}
+                  onFocus={() => {
+                    setAttach(false);
+                    fitRef.current?.();
+                    clearTimeout(focusWait.current);
+                    // once the keyboard is up (~300ms): fit to the space above it again, and show the newest message
+                    focusWait.current = setTimeout(() => { fitRef.current?.(); toBottom(false); }, 300);
+                  }}
                   onBlur={stopTyping}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !coarse.current) { e.preventDefault(); submit(); }
@@ -1419,6 +1433,17 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
           </div>
         )}
       </form>
+        {/* camera / gallery → the sticker editor (this chat sends stickers made from photos, not the photos themselves).
+          Outside the form and never shown, so the message box is the only field the keyboard's ˄ ˅ can reach */}
+        <input ref={cameraIn} type="file" accept="image/*" capture="environment" hidden
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(f); }} />
+        <input ref={galleryIn} type="file" accept="image/*" hidden
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(f); }} />
+        {photo && typeof document !== 'undefined' && createPortal(
+          <StickerEditor file={photo} onClose={() => setPhoto(null)}
+            onSend={async (s) => { await sendMade(s); setPhoto(null); }} />,
+          document.body,
+        )}
     </div>
     {/* Notebooks, in place of the chat: the whole Notebooks dashboard (‹ Chat, or Back, comes back here) */}
     {stPage?.view === 'notebooks' && (

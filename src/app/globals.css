@@ -5525,3 +5525,25 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .ca-ic { width: 46px; height: 46px; }
   .chat-attach button { font-size: 11.5px; }
 }
+/* ---------- Phones: the keyboard must never cover the message box ----------
+   The shell is sized to the space above the keyboard (--app-height, from visualViewport in Chat.js). Its old
+   `min-height: 100%` (the whole page, which on iPhone doesn't shrink for the keyboard) overrode that height and kept
+   the chat full height behind the keyboard; with an open chat it's dropped. Header, messages and composer are one
+   column in normal flow: header and composer keep their size, only the messages scroll. */
+@media (max-width: 860px) {
+  html.chat-full, html.chat-full body { height: 100%; margin: 0; overflow: hidden; }
+  html.chat-full .shell { min-height: 0; height: var(--app-height, 100dvh); max-height: var(--app-height, 100dvh); }
+  html.chat-full .main { min-height: 0; overflow: hidden; }
+  html.chat-full .main > .chat-shell, html.chat-full .chat-shell > .chat-conv { min-height: 0; height: auto; flex: 1 1 0; }
+  html.chat-full .chat-conv { display: flex; flex-direction: column; }
+  html.chat-full .chat-conv > .chat-h { flex-shrink: 0; }
+  html.chat-full .chat-conv > .chat-mid { flex: 1 1 0; min-height: 0; }
+  html.chat-full .chat-conv > .chat-compose { position: relative; bottom: auto; flex-shrink: 0; }
+}
+
+/* ---------- Dates: separators are plain centred pills between messages (no longer sticky, so they can't pile up
+   at the top); one floating date shows the day of the topmost message while scrolling ---------- */
+.chat-shell .chat-day { position: static; top: auto; z-index: auto; margin: 12px 0 8px; padding: 0; background: none; }
+.chat-float-day { position: absolute; top: 8px; left: 50%; translate: -50% 0; z-index: 7; pointer-events: none; }
+.chat-float-day span { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--d-raised, #272b28);
+  color: var(--d-muted, #bfc9c1); font-size: 12px; white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .45); }
