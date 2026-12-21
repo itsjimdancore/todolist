@@ -4,6 +4,7 @@ import { addTaskLink, deleteTask, removeTaskLink, updateTask } from '@/lib/data'
 import { dueLabel, monthLabel, rangeLabel } from '@/lib/dates';
 import { friendlyError } from '@/lib/firebase';
 import { stepsPatch } from '@/lib/steps';
+import { colorFor } from '@/lib/people';
 import TaskDetails from './TaskDetails';
 import { inDropdown } from './Select';
 
@@ -60,7 +61,7 @@ export default function TaskModal({ task, list, write, on, onClose }) {
   }, []);
   return (
     <div className="scrim task-scrim" onMouseDown={(e) => e.target === e.currentTarget && close.current()}>
-      <div className="modal task-modal" role="dialog" aria-modal="true" aria-label={task.text}>
+      <div className="modal task-modal" role="dialog" aria-modal="true" aria-label={task.text} style={{ '--lc': colorFor(list.id) }}>
         <TaskDetails task={task} list={list} write={write} on={on} onClose={() => close.current()} />
       </div>
     </div>

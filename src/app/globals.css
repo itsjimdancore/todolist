@@ -5676,3 +5676,56 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .lv-ring b { font-size: 13px; }
   .lv-bar .bar-left > h1 { font-size: 20px; }
 }
+
+/* ---------- An open list's header on phones: tap targets big enough for a thumb ---------- */
+@media (max-width: 860px) {
+  .lv-bar .dots { width: 44px; height: 44px; margin: -8px -10px 0 0; border-radius: 10px; font-size: 20px; }
+  .lv-bar .bar-right > .btn { height: 40px; padding: 0 16px; border-radius: 10px; }
+  .lv-bar .bar-right > .avatars { min-height: 40px; }
+}
+
+/* ---------- A task's details on phones (the sheet from the bottom) ---------- */
+@media (max-width: 560px) {
+  /* the title's tick: round, in the list's colour, like the task rows (44px to tap around a 24px circle) */
+  .task-modal .cal-panel-t { align-items: flex-start; gap: 12px; }
+  .task-modal .cal-panel-t > input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; width: 44px; height: 44px; margin: -8px -10px -10px;
+    padding: 0; border: none; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle, transparent 0 10px, var(--lc, var(--accent)) 10.5px 12px, transparent 12.5px); }
+  .task-modal .cal-panel-t > input[type=checkbox]:checked {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1514' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat,
+      radial-gradient(circle, var(--ok) 0 12px, transparent 12.5px); }
+  .task-modal .cal-panel-t > input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+  .task-modal .cal-panel-t > input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: -8px; }
+
+  /* Date, Until, Time, Alarm, Status, Added by: one card of rows, the name on the left and its value on the right */
+  .modal.task-modal .cal-panel-d { grid-template-columns: auto minmax(0, 1fr); gap: 0; padding: 0 14px; align-items: stretch;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); font-size: 15px; }
+  .modal.task-modal .cal-panel-d > dt, .modal.task-modal .cal-panel-d > dd { display: flex; align-items: center; min-height: 52px; margin: 0; padding: 8px 0;
+    border-top: 1px solid var(--line); }
+  .modal.task-modal .cal-panel-d > dt { font-size: 14px; }
+  .modal.task-modal .cal-panel-d > dd { justify-content: flex-end; text-align: right; min-width: 0; padding-left: 12px; overflow-wrap: anywhere; }
+  .modal.task-modal .cal-panel-d > :is(dt, dd):nth-child(-n+2) { border-top: none; }
+  .modal.task-modal .cal-panel-d > dd + dt { margin-top: 0; }
+  /* a From / To time and the rounds' tree need the whole width: they go on a line under their name */
+  .modal.task-modal .cal-panel-d > dd:is(:has(.tf-range), .round-tree-dd) { grid-column: 1 / -1; justify-content: flex-start; text-align: left;
+    min-height: 0; padding: 0 0 12px; border-top: none; }
+  .modal.task-modal .cal-panel-d > dt.round-h { grid-column: 1 / -1; min-height: 40px; margin: 0; }
+  .modal.task-modal .cal-panel-d .time-fields { align-items: flex-end; }
+  .modal.task-modal .cal-panel-d > dd:has(.tf-range) .time-fields { align-items: flex-start; }
+  .modal.task-modal .cal-panel-d .due { height: 36px; padding: 0 14px; font-size: 14px; }
+  /* Alarm: the switch on the right, what it'll do in small type under it */
+  .modal.task-modal .cal-panel-d > dd.alarm-row { flex-wrap: wrap; row-gap: 4px; }
+  .modal.task-modal .alarm-sw { height: 36px; padding: 0 14px; border-radius: 18px; }
+  .modal.task-modal .alarm-hint { flex-basis: 100%; font-size: 12px; }
+
+  /* a step's tick: round like the others, in the list's colour */
+  .task-modal .step-tick input { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--lc, var(--accent));
+    border-radius: 50%; background: transparent; }
+  .task-modal .step-tick input:checked { border-color: var(--ok);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1514' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat var(--ok); }
+  .task-modal .step-tick input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Archive and Delete side by side at the bottom, where the thumb is */
+  .modal.task-modal .td-acts { grid-template-columns: 1fr 1fr; padding-top: 4px; border-top: none; }
+  .modal.task-modal .td-acts .btn { height: 48px; border-radius: 12px; }
+}
