@@ -199,9 +199,17 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
             <h1 onDoubleClick={() => isOwner && setRenaming(true)} title={isOwner ? 'Double-click to rename' : undefined}>{list.title}</h1>
           )}
           <div className="meta">
+            {/* phones: a short version that fits the one-line header */}
+            <span className="meta-s">
+              {isOwner
+                ? (members.length ? `You + ${members.length} ${members.length === 1 ? 'person' : 'people'}` : 'Only you')
+                : `${(shownName(list.ownerName, list.ownerEmail) || list.ownerEmail).split(/[\s@]/)[0]}'s list · ${members.length + 1} people`}
+            </span>
+            <span className="meta-l">
             {isOwner ? 'Owned by you' : `Owned by ${shownName(list.ownerName, list.ownerEmail) || list.ownerEmail}`} ·{' '}
             {members.length ? `shared with ${members.length} ${members.length === 1 ? 'person' : 'people'}` : 'not shared yet'}
             {isOwner && left.length > 0 && ` · ${left.length} left`}
+            </span>
           </div>
         </div>
         <div className="bar-right">

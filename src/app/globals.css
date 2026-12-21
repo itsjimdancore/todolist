@@ -5872,3 +5872,39 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .lv-tasks-top:has(> .lv-search:is(:focus-within, :has(.has-q))) > .add-form { display: none; }
   .lv-tasks-top:has(> .add-form.open) > .lv-search { display: none; }
 }
+
+/* ---------- An open list's header on phones: one compact bar, like an app's ----------
+   [‹] [ring] [name / who it's shared with]   [Share icon] [⋮]
+   The photos and the Leave button go (See members and Leave are in ⋮). The header doesn't scroll, so the tasks
+   get the rest of the screen. */
+@media (max-width: 860px) {
+  .list-wrap > .lv-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; margin-top: -10px; }
+  .list-wrap .lv-bar .bar-left { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 36px minmax(0, 1fr); grid-template-rows: auto auto;
+    column-gap: 10px; row-gap: 1px; align-items: center; padding-right: 0; }
+  .list-wrap .lv-bar .bar-left > .back-link { grid-column: 1; grid-row: 1 / span 2; justify-content: center; width: 40px; min-height: 44px;
+    margin: 0 -4px 0 -10px; padding: 0; }
+  .list-wrap .lv-bar .back-link span { display: none; } /* "Back to My List" is still its label for screen readers */
+  .list-wrap .lv-bar .back-link svg { width: 24px; height: 24px; }
+  .list-wrap .lv-bar .bar-left > .lv-ring { grid-column: 2; grid-row: 1 / span 2; width: 36px; height: 36px; }
+  .list-wrap .lv-bar .lv-ring::before { inset: 4px; }
+  .list-wrap .lv-bar .lv-ring b { font-size: 12.5px; }
+  .list-wrap .lv-bar .bar-left > :is(h1, .rename) { grid-column: 3; grid-row: 1; min-width: 0; }
+  .list-wrap .lv-bar .bar-left > h1 { display: block; font-size: 18px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-wrap .lv-bar .rename input { font-size: 17px; height: 34px; }
+  .list-wrap .lv-bar .bar-left > .meta { grid-column: 3; grid-row: 2; margin: 0; font-size: 12px; line-height: 1.35;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-wrap .lv-bar .bar-right { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 0; }
+  .list-wrap .lv-bar .bar-right > :is(.avatars, .btn:not(.primary)) { display: none; }
+  /* Share: just its icon, in the accent colour */
+  .list-wrap .lv-bar .bar-right > .btn.primary { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: 12px;
+    background: transparent; color: var(--accent); font-size: 0; box-shadow: none; }
+  .list-wrap .lv-bar .bar-right > .btn.primary svg { width: 22px; height: 22px; }
+  .list-wrap .lv-bar .bar-right > .btn.primary:active { background: var(--sunk); }
+  .list-wrap .lv-bar .bar-right > .menu { margin-right: -10px; }
+  .list-wrap .lv-bar .dots { margin: 0; }
+}
+.meta-s { display: none; }
+@media (max-width: 860px) {
+  .list-wrap .lv-bar .meta .meta-s { display: inline; }
+  .list-wrap .lv-bar .meta .meta-l { display: none; }
+}
