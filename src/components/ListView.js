@@ -16,7 +16,7 @@ import {
   watchTasks,
 } from '@/lib/data';
 import { PERMISSIONS, canComment, canWrite, roleLabel } from '@/lib/permissions';
-import { colorFor, shownName } from '@/lib/people';
+import { colorFor, nickOf, shownName } from '@/lib/people';
 import PeopleStack from './PeopleStack';
 import BackLink from './BackLink';
 import { byDue, dueLabel, monthLabel } from '@/lib/dates';
@@ -33,8 +33,9 @@ import TaskModal, { detailsHandlers } from './TaskPopup';
 import SearchBox, { has, norm } from './SearchBox';
 
 // lists: my open lists (from My List), so a task can be grouped into one of them, or ungrouped back to where it was
+// meAs: what my partner saved me as ({ by: their email, name }), for the line under a list's name on phones
 // unplacedExists: I already have an Unplaced list (where a task that wasn't grouped goes when it's ungrouped)
-export default function ListView({ list, role, user, contacts, back, lists = [], unplacedExists = false, focusComments = null, onLeave, onDelete, onArchive, menu }) {
+export default function ListView({ list, role, user, contacts, back, meAs = null, lists = [], unplacedExists = false, focusComments = null, onLeave, onDelete, onArchive, menu }) {
   const toast = useToast();
   const write = canWrite(role);
   const comment = canComment(role);
@@ -114,6 +115,16 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
   const archOpen = showArchived || (!!q && shownArchived.length > 0); // archived matches show without opening Archived
   const someoneCanComment = members.some((m) => canComment(m.permission));
   const named = Object.fromEntries((contacts || []).map((c) => [c.email, c]));
+  // the line under the name on phones: who's on the list, by the names we saved each other as (the nickname I gave
+  // my partner, the one they gave me), else first names: "Honey & Babe", "You, Wanja & Kim", "Only you"
+  const myEmail = (user.email || '').toLowerCase();
+  const others = [...(isOwner ? [] : [list.ownerEmail]), ...members.map((m) => m.email)].filter((e) => e && e.toLowerCase() !== myEmail);
+  const firstOf = (e) => nickOf(e) || (named[e]?.displayName || (e === list.ownerEmail ? list.ownerName : '') || '').split(' ')[0] || e.split('@')[0];
+  const meName = meAs && others.some((e) => e.toLowerCase() === meAs.by.toLowerCase()) ? meAs.name : 'You';
+  const whoLine = !others.length ? 'Only you'
+    : others.length === 1 ? `${meName} & ${firstOf(others[0])}`
+    : others.length === 2 ? `${meName}, ${firstOf(others[0])} & ${firstOf(others[1])}`
+    : `${meName}, ${firstOf(others[0])} + ${others.length - 1} more`;
   const everyone = [ownerPerson, ...members.map((m) => ({ email: m.email, displayName: named[m.email]?.displayName }))];
 
   // the lists a task here can be grouped into: my other open lists that I can change
@@ -200,11 +211,7 @@ export default function ListView({ list, role, user, contacts, back, lists = [],
           )}
           <div className="meta">
             {/* phones: a short version that fits the one-line header */}
-            <span className="meta-s">
-              {isOwner
-                ? (members.length ? `You + ${members.length} ${members.length === 1 ? 'person' : 'people'}` : 'Only you')
-                : `${(shownName(list.ownerName, list.ownerEmail) || list.ownerEmail).split(/[\s@]/)[0]}'s list · ${members.length + 1} people`}
-            </span>
+            <span className="meta-s">{whoLine}</span>
             <span className="meta-l">
             {isOwner ? 'Owned by you' : `Owned by ${shownName(list.ownerName, list.ownerEmail) || list.ownerEmail}`} ·{' '}
             {members.length ? `shared with ${members.length} ${members.length === 1 ? 'person' : 'people'}` : 'not shared yet'}

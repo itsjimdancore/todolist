@@ -5908,3 +5908,25 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .list-wrap .lv-bar .meta .meta-s { display: inline; }
   .list-wrap .lv-bar .meta .meta-l { display: none; }
 }
+
+/* ---------- Share on phones: a sheet up from the bottom, like the app's other sheets ----------
+   Its title stays at the top and Done / Share at the bottom, in reach of the thumb; what's between scrolls. */
+@media (max-width: 640px) {
+  .scrim.share-scrim { place-items: end stretch; padding: 0; }
+  .modal.share-modal { display: flex; flex-direction: column; width: 100%; max-height: 92dvh; overflow: hidden;
+    border-radius: 18px 18px 0 0; border-bottom: none; }
+  .share-modal > .m-h { flex: none; padding: 14px 8px 12px 16px; }
+  .share-modal > .m-h h2 { font-size: 18px; }
+  .share-modal > .m-h .ic { min-width: 44px; min-height: 44px; font-size: 16px; }
+  .share-modal > .m-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+  .share-modal > .m-f { flex: none; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .share-modal > .m-f .sum { text-align: center; font-size: 13px; }
+  .share-modal > .m-f .row { display: flex; gap: 8px; }
+  .share-modal > .m-f .row .btn { flex: 1; height: 48px; border-radius: 12px; font-size: 16px; }
+  .share-modal > .m-f .row .btn.primary { flex: 1.6; }
+  .share-modal :is(input:not([type=checkbox]):not([type=radio]), textarea) { font-size: 16px; } /* no zoom-in on iPhone */
+  .share-modal .contact, .share-modal .perm { min-height: 48px; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .modal.share-modal { animation: qa-up .24s cubic-bezier(.2, .8, .2, 1); }
+}

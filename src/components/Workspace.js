@@ -832,6 +832,7 @@ function WorkspaceInner({ user }) {
             menu={<ListMenu list={active} favorite={favorites.has(active.id)} actions={actions} />} />
         ) : active ? (
           <ListView key={active.id} list={active} role={active.role} user={user} contacts={contacts} back={back}
+            meAs={partner && partnerApiNick.theirs ? { by: partner.email, name: partnerApiNick.theirs } : null}
             lists={openLists} unplacedExists={!!unplaced}
             focusComments={focusComments?.id === active.id ? focusComments.at : null}
             onLeave={actions.leave} onDelete={actions.remove} onArchive={actions.archive}

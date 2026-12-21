@@ -168,8 +168,8 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
   }
 
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div className="scrim share-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title">
         <div className="m-h">
           <h2 id="share-title">Share “{list.title}”</h2>
           <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>
