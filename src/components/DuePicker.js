@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import SheetGrab from './SheetGrab';
 import { dueLabel, rangeLabel, fromKey, isOverdue, monthDays, monthKeyOf, monthLabel, monthTitle, quickDates, thisMonthKey, toKey, todayKey } from '@/lib/dates';
 
 const HEADS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -93,7 +94,7 @@ export default function DuePicker({ value, onChange, task, canEdit = true, compa
       {open && createPortal(
         <>
           <div className="due-scrim" aria-hidden="true" onClick={() => setOpen(null)} />
-          <Popover ref={pop} value={value} onPick={pick} at={open} month={month} onMonth={onMonth ? pickMonth : null} min={min} />
+          <Popover ref={pop} onClose={() => setOpen(null)} value={value} onPick={pick} at={open} month={month} onMonth={onMonth ? pickMonth : null} min={min} />
         </>,
         document.body,
       )}
@@ -103,7 +104,7 @@ export default function DuePicker({ value, onChange, task, canEdit = true, compa
 
 const PHONE = '(max-width: 640px)'; // where the picker is a sheet along the bottom (globals.css)
 
-function Popover({ ref, value, onPick, at, month, onMonth, min }) {
+function Popover({ ref, onClose, value, onPick, at, month, onMonth, min }) {
   const [mode, setMode] = useState(month && !value ? 'month' : 'day');
   const start = value ? fromKey(value) : min ? fromKey(min) : month ? fromKey(`${month}-01`) : new Date();
   const [ym, setYm] = useState([start.getFullYear(), start.getMonth()]);
@@ -112,7 +113,9 @@ function Popover({ ref, value, onPick, at, month, onMonth, min }) {
   const shift = (n) => setYm(([yy, mm]) => [new Date(yy, mm + n, 1).getFullYear(), new Date(yy, mm + n, 1).getMonth()]);
 
   return (
-    <div className="due-pop" ref={ref} role="dialog" aria-label="Due date" style={{ left: at.left, top: at.top }}>
+    <div className="due-pop" ref={ref} role="dialog" aria-label="Due date"
+      style={{ left: at.left, top: at.top }}>
+      <SheetGrab onClose={onClose} media={PHONE} label="calendar" />
       {onMonth && (
         <div className="due-modes" role="tablist" aria-label="When it happens">
           <button type="button" role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>

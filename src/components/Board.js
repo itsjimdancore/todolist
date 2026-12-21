@@ -13,6 +13,7 @@ import { changeRound, currentWhen, roundsOf } from '@/lib/rounds';
 import DuePicker from './DuePicker';
 import { friendlyError } from '@/lib/firebase';
 import { useToast } from './Toast';
+import SheetGrab from './SheetGrab';
 
 const TABS = {
   active: { label: 'All lists', empty: '' },
@@ -457,6 +458,7 @@ function QuickAdd({ list, user, onClose }) {
   return (
     <div className="scrim qa-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal qa-sheet" role="dialog" aria-modal="true" aria-label={`Add a task to ${list.title}`} style={{ '--lc': colorFor(list.id) }}>
+        <SheetGrab onClose={onClose} media="(max-width: 640px)" label="sheet" />
         <div className="qa-h">
           <i aria-hidden="true" />
           <b>Add to {list.title}</b>

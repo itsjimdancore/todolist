@@ -19,6 +19,7 @@ import Loading, { Spinner } from './Loading';
 import Select, { inDropdown } from './Select';
 import TaskDetails, { TimeFields } from './TaskDetails';
 import { useToast } from './Toast';
+import SheetGrab from './SheetGrab';
 
 const HEADS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MAX_CHIPS = 3;
@@ -1023,6 +1024,7 @@ function QuickCreate({ quick, lists, user, onClose, onMore }) {
 
   return (
     <form className="qc" ref={box} role="dialog" aria-label={`New task on ${longDay(quick.day)}`} style={{ left, top, width: W }} onSubmit={save}>
+      <SheetGrab onClose={onClose} media="(max-width: 860px)" label="new task" />
       <div className="qc-h">
         <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>
       </div>
@@ -1069,6 +1071,7 @@ function FilterMenu({ lists, hidden, setHidden }) {
       </button>
       {open && (
         <div className="cal-menu" role="group" aria-label="Lists to show">
+          <SheetGrab onClose={() => setOpen(false)} media="(max-width: 860px)" label="list filter" />
           {lists.map((l) => (
             <label key={l.id} className="cal-menu-i">
               <input type="checkbox" checked={!hidden.has(l.id)} onChange={() => toggle(l.id)} />
@@ -1165,6 +1168,7 @@ function TaskPanel({ entry, actions, onClose }) {
   };
   return (
     <aside className="cal-panel" ref={box} role="dialog" aria-label={t.text}>
+      <SheetGrab onClose={onClose} media="(max-width: 860px)" label="task" />
       <TaskDetails task={t} list={l} write={canWrite(l.role)} on={on} onClose={onClose}
         footer={l.calOwner ? <p className="cal-hint">On {l.calOwner}&apos;s calendar, shared with you.</p>
           : isUnplaced(l) ? <p className="cal-hint">Not in a list yet. Put it in one from Unplaced on My List.</p>
@@ -1183,6 +1187,7 @@ function NoDateTray({ lists, items, actions, dragProps, onClose }) {
   }, [onClose]);
   return (
     <aside className="cal-panel cal-tray" aria-label="Tasks with no due date">
+      <SheetGrab onClose={onClose} media="(max-width: 860px)" label="list" />
       <div className="cal-panel-h">
         <b>No due date</b>
         <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>

@@ -11,6 +11,7 @@ import { Spinner } from './Loading';
 import Select, { inDropdown } from './Select';
 import { MAX_LOCATION, PinIcon, StepLines, TimeFields } from './TaskDetails';
 import { useToast } from './Toast';
+import SheetGrab from './SheetGrab';
 
 const NONE = '__none'; // no list: the task stays in Unplaced (on My List)
 const NEW_LIST = '__new';
@@ -43,6 +44,7 @@ export default function DaySheet({ day, items, holiday, lists, user, actions, in
   return (
     <div className="scrim ds-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal ds" role="dialog" aria-modal="true" aria-labelledby="ds-title">
+        <SheetGrab onClose={onClose} media="(max-width: 860px)" label="day" />
         <div className="m-h ds-h">
           <div className="ds-h-b">
             <h2 id="ds-title">{dateLong(day)}</h2>

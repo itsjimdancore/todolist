@@ -7,6 +7,7 @@ import { EMAIL_RE, PERMISSIONS } from '@/lib/permissions';
 import { Avatar, displayName } from '@/lib/people';
 import Select, { inDropdown } from './Select';
 import { useToast } from './Toast';
+import SheetGrab from './SheetGrab';
 
 // Opens the sharer's own email app with the invitation filled in
 const mailtoFor = (to, title, link, what = 'the to-do list') =>
@@ -172,6 +173,7 @@ export default function ShareModal({ list, members, contacts, user, onClose }) {
   return (
     <div className="scrim share-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title">
+        <SheetGrab onClose={onClose} media="(max-width: 640px)" label="share sheet" />
         <div className="m-h">
           <h2 id="share-title">Share “{list.title}”</h2>
           <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>

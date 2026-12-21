@@ -682,7 +682,6 @@ ul.tasks { list-style: none; margin: 0; padding: 0; }
 .c-sheet-scrim { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgb(5 10 9 / .6); }
 .c-sheet { display: flex; flex-direction: column; width: min(520px, 100%); padding: 8px 8px max(12px, env(safe-area-inset-bottom));
   border: 1px solid var(--line); border-bottom: none; border-radius: 18px 18px 0 0; background: var(--surface); box-shadow: 0 -12px 40px rgb(0 0 0 / .4); }
-.c-sheet-grab { width: 40px; height: 4px; margin: 2px auto 10px; border-radius: 2px; background: var(--line); }
 .c-sheet-q { margin: 0 8px 8px; padding: 10px 12px; border-radius: 10px; background: var(--sunk); color: var(--muted); font-size: 13.5px;
   white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .c-sheet button { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 14px; border: none; border-radius: 10px; background: transparent;
@@ -2437,7 +2436,6 @@ input.rate-in:not([type=checkbox]):not([type=radio]) { -webkit-appearance: none;
   .ntx-pop { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 71; width: auto; gap: 18px;
     padding: 10px max(18px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     border: none; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; animation: ntx-sheet .24s cubic-bezier(.2, .8, .2, 1); }
-  .ntx-pop::before { content: ''; align-self: center; width: 38px; height: 4px; border-radius: 4px; background: var(--line); }
   .ntx-pop-h b { font-size: 17px; }
   .ntx-quick button { height: 40px; font-size: 14px; }
   .ntx-field input[type=date], .ntx-month select { height: 44px; font-size: 16px; } /* 16px or iPhone zooms in */
@@ -2755,8 +2753,6 @@ textarea.letter-body:focus { outline: none; box-shadow: 0 0 0 2px rgb(90 42 10 /
   .scrim.ns-scrim { place-items: end stretch; padding: 0; }
   .modal.ns-modal { width: 100%; max-height: 92dvh; border-radius: 18px 18px 0 0; border-bottom: none; animation: ns-up .22s ease-out; }
   .ns-modal > .m-h { padding: 22px 16px 12px; }
-  .ns-modal > .m-h::before { content: ''; position: absolute; top: 8px; left: 50%; width: 38px; height: 4px; margin-left: -19px;
-    border-radius: 99px; background: var(--line); }
   .ns-modal > .m-h h2 { font-size: 18px; }
   .ns-modal > .m-h .ic { width: 36px; height: 36px; font-size: 16px; }
   .ns-modal > .m-b { gap: 22px; padding: 16px 12px max(20px, calc(env(safe-area-inset-bottom) + 12px)); scrollbar-width: none; }
@@ -5977,8 +5973,6 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .modal.share-modal { position: relative; display: flex; flex-direction: column; width: 100%; max-height: 92dvh; overflow: hidden;
     border-radius: 20px 20px 0 0; border-bottom: none; }
   .share-modal > .m-h { flex: none; padding: 22px 8px 10px 16px; border-bottom: none; }
-  .share-modal > .m-h::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px;
-    border-radius: 2px; background: var(--line); }
   .share-modal > .m-h h2 { font-size: 19px; }
   .share-modal > .m-h .ic { min-width: 44px; min-height: 44px; font-size: 16px; border-radius: 12px; }
   .share-modal > .m-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 24px; padding: 8px 16px 20px; }
@@ -6060,8 +6054,6 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .due-pop { left: 0 !important; right: 0; bottom: 0; width: auto; padding: 22px 16px max(16px, env(safe-area-inset-bottom));
     max-height: calc(100dvh - var(--topbar, 0px) - env(safe-area-inset-top) - 16px); border: none; border-top: 1px solid var(--line);
     border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / .45); overscroll-behavior: contain; }
-  .due-pop::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px;
-    background: var(--line); }
   .due-pop .due-q { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px; }
   .due-pop .due-q small { font-size: 12px; }
   .due-pop .due-sep { flex: none; margin: 8px 4px; }
@@ -6099,3 +6091,25 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .share-modal .arow:has(.access-sel) { display: grid; grid-template-columns: 36px minmax(0, 1fr); row-gap: 8px; }
   .share-modal .arow .access-sel { grid-column: 2; justify-self: start; }
 }
+
+
+/* ---------- The bar at the top of a sheet that comes up from the bottom (SheetGrab.js) ----------
+   The same small bar as always, in the same place, now made to be moved: drag it up to open the sheet fully,
+   down to close it; a tap switches between the two. Its touch area is bigger than it looks. */
+.sheet-grab { position: absolute; z-index: 4; top: 0; left: 50%; width: 128px; height: 26px; margin: 0 0 0 -64px; padding: 0; border: 0;
+  border-radius: 0 0 14px 14px; background: transparent; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.sheet-grab::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px;
+  background: var(--line); transition: width .15s, margin .15s, background .15s; }
+.sheet-grab:active { cursor: grabbing; }
+.sheet-grab:hover::before, .sheet-grab:active::before { width: 52px; margin-left: -26px; background: var(--muted); }
+.sheet-grab:focus-visible { outline: none; }
+.sheet-grab:focus-visible::before { width: 52px; margin-left: -26px; background: var(--accent); }
+:is(.modal, .c-sheet):has(> .sheet-grab) { position: relative; }
+/* room for it at the top of the sheets that didn't have a bar, or had it in the flow */
+.c-sheet:has(> .sheet-grab) { padding-top: 24px; }
+.ntx-pop:has(> .sheet-grab) { padding-top: 32px; }
+.cal-menu:has(> .sheet-grab) { padding-top: 22px; }
+.cal-panel:has(> .sheet-grab) { padding-top: 26px; }
+.qc:has(> .sheet-grab) { padding-top: 20px; }
+.modal.ds:has(> .sheet-grab) > .m-h { padding-top: 24px; }
+.modal.qa-sheet:has(> .sheet-grab) { padding-top: 18px; }

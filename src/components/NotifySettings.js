@@ -8,6 +8,7 @@ import { setAlarmSound, useAlarmSound } from '@/lib/useAlarms';
 import { useTone } from './CallScreen';
 import { BLOCKED_HELP, usePush } from './DevicePush';
 import { useToast } from './Toast';
+import SheetGrab from './SheetGrab';
 
 // "Also while I'm using the app": kept where the service worker can read it (it decides what to show).
 // On unless it was turned off ('0').
@@ -171,6 +172,7 @@ export default function NotifySettings({ user, onClose, page = false }) {
   return (
     <div className="scrim ns-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal ns-modal" role="dialog" aria-modal="true" aria-labelledby="ns-h" ref={box} tabIndex={-1}>
+        <SheetGrab onClose={onClose} media="(max-width: 560px)" label="settings" />
         <div className="m-h">
           <h2 id="ns-h">Notification settings</h2>
           <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>

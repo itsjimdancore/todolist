@@ -8,6 +8,7 @@ import { Avatar, shownName, toDate } from '@/lib/people';
 import { useDraft } from '@/lib/useDraft';
 import { commentMs } from '@/lib/useCommentsSeen';
 import { useToast } from './Toast';
+import SheetGrab from './SheetGrab';
 
 const MAX = 2000;
 const GROUP_MS = 5 * 60 * 1000; // one person's comments this close together share a name and avatar
@@ -491,7 +492,7 @@ function ActionSheet({ c, mine, canDelete, confirm, onReply, onCopy, onEdit, onD
   // once on open: focus the first action, Escape closes, and focus goes back where it was
   useEffect(() => {
     const back = document.activeElement;
-    ref.current?.querySelector('button')?.focus();
+    ref.current?.querySelector('button:not(.sheet-grab)')?.focus();
     const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } };
     document.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('keydown', key, true); back?.focus?.({ preventScroll: true }); };
@@ -500,7 +501,7 @@ function ActionSheet({ c, mine, canDelete, confirm, onReply, onCopy, onEdit, onD
   return createPortal(
     <div className="c-sheet-scrim" onClick={onClose}>
       <div className="c-sheet" role="dialog" aria-modal="true" aria-label="Comment actions" ref={ref} onClick={(e) => e.stopPropagation()}>
-        <span className="c-sheet-grab" aria-hidden="true" />
+        <SheetGrab onClose={onClose} label="actions" />
         <p className="c-sheet-q">{c.text}</p>
         {!mine && <button type="button" onClick={onReply}><Reply size={20} />Reply</button>}
         <button type="button" onClick={onCopy}><Copy size={20} />Copy text</button>

@@ -14,6 +14,7 @@ import { useToast } from './Toast';
 import { PushPrompt } from './DevicePush';
 import NotifySettings from './NotifySettings';
 import { UpdateCard, useUpdate } from './UpdateBanner';
+import SheetGrab from './SheetGrab';
 
 const PANEL_MAX = 8;
 // "Stop reminding" for one task at one date (saved with the read / cleared reminders)
@@ -765,6 +766,7 @@ function DateFilter({ value, onChange, years }) {
         <>
           <div className="ntx-pop-scrim" aria-hidden="true" onClick={() => setOpen(false)} />
           <div className="ntx-pop" role="dialog" aria-label="Filter by date">
+            <SheetGrab onClose={() => setOpen(false)} media="(max-width: 640px)" label="date filter" />
             <div className="ntx-pop-h">
               <b>Filter by date</b>
               {value && <button type="button" className="link small" onClick={() => pick(null)}>Clear</button>}
