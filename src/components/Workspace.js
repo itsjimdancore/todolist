@@ -46,6 +46,7 @@ import {
   watchNoteLog,
 } from '@/lib/data';
 import { usePartner } from '@/lib/partner';
+import { forgetWelcomed } from '@/lib/onboarding';
 import useAwayNotices from '@/lib/useAwayNotices';
 import { canWrite, roleLabel } from '@/lib/permissions';
 import { autoPush, pausePush, refreshPush } from '@/lib/push';
@@ -567,6 +568,7 @@ function WorkspaceInner({ user }) {
     await pausePush().catch(() => {});
     // the moment I signed out is my "last active" (must be saved while still signed in)
     await savePresence(user, false).catch(() => {});
+    forgetWelcomed(); // on a phone, land on the welcome screen, not the sign-in page
     signOut(fb().auth);
   }
 

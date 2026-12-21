@@ -29,10 +29,11 @@ const MODE = 'chat-picker-mode';
 const readMode = () => { try { return localStorage.getItem(MODE) === 'stickers' ? 'stickers' : 'emoji'; } catch { return 'emoji'; } };
 
 // stickers: the Stickers side's props (see StickerPicker); the Emoji | Stickers switch shows only when it's given
-export default function EmojiPicker({ onPick, stickers, onClose }) {
+// startMode: 'stickers' to open on the Stickers side (the chat's 📎 › Stickers); otherwise the side used last
+export default function EmojiPicker({ onPick, stickers, onClose, startMode = null }) {
   const [recent, setRecent] = useState([]);
   const [mode, setModeState] = useState('emoji');
-  useEffect(() => { setRecent(readRecent()); if (stickers) setModeState(readMode()); }, [!!stickers]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setRecent(readRecent()); if (stickers) setModeState(startMode || readMode()); }, [!!stickers, startMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const setMode = (m) => { setModeState(m); try { localStorage.setItem(MODE, m); } catch { /* not kept */ } };
   const [tab, setTab] = useState(null); // null = Recent if there are some, else the first tab
   const [q, setQ] = useState('');

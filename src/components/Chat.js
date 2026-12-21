@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import {
   MAX_MESSAGE, MAX_VOICE_B64, MAX_VOICE_SECS, STICKER_PREVIEW, VOICE_PREVIEW,
   MAIN_BOOK, addTask, deleteMessage, editMessage, emailOf, visitNote, watchNoteVisits,
@@ -21,6 +23,9 @@ import { useToast } from './Toast';
 import NotebookPage from './NotebookPage';
 import NotebooksLibrary from './NotebooksLibrary';
 import SharedTasks from './SharedTasks';
+
+// the sticker editor (camera or 📎 › Sticker from a photo) only loads when a photo is picked
+const StickerEditor = dynamic(() => import('./StickerEditor'), { ssr: false });
 
 const EDIT_MINS = 180; // your own messages can be edited for 3 hours, read (blue ✓✓) or not; firestore.rules agrees
 const TYPING_MS = 6000; // "typing…" shows while their last keystroke is this recent
@@ -175,6 +180,12 @@ const Ic = {
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   done: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
   book: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6M9 10.5h6" /></>,
+  clip: <path d="m21 11.5-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2" />,
+  camera: <><path d="M4 8a2 2 0 0 1 2-2h1.5l1.6-2.2A1.5 1.5 0 0 1 10.3 3h3.4a1.5 1.5 0 0 1 1.2.8L16.5 6H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.6" /></>,
+  send: <path d="M4.5 12 3 4.2a.8.8 0 0 1 1.1-.9l16.4 7.9a.9.9 0 0 1 0 1.6L4.1 20.7a.8.8 0 0 1-1.1-.9zm0 0H12" />,
+  reply: <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,
+  sticker: <><path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6.5z" /><path d="M20 12.5 12.5 20v-5.5a2 2 0 0 1 2-2z" /></>,
+  image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.8" /><path d="m21 16-5-5-9 9" /></>,
 };
 const Svg = ({ name, size = 20, sw = 2 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{Ic[name]}</svg>
@@ -752,8 +763,15 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   const [confirmDel, setConfirmDel] = useState(null);
   const [sending, setSending] = useState(false);
   const [emoji, setEmoji] = useState(false);
+  const [emojiMode, setEmojiMode] = useState(null); // 📎 › Stickers opens the panel on its Stickers side
+  const [attach, setAttach] = useState(false); // the 📎 menu
+  const [photo, setPhoto] = useState(null); // a photo from the camera or the gallery, being made into a sticker
+  const cameraIn = useRef(null);
+  const galleryIn = useRef(null);
   const input = useRef(null);
   const lastTyping = useRef(0);
+  const typingIdle = useRef(0); // "typing…" stops 3 seconds after my last keystroke
+  useEffect(() => () => clearTimeout(typingIdle.current), []);
   const coarse = useRef(false);
   useEffect(() => { coarse.current = window.matchMedia('(pointer: coarse)').matches; }, []);
 
@@ -863,6 +881,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   // ---- scrolling: stay at the newest unless reading back; "↓ N new" while reading back
   const scroller = useRef(null);
   const atBottom = useRef(true);
+  const [away, setAway] = useState(false); // scrolled up: the round ⌄ shows
   const [newCount, setNewCount] = useState(0);
   const prevLast = useRef(null);
   const keepFrom = useRef(null); // loading earlier messages: keep the view where it was
@@ -889,6 +908,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   const onScroll = () => {
     const el = scroller.current;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 200);
     if (atBottom.current && newCount) setNewCount(0);
   };
   const focusWait = useRef(0); // the keyboard takes ~300ms to slide up; scroll to the newest after it
@@ -964,16 +984,22 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
   const closeFind = () => { setFinding(false); setFq(''); };
 
   // ---- typing…
+  const stopTyping = () => {
+    clearTimeout(typingIdle.current);
+    if (!lastTyping.current) return;
+    lastTyping.current = 0;
+    setTyping(chatId, user, false).catch(() => {});
+  };
   function onType(v) {
     setText(v);
     const now = Date.now();
-    if (v.trim() && now - lastTyping.current > 3000) {
+    clearTimeout(typingIdle.current);
+    if (!v.trim()) { stopTyping(); return; }
+    if (now - lastTyping.current > 2500) {
       lastTyping.current = now;
       setTyping(chatId, user, true).catch(() => {});
-    } else if (!v.trim() && lastTyping.current) {
-      lastTyping.current = 0;
-      setTyping(chatId, user, false).catch(() => {});
     }
+    typingIdle.current = setTimeout(stopTyping, 3000);
   }
   // ---- stickers: my favourites and recents (in my account, on every device)
   const mine = useMyStickers(user.uid);
@@ -1067,7 +1093,8 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
         const r = reply ? quoteOf(reply) : null;
         setText('');
         setReply(null);
-        lastTyping.current = 0;
+        clearTimeout(typingIdle.current);
+        lastTyping.current = 0; // sending clears my "typing…" too
         await sendMessage(chatId, user, v, r);
         if (show !== 'all') setShow('all');
       }
@@ -1100,6 +1127,16 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key); };
   }, [menu]);
+
+  // the 📎 menu closes on a tap elsewhere / Esc
+  useEffect(() => {
+    if (!attach) return undefined;
+    const close = (e) => { if (!e.target.closest?.('.chat-attach, .chat-clip')) setAttach(false); };
+    const key = (e) => e.key === 'Escape' && setAttach(false);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key); };
+  }, [attach]);
 
   // day separators and groups
   const rows = useMemo(() => {
@@ -1222,6 +1259,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
         </div>
       )}
 
+      <div className="chat-mid">
       <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
         <div className="chat-inner">
           {hasMore && <button type="button" className="chat-earlier" onClick={earlier}>Load earlier messages</button>}
@@ -1233,7 +1271,6 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             <div key={r.key} className="chat-day"><span>{r.day}</span></div>
           ) : (
             <Bubble key={r.key} m={r.m} first={r.first} last={r.last} mine={r.m.from === me} name={name} me={me}
-              who={r.m.from === me ? { email: me, displayName: nameOf(user), photoURL: user.photoURL || '' } : { email: other, displayName: name, photoURL: person?.photoURL || '' }}
               tick={tickState(r.m, theirDelivered, theirRead)} q={finding ? fq : ''} quoted={r.m.reply ? byId.get(r.m.reply.id) : null} calls={calls} current={current === r.m.id}
               onMenu={(x, y) => setMenu({ id: r.m.id, x, y })} onReply={() => startReply(r.m)} onJump={jump}
               card={r.m.task && !r.m.deleted ? (
@@ -1252,9 +1289,15 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
         </div>
       </div>
 
-      {newCount > 0 && (
-        <button type="button" className="chat-new" onClick={() => toBottom(true)}>↓ {newCount} new message{newCount > 1 ? 's' : ''}</button>
+      {/* scrolled up: a round ⌄ back to the newest, with how many came in meanwhile */}
+      {(away || newCount > 0) && (
+        <button type="button" className="chat-down" onClick={() => toBottom(true)}
+          aria-label={newCount ? `${newCount} new message${newCount > 1 ? 's' : ''}. Go to the newest` : 'Go to the newest message'}>
+          <Svg name="down" size={22} sw={2.2} />
+          {newCount > 0 && <span className="chat-down-n" aria-hidden="true">{newCount > 99 ? '99+' : newCount}</span>}
+        </button>
       )}
+      </div>
 
       {menuMsg && (
         <div className="msg-menu" role="menu" style={{ left: Math.min(menu.x, window.innerWidth - 200), top: Math.min(menu.y, window.innerHeight - 220) }}>
@@ -1280,7 +1323,33 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
       )}
 
       <form className="chat-compose" onSubmit={submit}>
-        {emoji && <EmojiPicker onPick={insert} stickers={stickerPanel} onClose={() => setEmoji(false)} />}
+        {emoji && <EmojiPicker onPick={insert} stickers={stickerPanel} startMode={emojiMode} onClose={() => { setEmoji(false); setEmojiMode(null); }} />}
+        {attach && (
+          <div className="chat-attach" role="menu" aria-label="Attach">
+            <button type="button" role="menuitem" onClick={() => { setAttach(false); openPad(); }} disabled={!!editing}>
+              <span className="ca-ic t"><Svg name="addTask" size={22} /></span>Shared task
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setAttach(false); goTasks({ view: 'notebooks' }); }}>
+              <span className="ca-ic n"><Svg name="book" size={22} /></span>Notebook
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setAttach(false); galleryIn.current?.click(); }}>
+              <span className="ca-ic g"><Svg name="image" size={22} /></span>Sticker from a photo
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setAttach(false); setEmojiMode('stickers'); setEmoji(true); }}>
+              <span className="ca-ic s"><Svg name="sticker" size={22} /></span>Stickers
+            </button>
+          </div>
+        )}
+        {/* camera / gallery → the sticker editor (this chat sends stickers made from photos, not the photos themselves) */}
+        <input ref={cameraIn} type="file" accept="image/*" capture="environment" hidden
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(f); }} />
+        <input ref={galleryIn} type="file" accept="image/*" hidden
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPhoto(f); }} />
+        {photo && typeof document !== 'undefined' && createPortal(
+          <StickerEditor file={photo} onClose={() => setPhoto(null)}
+            onSend={async (s) => { await sendMade(s); setPhoto(null); }} />,
+          document.body,
+        )}
         {(reply || editing) && (
           <div className="chat-bar">
             <div className="chat-bar-b">
@@ -1303,33 +1372,41 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
               </div>
             ) : (
               <>
-                <button type="button" className="task-chip" onClick={openPad} disabled={!!editing}
-                  title="Add a shared task"><Svg name="addTask" size={17} /><span>Task</span></button>
-                <button type="button" className={emoji ? 'wa-ic on' : 'wa-ic'} onClick={() => setEmoji((o) => !o)}
+                {/* in the pill, like WhatsApp: ☺ · the message · 📎 · camera (the camera steps aside once there's text) */}
+                <button type="button" className={emoji ? 'wa-ic on' : 'wa-ic'} onClick={() => { setEmojiMode(null); setEmoji((o) => !o); }}
                   aria-label={emoji ? 'Close emoji' : 'Emoji'} aria-expanded={emoji} title="Emoji and stickers"><Svg name="smile" size={22} /></button>
                 <textarea ref={input} className="chat-in" rows={1} data-no-preview value={text} maxLength={MAX_MESSAGE}
-                  placeholder={editing ? 'Edit your message' : 'Type a message…'}
+                  placeholder={editing ? 'Edit your message' : 'Message'}
                   aria-label="Message" enterKeyHint={coarse.current ? 'enter' : 'send'}
                   onChange={(e) => onType(e.target.value)}
-                  onFocus={() => { clearTimeout(focusWait.current); focusWait.current = setTimeout(() => toBottom(true), 300); }}
-                  onBlur={() => { if (lastTyping.current) { lastTyping.current = 0; setTyping(chatId, user, false).catch(() => {}); } }}
+                  onFocus={() => { setAttach(false); clearTimeout(focusWait.current); focusWait.current = setTimeout(() => toBottom(true), 300); }}
+                  onBlur={stopTyping}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !coarse.current) { e.preventDefault(); submit(); }
                     if (e.key === 'Escape') { if (emoji) setEmoji(false); else if (reply || editing) cancelBar(); }
                   }} />
-                <button type="button" className="wa-ic" onClick={startRec} disabled={sending}
-                  aria-label="Record a voice note" title="Record a voice note"><Svg name="mic" size={21} /></button>
+                <button type="button" className={attach ? 'wa-ic chat-clip on' : 'wa-ic chat-clip'} onClick={() => setAttach((o) => !o)}
+                  aria-label="Attach" aria-expanded={attach} title="Attach"><Svg name="clip" size={21} /></button>
+                {!text.trim() && !editing && (
+                  <button type="button" className="wa-ic chat-cam" onClick={() => cameraIn.current?.click()}
+                    aria-label="Camera: make a sticker from a photo" title="Camera"><Svg name="camera" size={22} /></button>
+                )}
               </>
             )}
           </div>
+          {/* one round button: the mic while the box is empty, send ➤ once there's text (✓ to save an edit) */}
           {rec ? (
             <button type="button" className="chat-send" onClick={() => stopRec(false)} aria-label="Send voice note" title="Send voice note">
-              <Svg name="arrowUp" size={21} sw={2.4} />
+              <Svg name="send" size={21} />
             </button>
+          ) : empty ? (
+            <button type="button" className="chat-send" onClick={startRec} disabled={sending}
+              aria-label="Record a voice note" title="Record a voice note"><Svg name="mic" size={22} /></button>
           ) : (
-            <button type="submit" className="chat-send" disabled={sending || empty}
+            // pressing it mustn't take the focus from the box, or the phone's keyboard would drop and come back
+            <button type="submit" className="chat-send" disabled={sending || !text.trim()} onPointerDown={(e) => e.preventDefault()}
               aria-label={editing ? 'Save' : 'Send'} title={editing ? 'Save' : 'Send'}>
-              <Svg name={editing ? 'check' : 'arrowUp'} size={21} sw={2.4} />
+              <Svg name={editing ? 'check' : 'send'} size={21} sw={editing ? 2.4 : 2} />
             </button>
           )}
         </div>
@@ -1425,10 +1502,12 @@ function VoiceNote({ audio }) {
 
 // One message. Long-press (phones) or the ⌄ (computers) for Reply / Copy / Edit / Delete; swipe right to reply.
 // q: the in-chat search (matches highlighted) · current: the match being shown
-function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted, calls, onMenu, onReply, onJump, card }) {
+const SWIPE_AT = 60; // drag a bubble this far right to reply
+function Bubble({ m, first, last, mine, name, me, tick, q, current, quoted, calls, onMenu, onReply, onJump, card }) {
   const d = toDate(m.createdAt);
   const press = useRef(null);
   const [dx, setDx] = useState(0);
+  const armed = useRef(false); // past SWIPE_AT: a light buzz once, and letting go replies
   const sticker = !m.deleted && m.sticker;
   const big = !m.deleted && !m.audio && !sticker && !m.call && !q && bigEmoji(m.text);
   const hit = q && !m.deleted && !m.audio && !sticker && !m.call && m.text.toLowerCase().includes(q.trim().toLowerCase()) && q.trim();
@@ -1444,24 +1523,44 @@ function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted,
     if (!p) return;
     const mx = e.clientX - p.x;
     if (Math.abs(e.clientY - p.y) > 12 || Math.abs(mx) > 8) clearTimeout(p.t);
-    if (e.pointerType !== 'mouse' && mx > 10 && Math.abs(e.clientY - p.y) < 30) { p.swiping = true; setDx(Math.min(mx, 80)); }
+    if (e.pointerType !== 'mouse' && !m.deleted && mx > 10 && Math.abs(e.clientY - p.y) < 30) {
+      p.swiping = true;
+      const x = Math.min(mx, SWIPE_AT + 20);
+      if (x >= SWIPE_AT && !armed.current) { armed.current = true; navigator.vibrate?.(10); }
+      if (x < SWIPE_AT) armed.current = false;
+      setDx(x);
+    }
   };
   const up = () => {
     const p = press.current;
     press.current = null;
     if (p) clearTimeout(p.t);
-    if (p?.swiping && dx > 55 && !m.deleted) onReply();
-    setDx(0);
+    if (p?.swiping && armed.current && !m.deleted) onReply();
+    armed.current = false;
+    setDx(0); // springs back
   };
 
-  // [avatar] [bubble / footer], mine on the right with my avatar on the outside; one avatar and one footer per group
-  const showFoot = last || m.pending || (m.editedAt && !m.deleted);
+  // like WhatsApp: the time (and my ticks) inside the bubble, bottom right. Text leaves room for them on its
+  // last line; a sticker, a big emoji, a voice note, a call or a task card has them on a line of their own.
+  const edited = m.editedAt && !m.deleted;
+  const meta = (
+    <span className="cm-meta">
+      {edited && <em>Edited</em>}
+      <span>{clock(d)}</span>
+      {mine && !m.deleted && <Ticks state={tick} />}
+    </span>
+  );
+  const isText = m.deleted || (!m.call && !card && !sticker && !m.audio && !big);
   return (
     <div id={`m-${m.id}`}
       className={['cm', mine ? 'cm-mine' : 'cm-theirs', first && 'cm-first', last && 'cm-last', current && 'cm-current'].filter(Boolean).join(' ')}>
-      <div className="cm-av">{last && <Avatar person={who} size={28} title={false} />}</div>
       <div className="cm-col">
-        <div className={['cm-b', big && 'cm-big', sticker && 'cm-sticker', card && 'cm-task', m.deleted && 'cm-deleted'].filter(Boolean).join(' ')}
+        {dx > 0 && (
+          <span className={armed.current ? 'cm-swipe on' : 'cm-swipe'} style={{ opacity: Math.min(1, dx / SWIPE_AT) }} aria-hidden="true">
+            <Svg name="reply" size={18} />
+          </span>
+        )}
+        <div className={['cm-b', big && 'cm-big', sticker && 'cm-sticker', card && 'cm-task', m.deleted && 'cm-deleted', isText ? 'cm-text' : 'cm-media', edited && 'cm-edited'].filter(Boolean).join(' ')}
           title={clock(d)}
           style={dx ? { transform: `translateX(${dx}px)` } : undefined}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
@@ -1476,7 +1575,7 @@ function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted,
             </button>
           )}
           {m.deleted ? (
-            <span className="cm-t">🚫 {mine ? 'You deleted this message' : 'This message was deleted'}</span>
+            <span className="cm-t">🚫 {mine ? 'You deleted this message' : 'This message was deleted'}<span className="cm-gap" aria-hidden="true" /></span>
           ) : m.call ? (
             <CallLine c={m.call} mine={mine} calls={calls} />
           ) : card ? (
@@ -1486,8 +1585,9 @@ function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted,
           ) : m.audio ? (
             <VoiceNote audio={m.audio} />
           ) : (
-            <span className="cm-t">{hit ? <Hl text={m.text} q={q} /> : <Linked text={m.text} />}</span>
+            <span className="cm-t">{hit ? <Hl text={m.text} q={q} /> : <Linked text={m.text} />}<span className="cm-gap" aria-hidden="true" /></span>
           )}
+          {meta}
           {!m.deleted && (
             <button type="button" className="cm-more" aria-label="Message options"
               onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onMenu(r.left, r.bottom + 4); }}>
@@ -1495,15 +1595,6 @@ function Bubble({ m, first, last, mine, name, me, who, tick, q, current, quoted,
             </button>
           )}
         </div>
-        {/* the footer under the bubble: edited · time · ticks (mine) */}
-        {showFoot && (
-          <div className="cm-meta">
-            {m.editedAt && !m.deleted && <em>Edited ·</em>}
-            {mine && !m.deleted && tick !== 'pending' && <span>{TICK_LABEL[tick]} ·</span>}
-            {m.pending ? 'Sending…' : clock(d)}
-            {mine && !m.deleted && <Ticks state={tick} />}
-          </div>
-        )}
       </div>
     </div>
   );

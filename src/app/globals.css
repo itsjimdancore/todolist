@@ -5436,3 +5436,92 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   @keyframes peek-blink { 50% { opacity: 0; } }
 }
 @media (pointer: fine) { .type-peek { display: none; } }
+
+/* ---------- Chat, WhatsApp-style (Dec 2026): the time and ticks inside each bubble, a tail on the first of a group,
+   no avatars (it's a chat for two), a patterned wallpaper, the round ⌄ back to the newest, and the typing bar's
+   ☺ · message · 📎 · camera pill with one round mic / send button. Later rules than the ones above, so these win. ---------- */
+.chat-mid { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-mid > .chat-scroll { flex: 1; min-height: 0; }
+.chat-shell .chat-scroll {
+  background-color: var(--d-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none' stroke='%23ffffff' stroke-opacity='.04' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 22c4-6 12-6 16 0s-4 14-8 16c-4-2-12-10-8-16z'/%3E%3Ccircle cx='86' cy='20' r='7'/%3E%3Cpath d='M70 60l8-8 8 8-8 8z'/%3E%3Cpath d='M20 80h16v12H20zM24 80v-4h8v4'/%3E%3Cpath d='M90 86c0-6 10-6 10 0s-10 10-10 10-10-4-10-10 10-6 10 0'/%3E%3Cpath d='M48 104l4-8 4 8-8-5h8z'/%3E%3Cpath d='M50 30q6-8 12 0t12 0'/%3E%3C/svg%3E");
+  background-size: 240px 240px; }
+.chat-shell .chat-inner { gap: 2px; }
+
+/* a message: no avatar; room either side for the tail; bubbles up to 80% of the width */
+.chat-shell .cm { gap: 0; padding: 0 8px; }
+.chat-shell .cm.cm-first { margin-top: 10px; }
+.chat-shell .cm-col { position: relative; gap: 0; max-width: min(80%, 560px); }
+.chat-shell .chat-conv .cm .cm-b { padding: 6px 9px 7px 10px; border-radius: 10px; font-size: 15px; line-height: 1.4; }
+.chat-shell .chat-conv .cm .cm-b.cm-sticker, .chat-shell .chat-conv .cm .cm-b.cm-big { padding: 0 2px; }
+.chat-shell .chat-conv .cm .cm-b.cm-task { padding: 0; }
+/* the tail: the first bubble of a run, at its top outside corner */
+.chat-shell .chat-conv .cm-theirs.cm-first .cm-b:not(.cm-sticker):not(.cm-big):not(.cm-task) { border-top-left-radius: 0; }
+.chat-shell .chat-conv .cm-mine.cm-first .cm-b:not(.cm-sticker):not(.cm-big):not(.cm-task) { border-top-right-radius: 0; }
+.chat-shell .cm-first .cm-b:not(.cm-sticker):not(.cm-big):not(.cm-task)::before {
+  content: ''; position: absolute; top: 0; width: 8px; height: 13px; background: inherit; pointer-events: none; }
+.chat-shell .cm-theirs.cm-first .cm-b:not(.cm-sticker):not(.cm-big):not(.cm-task)::before { left: -7px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.chat-shell .cm-mine.cm-first .cm-b:not(.cm-sticker):not(.cm-big):not(.cm-task)::before { right: -7px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+
+/* the time and ticks, inside the bubble at the bottom right: text keeps a gap on its last line for them */
+.chat-shell .cm-b .cm-meta { position: absolute; right: 8px; bottom: 5px; display: inline-flex; align-items: center; gap: 3px; padding: 0;
+  font-family: inherit; font-size: 11px; line-height: 1; color: rgb(225 227 223 / .62); white-space: nowrap; pointer-events: none; }
+.chat-shell .cm-mine .cm-b .cm-meta { color: rgb(232 245 238 / .72); }
+.chat-shell .cm-b .cm-meta em { font-style: normal; }
+.chat-shell .cm-b .cm-ticks, .chat-shell .cm-b .cm-ticks.pending { color: inherit; }
+.chat-shell .cm-b .cm-ticks.read { color: #53bdeb; }
+.cm-gap { display: inline-block; width: 52px; height: 1px; vertical-align: bottom; }
+.cm-mine .cm-gap { width: 72px; }
+.cm-edited .cm-gap { width: 92px; }
+.cm-mine .cm-edited .cm-gap { width: 112px; }
+/* a voice note or a call: the time on a line of its own under it */
+.chat-shell .cm-b.cm-media .cm-meta { position: static; display: flex; justify-content: flex-end; margin-top: 3px; }
+/* a sticker, a big emoji or a task card has no bubble: the time sits on a small dark tag */
+.chat-shell .cm-sticker .cm-meta, .chat-shell .cm-big .cm-meta, .chat-shell .cm-task .cm-meta {
+  width: fit-content; margin: 4px 0 0 auto; padding: 3px 7px; border-radius: 8px; background: rgb(17 20 18 / .72); color: #e1e3df; }
+
+/* swipe to reply: ↩ shows behind the bubble as it slides */
+.cm-swipe { position: absolute; left: 0; top: 50%; translate: 0 -50%; width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 50%; background: rgb(0 0 0 / .4); color: #e1e3df; pointer-events: none; transition: transform .12s; }
+.cm-swipe.on { transform: scale(1.15); background: var(--d-green, #2d6a4f); }
+.chat-shell .chat-conv .cm .cm-b { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+
+/* the round ⌄ back to the newest, bottom right of the messages, with a count of new ones */
+.chat-down { position: absolute; right: 12px; bottom: 12px; z-index: 6; width: 42px; height: 42px; padding: 0; display: grid; place-items: center;
+  border: none; border-radius: 50%; background: var(--d-panel2, #1d201e); color: var(--d-ink, #e1e3df); box-shadow: 0 2px 10px rgb(0 0 0 / .45); cursor: pointer; }
+.chat-down-n { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center;
+  border-radius: 999px; background: var(--d-mint, #95d4b3); color: var(--d-onmint, #003824); font-size: 11.5px; font-weight: 700; }
+
+/* the typing bar: ☺ · message · 📎 · camera in the pill, the round mic / send beside it */
+.chat-shell .chat-row .chat-pill { align-items: flex-end; gap: 0; padding: 2px 4px; }
+.chat-shell .chat-row .chat-pill .wa-ic { flex: none; width: 40px; height: 40px; color: var(--d-muted); }
+.chat-shell .chat-row .chat-pill .wa-ic.on { color: var(--d-mint); }
+.chat-shell .chat-row .chat-pill .chat-in { min-height: 40px; max-height: 120px; padding: 9px 4px !important; font-size: 16px; line-height: 1.35;
+  resize: none; overflow-y: auto; }
+.chat-shell .chat-row { align-items: flex-end; gap: 6px; }
+.chat-shell .chat-row .chat-send { width: 44px !important; height: 44px !important; flex: none; }
+.chat-shell .chat-row .chat-pill .rec-row { min-height: 40px; }
+/* the reply being written: a coloured bar, who it's to, and up to two lines of what they said */
+.chat-shell .chat-bar { border-left-width: 4px; padding: 6px 6px 6px 10px; }
+.chat-shell .chat-bar-b b { font-weight: 700; }
+.chat-shell .chat-bar-b span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 📎: what else can go in the chat */
+.chat-attach { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 6px); z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px; padding: 16px 8px 12px; border-radius: 18px; background: var(--d-panel2, #1d201e); box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+.chat-attach button { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 4px 2px; border: none; border-radius: 12px;
+  background: none; color: var(--d-ink, #e1e3df); font: inherit; font-size: 12.5px; line-height: 1.2; text-align: center; cursor: pointer; }
+.chat-attach button:hover:not(:disabled) { background: var(--d-hover, #323633); }
+.chat-attach button:disabled { opacity: .45; cursor: default; }
+.ca-ic { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: #fff; }
+.ca-ic.t { background: var(--d-green, #2d6a4f); }
+.ca-ic.n { background: #b5743a; }
+.ca-ic.g { background: #9b4fb0; }
+.ca-ic.s { background: #3f7fc7; }
+@media (min-width: 861px) { .chat-attach { right: auto; width: 380px; } }
+@media (max-width: 340px) {
+  .chat-shell .cm-col { max-width: 86%; }
+  .chat-shell .chat-row .chat-pill .wa-ic { width: 36px; }
+  .ca-ic { width: 46px; height: 46px; }
+  .chat-attach button { font-size: 11.5px; }
+}
