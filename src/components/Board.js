@@ -7,7 +7,8 @@ import ListMenu from './ListMenu';
 import Loading from './Loading';
 import { RoundTree } from './TaskDetails';
 import { redoneListOf, unmarkRedone, updateTask } from '@/lib/data';
-import { isRanged, rangeLabel } from '@/lib/dates';
+import { dueLabel, isRanged, rangeLabel, todayKey } from '@/lib/dates';
+import AddTask from './AddTask';
 import { changeRound, currentWhen, roundsOf } from '@/lib/rounds';
 import DuePicker from './DuePicker';
 import { friendlyError } from '@/lib/firebase';
@@ -54,6 +55,7 @@ export function Hl({ text = '', q }) {
 export default function Board({ lists, tasksByList, favorites, actions, onOpen, onNew, onReorder, top = null, user = null }) {
   const [tab, setTab] = useState('active');
   const [query, setQuery] = useState('');
+  const [adding, setAdding] = useState(null); // the list the quick "add a task" sheet is open for (phones)
   const q = query.trim().toLowerCase();
   const results = q ? searchLists(lists, tasksByList, q) : null;
   const [drag, setDrag] = useState(null); // { id, ids } while dragging; { id: null, ids } after a drop, until the saved order shows up
@@ -187,7 +189,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
             <div className="board">
               {results.map((r) => (
                 <BoardCard key={r.list.id} list={r.list} tasks={tasksByList[r.list.id]} favorite={favorites.has(r.list.id)} actions={actions}
-                  onOpen={onOpen} match={r} q={q} cardRef={() => {}} />
+                  onOpen={onOpen} onAdd={user ? setAdding : null} match={r} q={q} cardRef={() => {}} />
               ))}
             </div>
           )}
@@ -202,7 +204,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
         {tab === 'active' && top}
         <div className={drag?.id ? 'board is-dragging' : 'board'}>
           {visible.map((l) => (
-            <BoardCard key={l.id} list={l} tasks={tasksByList[l.id]} favorite={favorites.has(l.id)} actions={actions} onOpen={onOpen}
+            <BoardCard key={l.id} list={l} tasks={tasksByList[l.id]} favorite={favorites.has(l.id)} actions={actions} onOpen={onOpen} onAdd={user ? setAdding : null}
               dragging={drag?.id === l.id} grip={canDrag ? grip(l.id) : null}
               cardRef={(el) => (el ? cards.current.set(l.id, el) : cards.current.delete(l.id))} />
           ))}
@@ -217,6 +219,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
         </>
       )}
       </div>
+      {adding && <QuickAdd list={adding} user={user} onClose={() => setAdding(null)} />}
     </div>
   );
 }
@@ -311,7 +314,7 @@ function RedoneTab({ list, tasks, favorite, marked, actions, onOpen, user }) {
   );
 }
 
-function BoardCard({ list, tasks = null, favorite, actions, onOpen, dragging, grip, cardRef, match, q }) {
+function BoardCard({ list, tasks = null, favorite, actions, onOpen, onAdd = null, dragging, grip, cardRef, match, q }) {
   const open = (tasks || []).filter((t) => !t.archived);
   const done = open.filter((t) => t.done).length;
   const pct = open.length ? Math.round((done / open.length) * 100) : 0;
@@ -320,6 +323,10 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, dragging, gr
   // tasks grouped into this list from another one: each can be ungrouped (sent back) right here
   const grouped = list.archived || !canWrite(list.role) ? [] : open.filter((t) => t.fromListId);
   const people = [{ email: list.ownerEmail, displayName: list.ownerName }, ...(list.memberEmails || []).map((email) => ({ email }))];
+  // phones: the soonest date among the tasks still to do (in red once it has passed)
+  const next = open.filter((t) => !t.done && t.due).map((t) => t.due).sort()[0] || null;
+  const canAdd = !!onAdd && canWrite(list.role) && !list.archived;
+  const canShare = list.role === 'owner' && !list.archived && !!actions.share;
 
   // A click anywhere on the card opens the list. The drag handle and ⋮ menu keep their own clicks,
   // and so does selecting text on the card.
@@ -407,14 +414,57 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, dragging, gr
         <span className="small muted">{timeAgo(list.updatedAt)}</span>
       </div>
 
-      {/* phones: whose it is, what I can do with it, and when it last changed, on one line */}
+      {/* phones: who's on it, its next date, and + (add a task) and Share, on one line */}
       <div className="bcard-sub">
-        <span>{list.role === 'owner' ? 'Yours' : `${(shownName(list.ownerName, list.ownerEmail) || list.ownerEmail).split(' ')[0]}'s`}</span>
+        <span className="bcard-ppl" aria-label={`${people.length} ${people.length === 1 ? 'person' : 'people'}`}>
+          {people.slice(0, 3).map((p) => <Avatar key={p.email} person={p} size={24} />)}
+          {people.length > 3 && <span className="av bcard-ppl-more">+{people.length - 3}</span>}
+        </span>
+        {next && (
+          <span className={next < todayKey() ? 'bcard-next late' : 'bcard-next'} title="Next date">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+            {dueLabel(next)}
+          </span>
+        )}
         {list.role !== 'owner' && <span className={`pill ${list.role}`}>{roleLabel(list.role)}</span>}
         {list.archived && <span className="pill read">Archived</span>}
-        <span className="bcard-when">{timeAgo(list.updatedAt)}</span>
+        <span className="bcard-acts">
+          {canAdd && (
+            <button type="button" className="bcard-act" onClick={() => onAdd(list)} aria-label={`Add a task to “${list.title}”`}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          )}
+          {canShare && (
+            <button type="button" className="bcard-act" onClick={() => actions.share(list)} aria-label={`Share “${list.title}”`}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6" /></svg>
+            </button>
+          )}
+        </span>
       </div>
     </article>
+  );
+}
+
+// Phones: + on a My List row opens this sheet, to add a task to that list without opening it. Each task added
+// is confirmed and the box clears, ready for the next one.
+function QuickAdd({ list, user, onClose }) {
+  const toast = useToast();
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="scrim qa-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal qa-sheet" role="dialog" aria-modal="true" aria-label={`Add a task to ${list.title}`} style={{ '--lc': colorFor(list.id) }}>
+        <div className="qa-h">
+          <i aria-hidden="true" />
+          <b>Add to {list.title}</b>
+          <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        <AddTask list={list} user={user} autoFocus onAdded={(t) => toast({ title: 'Task added', description: `“${t}” in ${list.title}` })} />
+      </div>
+    </div>
   );
 }
 

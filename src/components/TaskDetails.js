@@ -15,8 +15,9 @@ export const MAX_LOCATION = 200;
 // Everything about one task: title, what's going to be done, where, links, date and time, status, who added it,
 // and (with write access) Archive and Delete. Used by the Calendar's side panel and the popup in a list.
 // on: handlers already bound to this task: toggle, text, steps, due, schedule, removeLink, archive, remove
-export default function TaskDetails({ task: t, list: l, write, on, onClose, footer = null }) {
+export default function TaskDetails({ task: t, list: l, write, on, onClose, footer = null, page = false }) {
   const canEdit = write && !t.archived;
+  if (page) return <TaskPage task={t} list={l} write={write} on={on} onClose={onClose} />;
   return (
     <>
       <div className="cal-panel-h">
@@ -32,52 +33,105 @@ export default function TaskDetails({ task: t, list: l, write, on, onClose, foot
       {/* links added before steps had their own: still shown (and removable), but no longer added here */}
       <TaskLinks links={t.links} canEdit={canEdit} onRemove={on.removeLink} />
       <dl className="cal-panel-d">
-        {roundsOf(t).length > 0 && <dt className="round-h">Round 1</dt>}
-        <dt>Date</dt>
-        {/* on a day (then a time below), or sometime during a month (no time; its steps can have their own dates) */}
-        <dd><DuePicker value={t.due || null} month={t.month || null} task={t} canEdit={canEdit} onChange={on.due} onMonth={on.month} /></dd>
-        {/* runs over several days: from the date above to this one (like a time's from and to) */}
-        {t.due && on.until && (canEdit || t.until) && (
-          <>
-            <dt>Until</dt>
-            <dd>
-              <DuePicker value={t.until && t.until > t.due ? t.until : null} min={addDays(t.due, 1)} canEdit={canEdit}
-                onChange={on.until} label="End date (optional)" />
-            </dd>
-          </>
-        )}
-        {t.due && (
-          <>
-            <dt>Time</dt>
-            <dd>
-              {canEdit ? (
-                <TimeFields start={t.start || null} mins={t.mins || DEFAULT_MINS} idPrefix={`td-${t.id}`}
-                  onChange={({ start, mins }) => on.schedule(t.due, start, mins)} />
-              ) : t.start ? timeRange(t.start, t.mins) : 'All day'}
-            </dd>
-          </>
-        )}
-        {/* each time it was re-done: another slot with the same date, end date and time */}
-        {on.rounds && roundsOf(t).map((r, i) => (
-          <RoundFields key={i} task={t} i={i} canEdit={canEdit} onSave={on.rounds} />
-        ))}
-        {/* every round so far, as a small tree: when and at what time each one happens */}
-        {roundsOf(t).length > 0 && (
-          <>
-            <dt className="round-h">Schedule</dt>
-            <dd className="round-tree-dd"><RoundTree task={t} /></dd>
-          </>
-        )}
-        {/* rings for me (only me) when its date and start time arrive, while the app is open */}
-        <AlarmRow task={t} list={l} />
+        <WhenRows task={t} list={l} canEdit={canEdit} on={on} />
         <dt>Status</dt>
-        <dd>{t.archived ? 'Archived' : t.done ? 'Done' : isOverdue(t) ? <span className="late-txt">Not met</span> : 'Open'}</dd>
+        <dd>{statusOf(t) === 'late' ? <span className="late-txt">Not met</span> : STATUS[statusOf(t)]}</dd>
         <dt>Added by</dt>
         <dd>{shownName(t.createdByName, t.createdBy) || 'Someone'}</dd>
       </dl>
       {!write && <p className="cal-hint">You can view this task but not change it.</p>}
       {write && <TaskActions archived={!!t.archived} onArchive={on.archive} onDelete={on.remove} />}
       {footer}
+    </>
+  );
+}
+
+const STATUS = { archived: 'Archived', done: 'Done', late: 'Not met', open: 'Open' };
+const statusOf = (t) => (t.archived ? 'archived' : t.done ? 'done' : isOverdue(t) ? 'late' : 'open');
+
+// Date, Until, Time, each later round, the schedule and the alarm: the "when" of a task
+function WhenRows({ task: t, list: l, canEdit, on }) {
+  return (
+    <>
+      {roundsOf(t).length > 0 && <dt className="round-h">Round 1</dt>}
+      <dt>Date</dt>
+      {/* on a day (then a time below), or sometime during a month (no time; its steps can have their own dates) */}
+      <dd><DuePicker value={t.due || null} month={t.month || null} task={t} canEdit={canEdit} onChange={on.due} onMonth={on.month} /></dd>
+      {/* runs over several days: from the date above to this one (like a time's from and to) */}
+      {t.due && on.until && (canEdit || t.until) && (
+        <>
+          <dt>Until</dt>
+          <dd>
+            <DuePicker value={t.until && t.until > t.due ? t.until : null} min={addDays(t.due, 1)} canEdit={canEdit}
+              onChange={on.until} label="End date (optional)" />
+          </dd>
+        </>
+      )}
+      {t.due && (
+        <>
+          <dt>Time</dt>
+          <dd>
+            {canEdit ? (
+              <TimeFields start={t.start || null} mins={t.mins || DEFAULT_MINS} idPrefix={`td-${t.id}`}
+                onChange={({ start, mins }) => on.schedule(t.due, start, mins)} />
+            ) : t.start ? timeRange(t.start, t.mins) : 'All day'}
+          </dd>
+        </>
+      )}
+      {/* each time it was re-done: another slot with the same date, end date and time */}
+      {on.rounds && roundsOf(t).map((r, i) => (
+        <RoundFields key={i} task={t} i={i} canEdit={canEdit} onSave={on.rounds} />
+      ))}
+      {/* every round so far, as a small tree: when and at what time each one happens */}
+      {roundsOf(t).length > 0 && (
+        <>
+          <dt className="round-h">Schedule</dt>
+          <dd className="round-tree-dd"><RoundTree task={t} /></dd>
+        </>
+      )}
+      {/* rings for me (only me) when its date and start time arrive, while the app is open */}
+      <AlarmRow task={t} list={l} />
+    </>
+  );
+}
+
+// Phones: a task opens as a page of its own. A bar with ‹ back to the list; the task's status, its name and
+// when it happens at the top; then what's going to be done, the when card, and who added it; and a bar at the
+// bottom, where the thumb is, with Archive, Delete and the big Mark done.
+function TaskPage({ task: t, list: l, write, on, onClose }) {
+  const canEdit = write && !t.archived;
+  const st = statusOf(t);
+  const when = t.due ? `${rangeLabel(t.due, t.until)}${t.start ? ` · ${timeRange(t.start, t.mins)}` : ''}` : t.month ? monthLabel(t.month) : '';
+  return (
+    <>
+      <header className="tp-bar">
+        <button type="button" className="tp-back" onClick={onClose} aria-label={`Back to ${l.title}`}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          <i style={{ background: colorFor(l.id) }} aria-hidden="true" />
+          <span>{l.title}</span>
+        </button>
+      </header>
+      <div className="tp-body">
+        <div className="tp-hero">
+          <span className={`tp-status is-${st}`}>{STATUS[st]}</span>
+          <h1 className={t.done ? 'tp-title done' : 'tp-title'}>
+            <TitleField key={t.id} value={t.text} canEdit={canEdit} onSave={on.text} />
+          </h1>
+          {when && <p className="tp-when">{when}</p>}
+        </div>
+        <OverallRating key={`r-${t.id}`} task={t} canEdit={canEdit} onSave={on.rating} />
+        <StepsField key={`s-${t.id}`} value={stepsOf(t)} canEdit={canEdit} onSave={on.steps} />
+        <TaskLinks links={t.links} canEdit={canEdit} onRemove={on.removeLink} />
+        <section className="tp-sec" aria-label="When">
+          <h2 className="tp-h">When</h2>
+          <dl className="cal-panel-d tp-dl">
+            <WhenRows task={t} list={l} canEdit={canEdit} on={on} />
+          </dl>
+        </section>
+        <p className="tp-by">Added by {shownName(t.createdByName, t.createdBy) || 'someone'}</p>
+        {!write && <p className="cal-hint">You can view this task but not change it.</p>}
+      </div>
+      {write && <TaskActions page archived={!!t.archived} done={t.done} onToggle={on.toggle} onArchive={on.archive} onDelete={on.remove} />}
     </>
   );
 }
@@ -414,8 +468,33 @@ function OverallRating({ task: t, canEdit, onSave }) {
 }
 
 // Archive / Restore and Delete (asks once more before deleting)
-function TaskActions({ archived, onArchive, onDelete }) {
+function TaskActions({ archived, onArchive, onDelete, page = false, done = false, onToggle }) {
   const [confirm, setConfirm] = useState(false);
+  // the page on phones: a bar at the bottom, Archive and Delete small, Mark done big
+  if (page) return (
+    <div className="tp-actions">
+      {confirm ? (
+        <>
+          <button type="button" className="btn tp-cancel" onClick={() => setConfirm(false)}>Cancel</button>
+          <button type="button" className="btn td-del on tp-confirm" onClick={onDelete}><TrashIcon />Confirm delete</button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="tp-ic" onClick={onArchive}>
+            <ArchiveIcon /><span>{archived ? 'Restore' : 'Archive'}</span>
+          </button>
+          <button type="button" className="tp-ic del" onClick={() => setConfirm(true)}><TrashIcon /><span>Delete</span></button>
+          {!archived && (
+            <button type="button" className={done ? 'tp-done on' : 'tp-done'} onClick={onToggle} aria-pressed={done}>
+              {done ? (
+                <><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Done</>
+              ) : 'Mark done'}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
   return (
     <div className="td-acts">
       {confirm ? (
@@ -426,15 +505,21 @@ function TaskActions({ archived, onArchive, onDelete }) {
       ) : (
         <>
           <button type="button" className="btn td-arch" onClick={onArchive}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
-            </svg>
+            <ArchiveIcon />
             {archived ? 'Restore' : 'Archive'}
           </button>
           <button type="button" className="btn td-del" onClick={() => setConfirm(true)}><TrashIcon />Delete</button>
         </>
       )}
     </div>
+  );
+}
+
+function ArchiveIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+    </svg>
   );
 }
 

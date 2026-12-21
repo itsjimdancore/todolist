@@ -5729,3 +5729,146 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .modal.task-modal .td-acts { grid-template-columns: 1fr 1fr; padding-top: 4px; border-top: none; }
   .modal.task-modal .td-acts .btn { height: 48px; border-radius: 12px; }
 }
+
+/* ---------- Phones: a task opens as a page of its own (TaskPage in TaskDetails.js) ---------- */
+.task-page { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; height: 100dvh; background: var(--bg); }
+@media (prefers-reduced-motion: no-preference) {
+  .task-page { animation: tp-in .22s cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes tp-in { from { transform: translateX(24px); opacity: 0; } }
+/* the top bar: ‹ back to the list (its colour dot and name) */
+.tp-bar { flex: none; display: flex; align-items: center; min-height: 56px; padding: env(safe-area-inset-top) 8px 0 4px; border-bottom: 1px solid var(--line); }
+.tp-back { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; padding: 0 12px 0 6px; border: none; border-radius: 12px;
+  background: none; color: var(--fg); font-size: 16px; }
+.tp-back:active { background: var(--sunk); }
+.tp-back svg { flex: none; color: var(--accent); }
+.tp-back i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.tp-back span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* the page itself scrolls between the bars */
+.tp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 24px; padding: 24px 16px 32px; }
+.tp-body > * { flex-shrink: 0; min-width: 0; }
+/* the top: its status, its name big, and when it happens. A line in the list's colour ties it to its list. */
+.tp-hero { padding-left: 14px; border-left: 3px solid var(--lc, var(--accent)); }
+.tp-status { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-family: var(--mono); font-size: 12px; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent); }
+.tp-status.is-late { background: var(--danger-soft); color: var(--danger); }
+.tp-status.is-done { background: var(--ok-soft); color: var(--ok); }
+.tp-status.is-archived { background: var(--sunk); color: var(--muted); }
+.tp-title { margin: 12px 0 0; font-size: 28px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.tp-title.done { color: var(--muted); }
+.tp-title .td-title { display: block; width: 100%; }
+.tp-when { margin: 8px 0 0; font-family: var(--mono); font-size: 15px; color: var(--muted); }
+/* section names: "What's going to be done" and "When" look alike */
+.task-page .steps-h, .tp-h { margin: 0; font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--muted); }
+.tp-sec { display: flex; flex-direction: column; gap: 8px; }
+.task-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea) { font-size: 16px; } /* no zoom-in on iPhone */
+.task-page .steps input.line-in:not([type=checkbox]):not([type=radio]) { padding: 10px 2px; }
+.task-page .step { padding: 12px 14px 10px; border-radius: 14px; }
+.task-page .step-x { min-width: 40px; min-height: 40px; }
+.task-page .step-tick { min-height: 40px; font-size: 13.5px; }
+.task-page .step-tick input { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--lc, var(--accent));
+  border-radius: 50%; background: transparent; }
+.task-page .step-tick input:checked { border-color: var(--ok);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1514' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat var(--ok); }
+.task-page .step-due .due { height: 36px; padding: 0 14px; font-size: 13.5px; }
+.task-page .step-link-add { padding: 8px 0; font-size: 14px; }
+.task-page .step-add { min-height: 44px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
+/* When: one card of rows, the name on the left, its value on the right */
+.task-page .cal-panel-d { grid-template-columns: auto minmax(0, 1fr); gap: 0; align-items: stretch; padding: 0 16px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 15px; }
+.task-page .cal-panel-d > dt, .task-page .cal-panel-d > dd { display: flex; align-items: center; min-height: 56px; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); }
+.task-page .cal-panel-d > dt { font-size: 15px; color: var(--muted); }
+.task-page .cal-panel-d > dd { justify-content: flex-end; text-align: right; min-width: 0; padding-left: 12px; overflow-wrap: anywhere; }
+.task-page .cal-panel-d > :is(dt, dd):nth-child(-n+2) { border-top: none; }
+.task-page .cal-panel-d > dd:is(:has(.tf-range), .round-tree-dd) { grid-column: 1 / -1; justify-content: flex-start; text-align: left; min-height: 0; padding: 0 0 14px; border-top: none; }
+.task-page .cal-panel-d > dt.round-h { grid-column: 1 / -1; min-height: 44px; margin: 0; padding-top: 8px; }
+.task-page .cal-panel-d .time-fields { align-items: flex-end; }
+.task-page .cal-panel-d > dd:has(.tf-range) .time-fields { align-items: flex-start; }
+.task-page .cal-panel-d .time-sel { height: 40px; }
+.task-page .cal-panel-d .due { height: 38px; padding: 0 14px; font-size: 14.5px; }
+.task-page .cal-panel-d > dd.alarm-row { flex-wrap: wrap; row-gap: 4px; }
+.task-page .alarm-sw { height: 38px; padding: 0 14px; border-radius: 19px; }
+.task-page .alarm-hint { flex-basis: 100%; font-size: 12.5px; }
+.tp-by { margin: -8px 0 0; font-size: 13.5px; color: var(--muted); }
+/* the bottom bar, in reach of the thumb: Archive and Delete small, Mark done big */
+.tp-actions { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line); background: var(--surface); }
+.tp-ic { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 64px; height: 52px;
+  border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 12px; }
+.tp-ic svg { width: 20px; height: 20px; }
+.tp-ic:active { background: var(--sunk); }
+.tp-ic.del { color: var(--danger); }
+.tp-done { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border: 1px solid transparent; border-radius: 14px;
+  background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 700; }
+.tp-done:active { filter: brightness(.92); }
+.tp-done.on { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 45%, transparent); color: var(--ok); }
+.tp-cancel, .tp-confirm { height: 52px; border-radius: 14px; font-size: 15px; }
+.tp-cancel { flex: 1; }
+.tp-confirm { flex: 1.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .tp-done.on { animation: tp-pop .28s ease-out; }
+}
+/* typing (the name or a step): the bottom bar steps aside for the keyboard */
+.task-page:has(.tp-body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea):focus) .tp-actions { display: none; }
+@keyframes tp-pop { 0% { transform: scale(.95); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
+/* a step's ✕ in its top right corner, so the tick and the date get the rest of the line (and wrap together) */
+.task-page .step { position: relative; }
+.task-page .step-top { padding-right: 36px; }
+.task-page .step-top > .step-x { position: absolute; top: 6px; right: 4px; }
+
+/* ---------- My List rows on phones: who's on it, its next date, and + / Share, on the row's last line ---------- */
+.qa-scrim { display: none; }
+@media (max-width: 640px) {
+  .board .bcard-sub { flex-wrap: wrap; gap: 6px 8px; margin-top: 6px; font-size: 12.5px; }
+  .board .bcard-sub > .bcard-ppl { display: inline-flex; flex: none; overflow: visible; }
+  .bcard-ppl .av { border: 2px solid var(--surface); margin-left: -7px; font-weight: 700; }
+  .bcard-ppl .av:first-child { margin-left: 0; }
+  .bcard-ppl-more { width: 24px; height: 24px; font-size: 10px; background: var(--sunk); color: var(--muted); }
+  .bcard-next { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 24px; padding: 0 9px; border-radius: 999px;
+    background: var(--sunk); color: var(--fg); white-space: nowrap; }
+  .bcard-next svg { color: var(--accent); }
+  .bcard-next.late { background: var(--danger-soft); color: var(--danger); }
+  .bcard-next.late svg { color: var(--danger); }
+  .bcard-acts { display: flex; gap: 6px; flex: none; margin-left: auto; padding-right: 6px; }
+  .bcard-act { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--bg); color: var(--fg); }
+  .bcard-act:active { background: var(--sunk); border-color: var(--accent); }
+  .bcard-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* + on a row: a sheet from the bottom to add a task to that list without opening it */
+  .qa-scrim { display: grid; place-items: end stretch; padding: 0; z-index: 45; }
+  .modal.qa-sheet { width: 100%; padding: 6px 0 max(8px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-bottom: none; }
+  .qa-h { display: flex; align-items: center; gap: 10px; padding: 8px 8px 4px 16px; }
+  .qa-h i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--lc, var(--accent)); }
+  .qa-h b { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .qa-h .ic { min-width: 44px; min-height: 44px; font-size: 16px; }
+  .qa-sheet .add-form { border-bottom: none; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .modal.qa-sheet { animation: qa-up .22s cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes qa-up { from { transform: translateY(40px); opacity: 0; } }
+
+/* ---------- Inside a list on phones: Search and Add a task share one line ----------
+   [🔍] [Add a task …] [📅] [+]. Tap 🔍 and the search takes the line (Add a task steps aside) until it's cleared;
+   start typing a task and the search steps aside instead, so the task's extras get the full width. */
+@media (max-width: 860px) {
+  .lv-tasks-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .lv-tasks-top > .panel-h { flex: 1 1 100%; margin: -10px -12px 0; }
+  .lv-tasks-top > .lv-search { flex: none; padding: 0; }
+  .lv-tasks-top > .add-form { flex: 1 1 0; min-width: 0; border-bottom: none; }
+  .lv-tasks-top > .add-form .add { padding: 0; }
+  .lv-tasks-top > .add-form.open { flex-basis: 100%; }
+  .lv-tasks-top > .add-form .add-more-in { padding-left: 0; padding-right: 0; }
+  .lv-tasks-top > .add-form.open .add-more-in { padding: 10px 0 4px; }
+  /* the search folded up: a 42px square with the magnifier. The (invisible) box covers it, so a tap opens the keyboard. */
+  .lv-search .cal-search { position: relative; width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 10px; }
+  .lv-search .cal-search input[type=search] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  /* opened: tapped, or still holding a search */
+  .lv-tasks-top > .lv-search:is(:focus-within, :has(.has-q)) { flex: 1 1 0; min-width: 0; }
+  .lv-search:is(:focus-within, :has(.has-q)) .cal-search { width: 100%; padding: 0 6px 0 12px; justify-content: flex-start; }
+  .lv-search:is(:focus-within, :has(.has-q)) .cal-search input[type=search] { position: static; opacity: 1; cursor: text; }
+  .lv-tasks-top:has(> .lv-search:is(:focus-within, :has(.has-q))) > .add-form { display: none; }
+  .lv-tasks-top:has(> .add-form.open) > .lv-search { display: none; }
+}

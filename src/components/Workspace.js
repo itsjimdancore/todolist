@@ -65,6 +65,7 @@ import { useCalendarsSharedWithMe, useMyCalendarShares } from '@/lib/useSharedCa
 import Calendar, { dueNowCount, taskEntries, useAllTasks } from './Calendar';
 import Emblem from './Emblem';
 import ListDialog from './ListDialogs';
+import ShareModal from './ShareModal';
 import ListMenu from './ListMenu';
 import Notifications, { NotificationsPage, useNotifications } from './Notifications';
 import NotifySettings from './NotifySettings';
@@ -537,6 +538,8 @@ function WorkspaceInner({ user }) {
       report(setFavorite(user.uid, l.id, on), on ? `“${l.title}” added to favourites` : 'Removed from favourites');
     },
     members: (l) => setDialog({ kind: 'members', id: l.id }),
+    // the Share button on a My List row (phones): the same Share window as inside the list
+    share: (l) => setDialog({ kind: 'share', id: l.id }),
     archive: (l) => report(archiveList(l, user, !l.archived), l.archived ? `“${l.title}” is back in your lists` : `“${l.title}” archived`),
     remove: (l) => setDialog({ kind: 'delete', id: l.id }),
     leave: (l) => setDialog({ kind: 'leave', id: l.id }),
@@ -865,7 +868,11 @@ function WorkspaceInner({ user }) {
           onClose={() => setCreating(false)} />
       )}
 
-      {dialogList && (
+      {dialogList && dialog.kind === 'share' && (
+        <ShareModal list={dialogList} contacts={contacts} user={user} onClose={() => setDialog(null)}
+          members={Object.entries(dialogList.roles || {}).map(([email, permission]) => ({ email, permission })).sort((a, b) => a.email.localeCompare(b.email))} />
+      )}
+      {dialogList && dialog.kind !== 'share' && (
         <ListDialog dialog={{ kind: dialog.kind, list: dialogList }} contacts={contacts}
           onRename={(l, t) => report(renameList(l, user, t), 'Name saved')}
           onDelete={onDelete} onLeave={onLeave} onClose={() => setDialog(null)} />

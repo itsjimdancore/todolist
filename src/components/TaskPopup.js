@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addTaskLink, deleteTask, removeTaskLink, updateTask } from '@/lib/data';
 import { dueLabel, monthLabel, rangeLabel } from '@/lib/dates';
 import { friendlyError } from '@/lib/firebase';
@@ -49,16 +49,55 @@ export function detailsHandlers(list, t, user, run, onRemoved = () => {}) {
 export const runWith = (toast) => (p, ok) =>
   p.then(() => ok && toast(ok)).catch((e) => toast(`Not saved: ${friendlyError(e)}`, 'err'));
 
-// A task's details as a popup over the page (a sheet from the bottom on phones)
+const PHONE = '(max-width: 640px)';
+let pagesOpen = 0; // task pages showing now (0 or 1)
+const isPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.(PHONE).matches;
+
+// A task's details: a popup over the page on computers and tablets, a page of its own on phones
 export default function TaskModal({ task, list, write, on, onClose }) {
+  const [phone, setPhone] = useState(isPhone);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE);
+    const ch = () => setPhone(mq.matches);
+    mq.addEventListener('change', ch);
+    return () => mq.removeEventListener('change', ch);
+  }, []);
   // leave the field being typed in first, so its text saves (fields save when you click away)
+  const shut = useRef(null);
+  shut.current = () => { document.activeElement?.blur?.(); onClose(); };
+  // on a phone the page is a step in the history, so the phone's Back (gesture or button) closes it
   const close = useRef(null);
-  close.current = () => { document.activeElement?.blur?.(); onClose(); };
+  close.current = () => {
+    if (phone && window.history.state?.taskPage) window.history.back(); // its popstate closes the page
+    else shut.current();
+  };
+  useEffect(() => {
+    if (!phone) return undefined;
+    const st = window.history.state || {};
+    if (!st.taskPage) window.history.pushState({ ...st, depth: (st.depth || 0) + 1, taskPage: true }, '', window.location.href);
+    const onPop = () => { if (!window.history.state?.taskPage) shut.current(); };
+    window.addEventListener('popstate', onPop);
+    pagesOpen += 1;
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      pagesOpen -= 1;
+      // gone some other way (deleted, say) and not reopened: take its step out of the history too, or the next
+      // Back would seem to do nothing. (Checked a moment later, so React's dev-mode remount doesn't count.)
+      setTimeout(() => { if (!pagesOpen && window.history.state?.taskPage) window.history.back(); }, 0);
+    };
+  }, [phone]);
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && !inDropdown(e.target) && close.current();
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+  if (phone) {
+    return (
+      <div className="task-page" role="dialog" aria-modal="true" aria-label={task.text} style={{ '--lc': colorFor(list.id) }}>
+        <TaskDetails page task={task} list={list} write={write} on={on} onClose={() => close.current()} />
+      </div>
+    );
+  }
   return (
     <div className="scrim task-scrim" onMouseDown={(e) => e.target === e.currentTarget && close.current()}>
       <div className="modal task-modal" role="dialog" aria-modal="true" aria-label={task.text} style={{ '--lc': colorFor(list.id) }}>

@@ -13,7 +13,8 @@ const EMPTY = { notes: '', location: '', link: '', start: null, mins: DEFAULT_MI
 
 // "Add a task": once something is typed, the optional extras slide open under it:
 // what's going to be done, where, a link, and (with a date) a time. Enter adds it from any one-line box.
-export default function AddTask({ list, user }) {
+// autoFocus: the box ready to type in (the quick add on My List) · onAdded(text): told once a task is sent off
+export default function AddTask({ list, user, autoFocus = false, onAdded }) {
   const toast = useToast();
   const [text, setText] = useDraft(`draft:task:${list.id}`);
   const [due, setDue] = useState(null);
@@ -38,12 +39,13 @@ export default function AddTask({ list, user }) {
       setText(kept.text); setDue(kept.due); setMore(kept.more);
       toast(`Not saved: ${friendlyError(err)}`, 'err');
     });
+    onAdded?.(t);
   }
 
   return (
     <form className={open ? 'add-form open' : 'add-form'} onSubmit={submit}>
       <div className="add">
-        <input id="new-task" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task" autoComplete="off" maxLength={500}
+        <input id="new-task" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task" autoComplete="off" maxLength={500} autoFocus={autoFocus}
           enterKeyHint="done" aria-expanded={open} aria-controls="add-more" />
         <DuePicker value={due} onChange={setDue} compact />
         <button className="btn primary" type="submit" aria-label="Add task">
