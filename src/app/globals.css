@@ -1604,7 +1604,7 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
 .ghost-chip { justify-content: flex-start; padding-left: 8px; border-style: dashed; border-color: var(--accent); color: var(--muted); pointer-events: none; }
 .cal-day.pending, .wk-cell.pending { background: var(--accent-soft); }
 
-/* the title: click to zoom out (month → year → years) */
+/* the title: click to jump to another date */
 .cal-title { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; margin: -4px -10px; border: none; border-radius: 8px;
   background: transparent; font: inherit; color: inherit; cursor: pointer; }
 .cal-title:hover { background: var(--sunk); }
@@ -1662,47 +1662,40 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
 .yr-hol-n { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .yr-hol-m { font-size: 12px; color: var(--muted); }
 
-/* a page of years, and above it: type a year, or jump to one that has tasks */
-.yrs-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 14px; }
-.yrs-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.yrs-go label { font-size: 13px; color: var(--muted); }
-.yrs-go input { width: 88px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
-  font-family: var(--mono); font-size: 15px; letter-spacing: .04em; }
-.yrs-go input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.yrs-go input[aria-invalid="true"] { border-color: #f15c6d; }
-.yrs-go .btn { height: 36px; }
-.yrs-go .btn:disabled { opacity: .5; cursor: default; }
-.yrs-go-err { flex-basis: 100%; font-size: 12px; color: #f15c6d; }
-.yrs-has { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 10px; }
-.yrs-has > span { flex: none; font-size: 13px; color: var(--muted); }
-.yrs-has-list { min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
-.yrs-chip { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg);
-  font-family: var(--mono); font-size: 12.5px; }
-.yrs-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
-.yrs-chip.now { color: var(--accent); }
-.yrs-chip.here { border-color: var(--accent); }
-@media (max-width: 560px) {
-  .yrs-jump { gap: 10px; }
-  .yrs-has { flex-direction: column; align-items: flex-start; gap: 6px; flex-basis: 100%; }
-  .yrs-has-list { max-width: 100%; }
-}
-.yrs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.yrs-y { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 104px; padding: 12px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); cursor: pointer; }
-.yrs-y:hover { border-color: var(--accent); background: var(--accent-soft); }
-.yrs-y b { font-family: var(--display); font-size: 26px; }
-.yrs-y span { min-height: 1.2em; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
-.yrs-y.now b { color: var(--accent); }
-.yrs-y.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* the picker under the title: years (scrolling) → months → days */
+.cal-hbar-l { position: relative; }
+.cal-title[aria-expanded="true"] svg { transform: rotate(180deg); }
+.jump { position: absolute; z-index: 45; top: calc(100% + 8px); left: 0; width: 320px; max-width: 100vw; padding: 8px; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--surface); box-shadow: 0 16px 40px rgb(0 0 0 / .45); animation: jump-in .16s ease-out; }
+@keyframes jump-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .jump { animation: none; } }
+.jump-h { display: flex; align-items: center; min-height: 44px; margin-bottom: 4px; }
+.jump-h > b { padding: 0 12px; font-size: 16px; font-weight: 600; }
+.jump-up { display: inline-flex; align-items: center; gap: 6px; height: 44px; margin-right: auto; padding: 0 12px; border: none; border-radius: 999px;
+  background: none; color: var(--fg); font-size: 16px; font-weight: 600; }
+.jump-up svg { color: var(--muted); }
+.jump-s { width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--fg); font-size: 22px; line-height: 1; }
+.jump-up:hover, .jump-s:hover, .jump-i:hover { background: var(--sunk); }
+.jump-b { position: relative; }
+.jump-b:is(.years, .months) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.jump-b.years { height: min(284px, 45dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.jump-i { position: relative; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--fg); font-size: 15px; }
+.jump-i i { position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.jump-i.now { border-color: var(--accent); color: var(--accent); }
+.jump-i.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.jump-i.on i { background: var(--accent-ink); }
+.jump .mm { padding: 0 4px 4px; border: none; background: none; }
+.jump .mm-d { font-size: 13px; }
+.jump .mm-heads span { font-size: 11px; }
+@media (min-width: 861px) { .jump { left: 150px; } } /* under the title, past Today ‹ › */
+@media (max-width: 560px) { .jump { width: 100%; } }
+@media (max-width: 860px) { .cal-month, .yr-grid { touch-action: pan-y pinch-zoom; } } /* sideways is a swipe to the next one */
 
 @media (max-width: 1280px) { .yr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .yr { grid-template-columns: minmax(0, 1fr); } .yr-hols { position: static; } }
 @media (max-width: 860px) {
   .yr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .mm { padding: 8px; }
-  .yrs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .yrs-y { min-height: 80px; }
-  .yrs-y b { font-size: 21px; }
   .cal-hol { display: none; }
   .cal-day.holiday:not(.out) { background: none; }
   .cal-day.holiday:not(.today):not(.sel) .cal-num { background: var(--hol-soft); }
@@ -1717,7 +1710,6 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
   .mm-d { font-size: 11px; }
   .mm-d i { width: 3px; height: 3px; margin-left: -1.5px; bottom: 1px; }
   .yr-hols { padding: 12px; }
-  .yrs-y span { font-size: 10.5px; }
 }
 @media (max-width: 250px) { .yr-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -1868,18 +1860,16 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
   .cal-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 85vh; border-radius: 16px 16px 0 0;
     padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
-/* phones: a compact toolbar, the title on its own line, and + New task as a round button in the corner */
+/* phones: a compact toolbar, and the title on its own line */
 @media (max-width: 560px) {
-  .cal-wrap { gap: 10px; --pg-b: 72px; } /* room for the round + button */
+  .cal-wrap { gap: 10px; }
   .cal-wrap > .bar .meta { display: none; }
   .cal-toolbar > .btn, .cal-sort, .cal-filter { flex: 1 1 0; min-width: 0; }
   .cal-toolbar .btn { padding: 0 10px; }
   .cal-filter > .btn { width: 100%; }
   .cal-sort { padding-left: 10px; }
   .cal-sort .sel-prefix { display: none; }
-  .cal-new { position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
-    width: 56px; height: 56px !important; padding: 0; border-radius: 50%; font-size: 0; box-shadow: 0 8px 24px rgb(0 0 0 / .45); }
-  .cal-new::before { content: '+'; font-size: 30px; font-weight: 400; line-height: 1; }
+  .cal-word { display: none; } /* "+ New" and a bare number of matches, so Search keeps its room */
   .cal-hbar { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; min-height: 0; }
   .cal-hbar-l { flex-wrap: wrap; row-gap: 8px; }
   .cal-hbar h2 { order: -1; flex-basis: 100%; min-width: 0; margin: 0; font-size: 20px; }
@@ -3811,7 +3801,6 @@ button.nb-cover:hover { transform: translateY(-3px) rotate(-.6deg); }
 @media (max-width: 860px) {
   .cal-toolbar .cal-tools-toggle { display: inline-flex; align-items: center; gap: 6px; flex: none; }
   .cal-wrap:not(.tools-open) .cal-toolbar :is(.cal-filter, .cal-sort, .cal-nodate) { display: none; }
-  .cal-toolbar .cal-search { flex: 1 1 200px; }
 }
 
 /* phones: the month title and Today side by side on one line ("November 2026 ▾ … Today ‹ ›") */
@@ -5389,18 +5378,14 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 }
 
 /* ---- phones: the calendar's filter section ----
-   opened, Filter · Sort · No date get a row of their own under the search (three equal buttons, full labels),
+   opened, Filter · Sort · No date get a row of their own under Search and + New task (three equal buttons, full labels),
    and the list filter opens as a sheet from the bottom instead of a menu running off the screen */
 @media (max-width: 860px) {
-  .cal-toolbar .cal-search { flex: 1 1 calc(100% - 64px); }
-  .cal-wrap.tools-open .cal-toolbar { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
-  .cal-wrap.tools-open .cal-toolbar > .cal-search { grid-column: 1 / 11; }
-  .cal-wrap.tools-open .cal-toolbar > .cal-tools-toggle { grid-column: 11 / 13; }
-  .cal-wrap.tools-open .cal-toolbar > :is(.cal-filter, .cal-sort, .cal-nodate) { grid-row: 2; min-width: 0; }
-  .cal-wrap.tools-open .cal-toolbar > .cal-filter { grid-column: 1 / 5; }
-  .cal-wrap.tools-open .cal-toolbar > .cal-sort { grid-column: 5 / 9; }
-  .cal-wrap.tools-open .cal-toolbar > .cal-nodate { grid-column: 9 / 13; }
-  .cal-wrap.tools-open .cal-toolbar > .cal-new { grid-column: 1 / -1; } /* tablets: + New task under them (phones float it) */
+  .cal-toolbar .cal-search { flex: 1 1 0; min-width: 0; } /* Search, the filter button and + New task share one line */
+  .cal-toolbar > :is(.cal-tools-toggle, .cal-new) { flex: none; height: 42px; border-radius: 10px; white-space: nowrap; }
+  /* a line break after + New task: the filter row opens under the first line, which stays exactly as it was */
+  .cal-wrap.tools-open .cal-toolbar::after { content: ''; order: 1; flex: 0 0 100%; height: 0; margin-top: -6px; }
+  .cal-wrap.tools-open .cal-toolbar > :is(.cal-filter, .cal-sort, .cal-nodate) { order: 2; flex: 1 1 0; min-width: 0; }
   .cal-wrap.tools-open .cal-toolbar :is(.cal-filter > .btn, .cal-sort, .cal-nodate) {
     width: 100%; height: 42px; padding: 0 10px; gap: 6px; justify-content: center; border-radius: 10px; font-size: 13.5px; white-space: nowrap; }
   .cal-wrap.tools-open .cal-toolbar .cal-sort { display: flex; align-items: center; }

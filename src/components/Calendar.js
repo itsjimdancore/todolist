@@ -96,7 +96,7 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
   const toast = useToast();
   const narrow = useNarrow();
   const today = todayKey();
-  const [view, setView] = useState('month'); // 'month' | 'week' | 'year' (12 months) | 'years' (pick a year)
+  const [view, setView] = useState('month'); // 'month' | 'week' | 'year' (12 months)
   const [cursor, setCursor] = useState(today); // the focused / selected day
   const [ym, setYm] = useState(() => monthOf(today)); // the month on screen
   const [country, setCountry] = useHolidayCountry();
@@ -146,6 +146,9 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
     setPop(null); setQuick(null); setPanel(null); setTray(false);
     setCursor(day); setYm(monthOf(day)); setSheet({ day, init });
   };
+  const [jump, setJump] = useState(false); // the picker under the title: jump to a year, month or day
+  const jumpBox = useRef(null);
+  useClickAway(jumpBox, jump, () => setJump(false));
   const loading = visibleLists.some((l) => !(l.id in byList));
 
   // ---- changes
@@ -298,8 +301,9 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
   // ---- moving around
   const step = view === 'week' ? (narrow ? 3 : 7) : 0;
   function shift(dir) {
-    if (view === 'year' || view === 'years') {
-      setYm(([yr, mo]) => [yr + dir * (view === 'year' ? 1 : 12), mo]);
+    setJump(false);
+    if (view === 'year') {
+      setYm(([yr, mo]) => [yr + dir, mo]);
     } else if (view === 'month') {
       const d = new Date(ym[0], ym[1] + dir, 1);
       setYm([d.getFullYear(), d.getMonth()]);
@@ -311,12 +315,36 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
     }
   }
   function goToday() {
+    setJump(false);
     setCursor(today);
     setYm(monthOf(today));
   }
-  // Year and years views: pick a month (today, or the 1st), a day, or a year
-  function pickMonth(mo) {
-    const yr = ym[0];
+  // Month, Week or Year: stay where you've moved to (a year picked in Year view isn't lost on the way back)
+  function changeView(next) {
+    setJump(false);
+    if (view === 'year' && fromKey(cursor).getFullYear() !== ym[0]) setCursor(toKey(new Date(ym[0], ym[1], 1)));
+    else setYm(monthOf(cursor));
+    setView(next);
+  }
+  // phones: swipe the month or the year sideways to move, like the arrows
+  const swipe = useRef(null);
+  const swipeProps = {
+    onTouchStart: (e) => {
+      const on = e.touches.length === 1 && e.target.closest('.cal-month, .yr-grid') && !e.target.closest('.chip');
+      swipe.current = on ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    },
+    onTouchEnd: (e) => {
+      const from = swipe.current;
+      swipe.current = null;
+      if (!from) return;
+      const dx = e.changedTouches[0].clientX - from.x;
+      const dy = e.changedTouches[0].clientY - from.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) shift(dx < 0 ? 1 : -1);
+    },
+    onTouchCancel: () => { swipe.current = null; },
+  };
+  // Year view and the picker: open a month (on today, or the 1st), a day, or a year
+  function pickMonth(mo, yr = ym[0]) {
     setYm([yr, mo]);
     if (!sameMonth(cursor, [yr, mo])) setCursor(sameMonth(today, [yr, mo]) ? today : toKey(new Date(yr, mo, 1)));
     setView('month');
@@ -325,10 +353,6 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
     setCursor(key);
     setYm(monthOf(key));
     setView('month');
-  }
-  function pickYear(yr) {
-    setYm(([, mo]) => [yr, mo]);
-    setView('year');
   }
   function moveCursor(next) {
     focusNext.current = true;
@@ -356,16 +380,16 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
 
   // Shortcuts, like Google Calendar: C create · M month · W week · Y year · T today · / search · J / K next / previous
   const keys = useRef(null);
-  keys.current = { shift, goToday, cursor, canAdd, busy: !!(creating || quick || panel || pop || tray || sheet), openDay };
+  keys.current = { shift, goToday, cursor, canAdd, busy: !!(creating || quick || panel || pop || tray || sheet || jump), openDay, changeView };
   useEffect(() => {
     const onKey = (e) => {
       const k = keys.current;
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || k.busy) return;
       const key = e.key.toLowerCase();
       if (key === 'c' && k.canAdd) k.openDay(k.cursor, { due: k.cursor });
-      else if (key === 'm') setView('month');
-      else if (key === 'w') setView('week');
-      else if (key === 'y') setView('year');
+      else if (key === 'm') k.changeView('month');
+      else if (key === 'w') k.changeView('week');
+      else if (key === 'y') k.changeView('year');
       else if (key === '/') searchRef.current?.focus();
       else if (key === 't') { focusNext.current = true; k.goToday(); }
       else if (key === 'j' || key === 'n') k.shift(1);
@@ -389,16 +413,12 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
   const [y, m] = ym;
   const weekStart = narrow ? cursor : addDays(cursor, -weekday(fromKey(cursor)));
   const weekDays = Array.from({ length: narrow ? 3 : 7 }, (_, i) => addDays(weekStart, i));
-  const yearsStart = y - (((y % 12) + 12) % 12); // 12 years a page: 2016–2027, 2028–2039…
   const title = {
     month: () => monthTitle(y, m),
     week: () => rangeTitle(weekDays[0], weekDays[weekDays.length - 1]),
     year: () => String(y),
-    years: () => `${yearsStart} – ${yearsStart + 11}`,
   }[view]();
-  // Clicking the title zooms out: month or week → the year's months → a page of years
-  const zoomOut = { month: 'year', week: 'year', year: 'years' }[view];
-  const unit = { month: 'month', week: 'week', year: 'year', years: '12 years' }[view];
+  const unit = view; // what ‹ › move by
   const panelEntry = panel && (() => {
     const l = lists.find((x) => x.id === panel.listId);
     const t = (byList[panel.listId] || []).find((x) => x.id === panel.taskId);
@@ -454,7 +474,7 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
             onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }} />
           {q ? (
             <>
-              <span className="cal-search-n" aria-live="polite">{entries.length} found</span>
+              <span className="cal-search-n" aria-live="polite">{entries.length}<span className="cal-word"> found</span></span>
               <button type="button" className="cal-search-x" onClick={() => { setQuery(''); searchRef.current?.focus(); }}
                 aria-label="Clear search" title="Clear (Esc)">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -469,7 +489,7 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
           onClick={() => setToolsOpen((o) => !o)} aria-expanded={toolsOpen}
           aria-label={toolsOpen ? 'Hide filter, sort and no date' : 'Show filter, sort and no date'} title="Filter, sort, no date">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-          {undated.length > 0 && !toolsOpen && <span className="cal-count">{undated.length}</span>}
+          {undated.length > 0 && <span className="cal-count">{undated.length}</span>}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={toolsOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} /></svg>
         </button>
         <FilterMenu lists={lists} hidden={hidden} setHidden={setHidden} />
@@ -481,38 +501,43 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
         </button>
         {canAdd && (
           <button className="btn primary cal-new" type="button" onClick={() => openDay(cursor, { due: cursor })}
-            title="New task (C)">+ New task</button>
+            aria-label="New task" title="New task (C)">+ New<span className="cal-word"> task</span></button>
         )}
       </div>
 
       {/* Header bar: Today ‹ › title · [Month | Week] */}
       <div className="cal-hbar">
-        <div className="cal-hbar-l">
+        <div className="cal-hbar-l" ref={jumpBox}>
           <button className="btn cal-today" type="button" onClick={goToday} title="Today (T)">Today</button>
           <button className="btn sq" type="button" onClick={() => shift(-1)} title="Previous (K)"
             aria-label={`Previous ${unit}`}>‹</button>
           <button className="btn sq" type="button" onClick={() => shift(1)} title="Next (J)"
             aria-label={`Next ${unit}`}>›</button>
           <h2 aria-live="polite">
-            {zoomOut ? (
-              <button type="button" className="cal-title" onClick={() => setView(zoomOut)}
-                title={zoomOut === 'year' ? 'See every month of the year' : 'Pick another year'}>
-                {title}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-              </button>
-            ) : title}
+            <button type="button" className="cal-title" onClick={() => setJump((o) => !o)}
+              aria-expanded={jump} aria-haspopup="dialog" title="Jump to a date">
+              {title}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
           </h2>
+          {jump && (
+            <JumpPicker view={view} at={ym} today={today} cursor={cursor} byDay={byDay} holidays={holidays.byDay}
+              onYear={(yr) => { setYm([yr, ym[1]]); setJump(false); }}
+              onMonth={(yr, mo) => { pickMonth(mo, yr); setJump(false); }}
+              onDay={(key) => { setCursor(key); setYm(monthOf(key)); setJump(false); }}
+              onClose={() => { setJump(false); jumpBox.current?.querySelector('.cal-title')?.focus(); }} />
+          )}
         </div>
         <div className="seg" role="tablist" aria-label="Calendar view">
           {[['month', 'Month', 'M'], ['week', 'Week', 'W'], ['year', 'Year', 'Y']].map(([k, label, key]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k || (k === 'year' && view === 'years')}
-              className={view === k || (k === 'year' && view === 'years') ? 'on' : ''}
-              title={`${label} (${key})`} onClick={() => { setView(k); setYm(monthOf(cursor)); }}>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={view === k}
+              className={view === k ? 'on' : ''}
+              title={`${label} (${key})`} onClick={() => changeView(k)}>{label}</button>
           ))}
         </div>
       </div>
 
-      <div className="page-body">
+      <div className="page-body" {...swipeProps}>
       {view === 'month' ? (
         <div className="cal-split">
         <section className="cal-month" aria-label={title}>
@@ -553,11 +578,9 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
         <WeekView days={weekDays} today={today} byDay={byDay} holidays={holidays.byDay} preview={preview} dropDay={dropDay} quick={quick}
           grid={grid} onKey={onGridKey} cellProps={cellProps} dayChips={dayChips}
           dragProps={dragProps} resizeDown={resizeDown} createDown={createDown} canAdd={canAdd} />
-      ) : view === 'year' ? (
+      ) : (
         <YearView year={y} today={today} cursor={cursor} byDay={byDay} holidays={holidays} country={country}
           setCountry={setCountry} onPickMonth={pickMonth} onPickDay={pickDay} />
-      ) : (
-        <YearsView start={yearsStart} current={fromKey(today).getFullYear()} selected={y} byDay={byDay} onPick={pickYear} />
       )}
 
       </div>
@@ -853,7 +876,8 @@ function YearView({ year, today, cursor, byDay, holidays, country, setCountry, o
   );
 }
 
-function MiniMonth({ year, month, today, cursor, byDay, holidays, onPickMonth, onPickDay }) {
+// head: its name on top, to open it (the picker has its own heading)
+function MiniMonth({ year, month, today, cursor, byDay, holidays, onPickMonth, onPickDay, head = true }) {
   const days = monthDays(year, month);
   const name = new Date(year, month, 1).toLocaleDateString('en-GB', { month: 'long' });
   const inMonth = days.filter((d) => d.getMonth() === month).map(toKey);
@@ -862,10 +886,12 @@ function MiniMonth({ year, month, today, cursor, byDay, holidays, onPickMonth, o
 
   return (
     <div className={isNow ? 'mm now' : 'mm'}>
-      <button type="button" className="mm-h" onClick={() => onPickMonth(month)} aria-label={`Open ${name} ${year}`}>
-        <b>{name}</b>
-        {open > 0 && <span className="mm-c">{open} open</span>}
-      </button>
+      {head && (
+        <button type="button" className="mm-h" onClick={() => onPickMonth(month)} aria-label={`Open ${name} ${year}`}>
+          <b>{name}</b>
+          {open > 0 && <span className="mm-c">{open} open</span>}
+        </button>
+      )}
       <div className="mm-heads" aria-hidden="true">{HEADS.map((h) => <span key={h}>{h[0]}</span>)}</div>
       <div className="mm-days">
         {days.map((d) => {
@@ -888,62 +914,79 @@ function MiniMonth({ year, month, today, cursor, byDay, holidays, onPickMonth, o
   );
 }
 
-// A page of 12 years: pick one to see its months. Above it, jump straight to any year:
-// type it in, or pick one of the years that have tasks
+// Under the title, like Google Calendar's: scroll to a year, tap a month, tap a day. It opens on what the view
+// shows (Year: the years · Month: the months · Week: the days) and closes once that's picked; its heading goes
+// one step wider. A dot marks the years and months that have tasks.
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2200;
-function YearsView({ start, current, selected, byDay, onPick }) {
-  const counts = new Map();
-  for (const [key, items] of byDay) {
-    const yr = Number(key.slice(0, 4));
-    if (items.length) counts.set(yr, (counts.get(yr) || 0) + items.length);
-  }
-  const withTasks = [...counts.keys()].sort((p, q) => p - q);
-  const [typed, setTyped] = useState('');
-  const n = Number(typed);
-  const valid = /^\d{4}$/.test(typed) && n >= MIN_YEAR && n <= MAX_YEAR;
-  const go = (e) => {
-    e.preventDefault();
-    if (!valid) return;
-    setTyped('');
-    onPick(n);
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3));
+function JumpPicker({ view, at, today, cursor, byDay, holidays, onYear, onMonth, onDay, onClose }) {
+  const [stage, setStage] = useState({ year: 'years', month: 'months', week: 'days' }[view]);
+  const [[yr, mo], setAt] = useState(at);
+  const body = useRef(null);
+  const [nowY, nowM] = monthOf(today);
+  const busy = new Set(); // '2026' and '2026-11': where the tasks are
+  for (const [key, items] of byDay) if (items.length) { busy.add(key.slice(0, 4)); busy.add(key.slice(0, 7)); }
+
+  // each step opens on the one you're at: the years scrolled to it, and the keyboard on it
+  useLayoutEffect(() => {
+    const el = body.current?.querySelector('.on, .mm-d.sel') || body.current?.querySelector('button:not(:disabled)');
+    if (stage === 'years' && el) body.current.scrollTop = el.offsetTop - (body.current.clientHeight - el.offsetHeight) / 2;
+    el?.focus({ preventScroll: true });
+  }, [stage]);
+
+  const step = (dir) => {
+    const d = new Date(yr, mo + (stage === 'days' ? dir : dir * 12), 1);
+    setAt([d.getFullYear(), d.getMonth()]);
   };
+  const arrows = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+    const cols = { years: 3, months: 3, days: 7 }[stage];
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
+    if (!by || !body.current?.contains(e.target)) return;
+    e.preventDefault();
+    const all = [...body.current.querySelectorAll('button')];
+    all[all.indexOf(e.target) + by]?.focus();
+  };
+
   return (
-    <>
-      <div className="yrs-jump">
-        <form className="yrs-go" onSubmit={go}>
-          <label htmlFor="yrs-go-in">Go to year</label>
-          <input id="yrs-go-in" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="off"
-            placeholder={String(current)} value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, '').slice(0, 4))}
-            aria-invalid={typed.length === 4 && !valid} />
-          <button type="submit" className="btn" disabled={!valid}>Go</button>
-          {typed.length === 4 && !valid && <span className="yrs-go-err" role="alert">Pick a year from {MIN_YEAR} to {MAX_YEAR}</span>}
-        </form>
-        {withTasks.length > 0 && (
-          <nav className="yrs-has" aria-label="Years with tasks">
-            <span>Years with tasks</span>
-            <div className="yrs-has-list">
-              {withTasks.map((yr) => (
-                <button key={yr} type="button" className={['yrs-chip', yr === current && 'now', yr >= start && yr <= start + 11 && 'here'].filter(Boolean).join(' ')}
-                  onClick={() => onPick(yr)} title={`${counts.get(yr)} task${counts.get(yr) > 1 ? 's' : ''}`}>{yr}</button>
-              ))}
-            </div>
-          </nav>
+    <div className="jump" role="dialog" aria-label="Jump to a date" onKeyDown={arrows}>
+      <div className="jump-h">
+        {stage === 'years' ? <b>Pick a year</b> : (
+          <>
+            <button type="button" className="jump-up" onClick={() => setStage(stage === 'days' ? 'months' : 'years')}
+              aria-label={stage === 'days' ? `${monthTitle(yr, mo)}, pick another month` : `${yr}, pick another year`}>
+              {stage === 'days' ? monthTitle(yr, mo) : yr}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <button type="button" className="jump-s" onClick={() => step(-1)} aria-label={stage === 'days' ? 'Previous month' : 'Previous year'}>‹</button>
+            <button type="button" className="jump-s" onClick={() => step(1)} aria-label={stage === 'days' ? 'Next month' : 'Next year'}>›</button>
+          </>
         )}
       </div>
-      <section className="yrs" aria-label={`Years ${start} to ${start + 11}`}>
-        {Array.from({ length: 12 }, (_, i) => start + i).map((yr) => {
-          const c = counts.get(yr) || 0;
+      <div className={`jump-b ${stage}`} ref={body}>
+        {stage === 'years' && Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i).map((n) => (
+          <button key={n} type="button" className={['jump-i', n === nowY && 'now', n === yr && 'on'].filter(Boolean).join(' ')}
+            aria-current={n === nowY ? 'date' : undefined} aria-label={busy.has(String(n)) ? `${n}, has tasks` : undefined}
+            onClick={() => { if (view === 'year') onYear(n); else { setAt([n, mo]); setStage('months'); } }}>
+            {n}{busy.has(String(n)) && <i aria-hidden="true" />}
+          </button>
+        ))}
+        {stage === 'months' && MONTHS.map((name, i) => {
+          const has = busy.has(`${yr}-${String(i + 1).padStart(2, '0')}`);
           return (
-            <button key={yr} type="button" className={['yrs-y', yr === current && 'now', yr === selected && 'sel'].filter(Boolean).join(' ')}
-              onClick={() => onPick(yr)} aria-current={yr === current ? 'date' : undefined}>
-              <b>{yr}</b>
-              <span>{c ? `${c} task${c > 1 ? 's' : ''}` : yr === current ? 'This year' : ''}</span>
+            <button key={name} type="button" aria-label={`${monthTitle(yr, i)}${has ? ', has tasks' : ''}`}
+              className={['jump-i', yr === nowY && i === nowM && 'now', yr === at[0] && i === at[1] && 'on'].filter(Boolean).join(' ')}
+              onClick={() => { if (view === 'week') { setAt([yr, i]); setStage('days'); } else onMonth(yr, i); }}>
+              {name}{has && <i aria-hidden="true" />}
             </button>
           );
         })}
-      </section>
-    </>
+        {stage === 'days' && (
+          <MiniMonth head={false} year={yr} month={mo} today={today} cursor={cursor} byDay={byDay} holidays={holidays} onPickDay={onDay} />
+        )}
+      </div>
+    </div>
   );
 }
 
