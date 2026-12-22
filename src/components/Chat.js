@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Sheet from './Sheet';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import {
@@ -207,6 +208,7 @@ function DotsMenu({ items, label }) {
     <span className="wa-menu" ref={box}>
       <button type="button" className="wa-ic" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}><Svg name="dots" /></button>
       {open && (
+        <Sheet onClose={() => setOpen(false)}>
         <span className="wa-menu-pop" role="menu">
           {items.filter(Boolean).map((it) => (it.heading ? (
             <span key={`h-${it.heading}`} className={['wa-menu-h', it.className].filter(Boolean).join(' ')} role="presentation">{it.heading}</span>
@@ -219,6 +221,7 @@ function DotsMenu({ items, label }) {
             <button key={it.label} type="button" role="menuitem" className={it.className} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>
           )))}
         </span>
+        </Sheet>
       )}
     </span>
   );
@@ -1318,6 +1321,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
       </div>
 
       {menuMsg && (
+        <Sheet onClose={() => setMenu(null)} label="message menu">
         <div className="msg-menu" role="menu" style={{ left: Math.min(menu.x, window.innerWidth - 200), top: Math.min(menu.y, window.innerHeight - 220) }}>
           {!menuMsg.deleted && <button type="button" role="menuitem" onClick={() => startReply(menuMsg)}>Reply</button>}
           {!menuMsg.deleted && menuMsg.sticker && (
@@ -1338,6 +1342,7 @@ function Conversation({ api, calls, user, person, name, showBack, back, jumpTo, 
             <button type="button" role="menuitem" className="danger" onClick={() => setConfirmDel(menuMsg.id)}>Delete for everyone</button>
           ))}
         </div>
+        </Sheet>
       )}
 
       <form className="chat-compose" onSubmit={submit}>

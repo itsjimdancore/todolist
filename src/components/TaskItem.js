@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Sheet from './Sheet';
 import { shownName, timeAgo } from '@/lib/people';
 import { isRanged } from '@/lib/dates';
 import { currentWhen } from '@/lib/rounds';
@@ -130,6 +131,7 @@ function TaskMenu({ task, onEdit, onOpen, onLink, onArchive, onDelete, onGroup, 
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
       </button>
       {open && (
+        <Sheet onClose={() => setOpen(false)}>
         <div className="menu-p" role="menu">
           {item('🔍 Open details', onOpen)}
           {!task.archived && item('✎ Edit task', onEdit)}
@@ -141,6 +143,7 @@ function TaskMenu({ task, onEdit, onOpen, onLink, onArchive, onDelete, onGroup, 
             ? item('🗑 Confirm delete', onDelete, 'danger')
             : <button type="button" role="menuitem" className="menu-i danger" onClick={() => setConfirm(true)}>🗑 Delete</button>}
         </div>
+        </Sheet>
       )}
     </div>
   );

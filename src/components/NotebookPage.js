@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Sheet from './Sheet';
 import { MAIN_BOOK, deleteNote, logNote, newNoteId } from '@/lib/data';
 import { friendlyError } from '@/lib/firebase';
 import { useToast } from './Toast';
@@ -356,6 +357,7 @@ export default function NotebookPage({ start, notes, books, chatId, user, name, 
         <div className="npg-pop-at" ref={pop ? popRef : null}>
           <button type="button" className="npg-txt" aria-expanded={pop === 'share'} onClick={() => setPop((p) => (p === 'share' ? null : 'share'))}>Share</button>
           {pop === 'share' && (
+            <Sheet onClose={() => setPop(null)} label="sharing">
             <div className="npg-pop" role="dialog" aria-label="Share">
               <p className="npg-pop-t">Shared with {name}</p>
               <p className="npg-pop-s">Every page in your notebooks is shared with {name}. You both see it, and what each of you did.</p>
@@ -368,17 +370,20 @@ export default function NotebookPage({ start, notes, books, chatId, user, name, 
                 <button type="button" className="npg-pop-btn primary" onClick={makeTask} disabled={busy}>Make it a shared task</button>
               )}
             </div>
+            </Sheet>
           )}
         </div>
         <div className="npg-pop-at" ref={pop === 'more' ? popRef : null}>
           <button type="button" className="npg-ic" aria-label="More" aria-expanded={pop === 'more'}
             onClick={() => { setTearing(false); setPop((p) => (p === 'more' ? null : 'more')); }}><Ic name="more" size={18} /></button>
           {pop === 'more' && (
+            <Sheet onClose={() => setPop(null)}>
             <div className="npg-pop npg-menu" role="menu">
               {icon != null && <button type="button" role="menuitem" onClick={() => { change({ icon: null }); setPop(null); }}>Remove icon</button>}
               {cover != null && <button type="button" role="menuitem" onClick={() => { change({ cover: null }); setPop(null); }}>Remove cover</button>}
               <button type="button" role="menuitem" className="danger" onClick={tearOut}>{tearing ? 'Tear it out for both of you?' : 'Tear out this page'}</button>
             </div>
+            </Sheet>
           )}
         </div>
         {(modal || peek) && <button type="button" className="npg-ic" onClick={leave} aria-label="Close (it's saved)"><Ic name="close" size={18} /></button>}

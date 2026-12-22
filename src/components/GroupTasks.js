@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import SheetGrab from './SheetGrab';
+import { PHONE } from './Sheet';
 
 const NEW = '__new__';
 
@@ -32,6 +34,7 @@ export default function GroupTasks({ task, list, lists, onGroup, onUngroup = nul
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="group-title" onSubmit={submit}>
+        <SheetGrab onClose={onClose} media={PHONE} label="window" />
         <div className="m-h">
           <h2 id="group-title">Group “{task.text}”</h2>
           <button className="ic" type="button" onClick={onClose} aria-label="Close">✕</button>

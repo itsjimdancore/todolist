@@ -29,4 +29,4 @@ export default function Select({ value, onChange, options, label, id, className 
 
 // True when an event comes from an open drop-down (its options live in a portal outside the page's popovers),
 // so click-away and Escape handlers can leave the popover open
-export const inDropdown = (el) => !!el?.closest?.('.sel-opts, [role="listbox"]');
+export const inDropdown = (el) => !!el?.closest?.('.sel-opts, [role="listbox"], .due-pop, .due-scrim');

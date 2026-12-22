@@ -20,6 +20,7 @@ import Select, { inDropdown } from './Select';
 import TaskDetails, { TimeFields } from './TaskDetails';
 import { useToast } from './Toast';
 import SheetGrab from './SheetGrab';
+import Sheet, { PHONE, Scrim } from './Sheet';
 
 const HEADS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MAX_CHIPS = 3;
@@ -1066,6 +1067,8 @@ function QuickCreate({ quick, lists, user, onClose, onMore }) {
   }
 
   return (
+    <>
+    <Scrim className="cal-scrim" onClose={onClose} />
     <form className="qc" ref={box} role="dialog" aria-label={`New task on ${longDay(quick.day)}`} style={{ left, top, width: W }} onSubmit={save}>
       <SheetGrab onClose={onClose} media="(max-width: 860px)" label="new task" />
       <div className="qc-h">
@@ -1093,6 +1096,7 @@ function QuickCreate({ quick, lists, user, onClose, onMore }) {
         <button type="submit" className="btn primary" disabled={busy}>{busy ? <><Spinner aria-hidden="true" />Saving…</> : 'Save'}</button>
       </div>
     </form>
+    </>
   );
 }
 
@@ -1134,7 +1138,8 @@ function useClickAway(ref, active, onAway) {
   useEffect(() => {
     if (!active) return;
     // a drop-down's options sit outside the popover; picking one, or Escape to close it, keeps the popover open
-    const down = (e) => ref.current && !ref.current.contains(e.target) && !inDropdown(e.target) && cb.current();
+    const down = (e) => ref.current && !ref.current.contains(e.target) && !inDropdown(e.target)
+      && !e.target.closest?.('.cal-scrim') && cb.current(); // the scrim closes it on its click, so that doesn't land behind
     const key = (e) => e.key === 'Escape' && !inDropdown(e.target) && cb.current();
     document.addEventListener('mousedown', down);
     document.addEventListener('keydown', key);
@@ -1153,6 +1158,7 @@ function DayPopover({ day, rect, items, actions, onAdd, onClose }) {
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(rect.top, window.innerHeight - 420));
   return (
+    <Sheet onClose={onClose} label="day" media="(max-width: 860px)">
     <div className="cal-pop" ref={box} role="dialog" aria-label={longDay(day)} style={{ left, top, width: W }}>
       <div className="cal-pop-h">
         <b>{longDay(day)}</b>
@@ -1165,6 +1171,7 @@ function DayPopover({ day, rect, items, actions, onAdd, onClose }) {
       )}
       {onAdd && <button type="button" className="btn block" onClick={onAdd}>+ New task on this day</button>}
     </div>
+    </Sheet>
   );
 }
 
@@ -1210,6 +1217,8 @@ function TaskPanel({ entry, actions, onClose }) {
     remove: () => { onClose(); actions.remove(entry); },
   };
   return (
+    <>
+    <Scrim className="cal-scrim" onClose={onClose} />
     <aside className="cal-panel" ref={box} role="dialog" aria-label={t.text}>
       <SheetGrab onClose={onClose} media="(max-width: 860px)" label="task" />
       <TaskDetails task={t} list={l} write={canWrite(l.role)} on={on} onClose={onClose}
@@ -1217,6 +1226,7 @@ function TaskPanel({ entry, actions, onClose }) {
           : isUnplaced(l) ? <p className="cal-hint">Not in a list yet. Put it in one from Unplaced on My List.</p>
           : <button type="button" className="btn block" onClick={() => actions.openList(l)}>Open “{l.title}”</button>} />
     </aside>
+    </>
   );
 }
 
@@ -1328,6 +1338,7 @@ function AddTaskDialog({ lists, byList, init, user, onClose }) {
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="modal small-modal cal-add" role="dialog" aria-modal="true" aria-labelledby="add-task-title" onSubmit={submit}>
+        <SheetGrab onClose={onClose} media={PHONE} label="window" />
         <div className="m-h">
           <div>
             <h2 id="add-task-title">Add to calendar</h2>

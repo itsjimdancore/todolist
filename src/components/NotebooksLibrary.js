@@ -4,6 +4,7 @@ import { BOOK_COLORS, createNotebook, deleteNote, hideFromRecents, logNote, move
 import { friendlyError } from '@/lib/firebase';
 import { toDate } from '@/lib/people';
 import BackLink from './BackLink';
+import Sheet, { PHONE, useMedia } from './Sheet';
 import { ICON_COLORS } from './NotebookPage';
 import { useToast } from './Toast';
 
@@ -139,8 +140,9 @@ function usePlace(ref, at, deps) {
 }
 function useOutside(ref, onClose) {
   useEffect(() => {
-    const down = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
-    const away = () => onClose();
+    const sheet = window.matchMedia(PHONE).matches; // its scrim closes it, and the keyboard opening (a resize) mustn't
+    const down = (e) => { if (!sheet && ref.current && !ref.current.contains(e.target)) onClose(); };
+    const away = () => !sheet && onClose();
     document.addEventListener('pointerdown', down, true);
     window.addEventListener('resize', away);
     return () => { document.removeEventListener('pointerdown', down, true); window.removeEventListener('resize', away); };
@@ -153,11 +155,13 @@ export function Pop({ at, onClose, className = '', label, children }) {
   const pos = usePlace(ref, at, [at]);
   useOutside(ref, onClose);
   return (
+    <Sheet onClose={onClose} label={label.toLowerCase()}>
     <div ref={ref} className={`nbl-pop ${className}`} role="dialog" aria-label={label}
       style={pos ? { left: pos.left, top: pos.top } : { opacity: 0, left: 0, top: 0 }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       {children}
     </div>
+    </Sheet>
   );
 }
 
@@ -211,6 +215,7 @@ function ActionMenu({ at, rows, allFav, canPeek, onRun, onClose, me, myName }) {
     })
     .sort((x, y) => x.rank - y.rank || x.i - y.i)
     .map((x) => x.a);
+  const phone = useMedia(PHONE); // no keyboard over the actions until Search is tapped
   const pos = usePlace(ref, at, [at, items.length]);
   useOutside(ref, onClose);
   useEffect(() => { setActive(0); }, [q]);
@@ -222,9 +227,10 @@ function ActionMenu({ at, rows, allFav, canPeek, onRun, onClose, me, myName }) {
     else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); onClose(true); }
   };
   return (
+    <Sheet onClose={onClose}>
     <div ref={ref} className="nbl-menu" role="menu" aria-label={single ? `Actions for ${r.name}` : `Actions for ${rows.length} pages`}
       style={pos ? { left: pos.left, top: pos.top } : { opacity: 0, left: 0, top: 0 }} onKeyDown={key}>
-      <input className="nbl-menu-q" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search actions…"
+      <input className="nbl-menu-q" autoFocus={!phone} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search actions…"
         aria-label="Search actions" aria-activedescendant={items[active] ? `nbl-act-${items[active].k}` : undefined} />
       <div className="nbl-menu-l">Page</div>
       {items.length ? items.map((a, i) => (
@@ -252,6 +258,7 @@ function ActionMenu({ at, rows, allFav, canPeek, onRun, onClose, me, myName }) {
         ) : <div>{plural(rows.length, 'page')}</div>}
       </div>
     </div>
+    </Sheet>
   );
 }
 

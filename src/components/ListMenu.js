@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Sheet from './Sheet';
 
 // The ⋮ menu on a list. Only the owner can rename, archive or delete; members can leave (a partner has nothing to leave).
 export default function ListMenu({ list, favorite, actions }) {
@@ -33,6 +34,7 @@ export default function ListMenu({ list, favorite, actions }) {
         ⋮
       </button>
       {open && (
+        <Sheet onClose={() => setOpen(false)}>
         <div className="menu-p" role="menu">
           {isOwner && item(list.kind === 'letter' ? '✎ Edit title' : '✎ Edit name', actions.rename)}
           {item(favorite ? '★ Remove from favourites' : '☆ Add to favourites', actions.favorite)}
@@ -43,6 +45,7 @@ export default function ListMenu({ list, favorite, actions }) {
             // my partner's: nothing to leave (it's theirs, shared with me because we're partners)
             : list.role !== 'partner' && item(list.kind === 'letter' ? '⎋ Leave letter' : '⎋ Leave list', actions.leave, 'danger')}
         </div>
+        </Sheet>
       )}
     </div>
   );

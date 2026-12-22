@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import SheetGrab from './SheetGrab';
+import Sheet, { PHONE } from './Sheet';
 import { emailOf, markCalendarSeen, shareCalendar, unshareCalendar } from '@/lib/data';
 import { friendlyError } from '@/lib/firebase';
 import { EMAIL_RE } from '@/lib/permissions';
@@ -45,6 +47,7 @@ export function ShareCalendarButton({ user, shares, contacts, onOpen }) {
             </svg>
           </button>
           {menu && (
+            <Sheet onClose={() => setMenu(false)} label="sharing">
             <div className="cal-share-pop" role="dialog" aria-label="Who can see your calendar">
               <span className="cal-shared-ic"><PeopleIcon /></span>
               <p>
@@ -53,6 +56,7 @@ export function ShareCalendarButton({ user, shares, contacts, onOpen }) {
               </p>
               <button type="button" className="btn small primary" onClick={() => { setMenu(false); onOpen(); }}>Manage</button>
             </div>
+            </Sheet>
           )}
         </div>
       )}
@@ -159,6 +163,7 @@ export function ShareCalendarDialog({ user, shares, contacts, onClose }) {
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal small-modal cshare" role="dialog" aria-modal="true" aria-labelledby="cshare-title">
+        <SheetGrab onClose={onClose} media={PHONE} label="window" />
         <div className="m-h">
           <div>
             <h2 id="cshare-title">Share your calendar</h2>

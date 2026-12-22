@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import SheetGrab from './SheetGrab';
+import { PHONE } from './Sheet';
 import { roleLabel } from '@/lib/permissions';
 import { Avatar, displayName } from '@/lib/people';
 
@@ -16,6 +18,7 @@ export default function ListDialog({ dialog, contacts, onCreate, onRename, onDel
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+        <SheetGrab onClose={onClose} media={PHONE} label="window" />
         {kind === 'create' && <Create onCreate={onCreate} onClose={onClose} letter={letter} />}
         {kind === 'rename' && <Rename list={list} letter={letter} onSave={(t) => { onRename(list, t); onClose(); }} onClose={onClose} />}
         {kind === 'members' && <Members list={list} contacts={contacts} onClose={onClose} />}

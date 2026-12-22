@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import SheetGrab from './SheetGrab';
+import { PHONE } from './Sheet';
 import { friendlyError } from '@/lib/firebase';
 import { emailOf, nameOf } from '@/lib/data';
 import { EMAIL_RE } from '@/lib/permissions';
@@ -59,6 +61,7 @@ export function PartnerPrompt({ user, api }) {
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && later()}>
       <div className="modal small-modal partner-prompt" role="dialog" aria-modal="true" aria-labelledby="pp-title">
+        <SheetGrab onClose={later} media={PHONE} label="window" />
         <div className="m-h">
           <h2 id="pp-title">{who} added you as their partner</h2>
           <button className="ic" type="button" onClick={later} aria-label="Not now">✕</button>

@@ -6098,3 +6098,48 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
 .qc:has(> .sheet-grab) { padding-top: 20px; }
 .modal.ds:has(> .sheet-grab) > .m-h { padding-top: 24px; }
 .modal.qa-sheet:has(> .sheet-grab) { padding-top: 18px; }
+
+/* ---------- Menus, small popups and dialogs on phones: sheets up from the bottom ----------
+   Sheet.js draws a menu (a list's or task's ⋮, the chat's, a notebook page's) or a small popup into <body>, on a
+   dimmed page. What's inside keeps its own look, minus its box: the sheet is the box, and its rows are thumb-sized. */
+.sheet-scrim { position: fixed; inset: 0; z-index: 96; background: rgb(5 10 9 / .55); }
+.sheet-p { position: fixed; z-index: 97; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: 85dvh; overflow: hidden;
+  padding: 24px 8px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 20px 20px 0 0;
+  background: var(--surface); color: var(--fg); box-shadow: 0 -12px 40px rgb(0 0 0 / .45);
+  --npg-text: var(--fg); --npg-muted: var(--muted); --npg-line: var(--line); --npg-hover: var(--sunk); --npg-accent: var(--accent); }
+.sheet-p > :not(.sheet-grab) { position: static !important; display: flex; flex-direction: column; flex: 0 1 auto; width: auto !important; min-width: 0; min-height: 0;
+  max-height: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: none; border-radius: 0; background: none; box-shadow: none;
+  animation: none; }
+.sheet-p > * > * { flex-shrink: 0; }
+.sheet-p :is([role="menuitem"], [role="menuitemradio"], .nbl-pop-i) { display: flex; align-items: center; width: 100%; height: auto; min-height: 48px; margin: 0;
+  padding: 8px 16px; border: none; border-radius: 12px; font-size: 16px; text-align: left; white-space: normal; }
+.sheet-p :is([role="menuitem"], [role="menuitemradio"]):is(:hover, :active) { background: var(--sunk); }
+.sheet-p .wa-menu-pop button { color: var(--fg); }
+.sheet-p .danger { color: var(--danger); }
+.sheet-p kbd { display: none; }
+.sheet-p .nbl-menu-q { height: 44px; padding: 0 12px; border-radius: 12px; font-size: 16px; } /* 16px stops iPhones zooming in on focus */
+.sheet-p > :is(.cal-pop, .cal-share-pop, .npg-pop:not(.npg-menu)) { padding: 0 8px; }
+.sheet-p > .cal-share-pop .btn, .sheet-p .npg-pop-btn { align-self: stretch; width: 100%; height: 48px; font-size: 15px; }
+.cal-scrim { display: none; }
+/* a page's side margins are for its header, not for what floats over the page: sheets go edge to edge */
+.main > :is(.board-wrap, .cal-wrap, .ntp, .list-wrap) > :is(.scrim, .cal-scrim, .cal-panel, .cal-pop, .cal-ghost, .qc) { margin-left: 0; margin-right: 0; }
+
+@media (max-width: 860px) {
+  .scrim.ds-scrim { z-index: 42; background: rgb(5 10 9 / .55); } /* over the top bar, under a task opened from it */
+  .cal-scrim { display: block; position: fixed; inset: 0; z-index: 44; background: rgb(5 10 9 / .55); }
+  .cal-panel, .qc { border-width: 1px 0 0; border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / .45); }
+}
+/* the small dialogs (new list, rename, delete, group, share your calendar, add to calendar) */
+@media (max-width: 640px) {
+  .scrim:has(> .small-modal) { place-items: end stretch; padding: 0; z-index: 45; background: rgb(5 10 9 / .55); } /* over the top bar, dimmed too */
+  .modal.small-modal { width: 100%; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom); border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
+  .small-modal .m-h { padding-top: 26px; }
+  .small-modal .m-f .btn { flex: 1; height: 48px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-p { animation: sheet-up .24s cubic-bezier(.2, .8, .2, 1); }
+  .sheet-scrim, .cal-scrim { animation: due-fade .18s ease-out; }
+  @media (max-width: 860px) { .cal-panel, .qc { animation: sheet-up .24s cubic-bezier(.2, .8, .2, 1); } }
+  @media (max-width: 640px) { .modal.small-modal { animation: sheet-up .24s cubic-bezier(.2, .8, .2, 1); } }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } }
