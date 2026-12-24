@@ -10,13 +10,12 @@ import { Landscape } from './SnowyNight';
 import './christmas.css';
 import './page.css';
 
-let beenIn = false; // the night plays once each time the app is opened; after that the page starts in the room
-
 // The Christmas page. Until Christmas: the countdown over our house, on one screen. The moment it reaches
-// zero (and until 6 January) the page is the thing itself: the snowy night, the sitting room, and their card if there's one.
+// zero (and until 6 January) the page is the thing itself: the snowy night, the sitting room, and their card if there's one. It
+// plays every time the page is opened (Skip goes straight to the room).
 // api: useChristmas() · name: what I call my partner · canMusic: nothing else is playing · onShow({ card, demo }): plays it
-// full screen · onOpened(card) · onWrite: to the page where my card is written (ChristmasCard)
-export default function ChristmasPage({ user, api, name, canMusic = true, onShow, onOpened, onWrite }) {
+// full screen · covered: something is playing full screen over the page · onOpened(card) · onWrite: to the page where my card is written (ChristmasCard)
+export default function ChristmasPage({ user, api, name, canMusic = true, covered = false, onShow, onOpened, onWrite }) {
   const { mine, theirs } = api;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -28,10 +27,10 @@ export default function ChristmasPage({ user, api, name, canMusic = true, onShow
   if (isChristmas(today)) {
     return (
       <section className="xm-show page" aria-label="Merry Christmas">
-        <Scenes card={theirs || { toName: me }} letters={[initial(name), initial(me)]} start={beenIn ? 'room' : 'night'} music={canMusic}
-          onRoom={() => { beenIn = true; }} onOpened={() => onOpened(theirs)}>
+        {!covered && <Scenes card={theirs || { toName: me }} letters={[initial(name), initial(me)]} music={canMusic}
+          onOpened={() => onOpened(theirs)}>
           {mine === null && <button type="button" className="xm-btn" onClick={onWrite}>{name ? `Write ${name}'s card` : 'Write a card'}</button>}
-        </Scenes>
+        </Scenes>}
       </section>
     );
   }

@@ -119,7 +119,7 @@ export function sendBack(since) {
   const me = fb().auth.currentUser;
   if (!me) return;
   me.getIdToken()
-    .then((t) => { leaveToken = t; return fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ state: 'back', since: since ? since.getTime() : 0, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }); })
+    .then((t) => { leaveToken = t; return fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify({ state: 'back', since: since ? since.getTime() : 0, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, version: process.env.NEXT_PUBLIC_BUILD_ID }) }); })
     .catch(() => {});
 }
 export function sendLeft() {

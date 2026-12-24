@@ -3,7 +3,7 @@
 //    closed, as a keepalive request the browser finishes even after the page is gone. A Firestore write from the
 //    page itself often never leaves a phone that's freezing the app, which left people "online", or last active
 //    minutes too early. Marks the caller's own card offline, last active now (the server's time).
-//  · "I'm back" ({ state: 'back', since, tz }): the app was opened, or came back on screen. After 30 minutes or more
+//  · "I'm back" ({ state: 'back', since, tz, version }): the app was opened, or came back on screen. After 30 minutes or more
 //    away, my partner is told: "Sam is back" in their bell (an activity doc) and on their devices, unless they've
 //    turned "My partner is back" off. since: when the app last saw me (the card can already say I'm here by now,
 //    since the app saves that too).
@@ -37,8 +37,12 @@ export async function POST(req) {
   }
 
   // where I am: due reminders arrive in my morning (/api/due-check; dueState/* is server-only)
+  // version: the version of the app they have open, so they aren't told about an update they already have
   const tz = validZone(body.tz);
-  if (tz) await a.db.collection('dueState').doc(me.uid).set({ tz }, { merge: true }).catch(() => {});
+  const version = /^[\w-]{1,64}$/.test(body.version || '') ? String(body.version) : null;
+  if (tz || version) {
+    await a.db.collection('dueState').doc(me.uid).set({ ...(tz ? { tz } : {}), ...(version ? { version } : {}) }, { merge: true }).catch(() => {});
+  }
 
   // how long was I away? The card, if it still says I'd left (or its "online" is stale); else what the app saw
   const now = Date.now();

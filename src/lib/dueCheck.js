@@ -5,6 +5,7 @@ import { FALLBACK_ZONE, clockIn, datedItems, morningCopy, pickDue, soonCopy, val
 import { sendTo } from './pushSend';
 
 const MAX_TIMED = 100; // remembered start-time reminders, per person
+const LIVE = process.env.NEXT_PUBLIC_BUILD_ID; // this version of the app (next.config.mjs)
 const PARTS = 5; // people looked after at the same time
 
 // The app's address, for the notification's link: a scheduled run isn't a visit, so it has none of its own
@@ -39,7 +40,7 @@ async function cardsWaiting(a, now) {
 
 // a: admin() · now: the time to check for (ms)
 export async function runDueCheck(a, now = Date.now()) {
-  const tally = { people: 0, turnedOff: 0, failed: 0, morning: 0, soon: 0, christmas: 0, pushed: 0 }; // counts only: this is logged
+  const tally = { people: 0, turnedOff: 0, failed: 0, morning: 0, soon: 0, christmas: 0, updates: 0, pushed: 0 }; // counts only: this is logged
 
   // everyone with a device turned on
   const people = new Map();
@@ -79,6 +80,28 @@ export async function runDueCheck(a, now = Date.now()) {
     tally.pushed += await sendTo(a, tokens, {
       title: 'Merry Christmas', body: 'Something is waiting for you under the tree.', link: `${origin()}/?view=christmas`,
       tag: 'christmas', renotify: '1', reply: '',
+    }, 12 * 3600);
+  }
+
+  // a new version of the app went live: told once per version, between 8 in the morning and 9 at night, and not if
+  // they've already opened it (dueState.version, saved by /api/presence)
+  async function updated({ uid, tokens }) {
+    if (!LIVE) return;
+    const prefs = (await a.db.collection('users').doc(uid).get()).data()?.notify || {};
+    if (prefs.updates === false) return;
+    const ref = a.db.collection('dueState').doc(uid);
+    const send = await a.db.runTransaction(async (tx) => {
+      const state = (await tx.get(ref)).data() || {};
+      const { hour } = clockIn(validZone(state.tz) || FALLBACK_ZONE, now);
+      if (state.version === LIVE || state.versionTold === LIVE || hour < 8 || hour >= 21) return false;
+      tx.set(ref, { versionTold: LIVE }, { merge: true });
+      return true;
+    });
+    if (!send) return;
+    tally.updates += 1;
+    tally.pushed += await sendTo(a, tokens, {
+      title: 'Shared To-Do updated', body: 'Tap to get the latest version.', link: `${origin()}/`,
+      tag: 'app-update', renotify: '1', reply: '',
     }, 12 * 3600);
   }
 
@@ -123,7 +146,7 @@ export async function runDueCheck(a, now = Date.now()) {
   for (let i = 0; i < everyone.length; i += PARTS) {
     // one person's trouble never stops the others' reminders
     const some = everyone.slice(i, i + PARTS);
-    const done = await Promise.allSettled([...some.map(remind), ...some.map(christmas)]);
+    const done = await Promise.allSettled([...some.map(remind), ...some.map(christmas), ...some.map(updated)]);
     for (const r of done) if (r.status === 'rejected') { tally.failed += 1; console.error('due-check:', r.reason?.code || r.reason?.message); }
   }
   return tally;

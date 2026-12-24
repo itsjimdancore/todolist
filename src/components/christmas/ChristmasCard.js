@@ -16,8 +16,9 @@ import './page.css';
 export default function ChristmasCard({ user, api, to, name, onShow, onPartner, onBack }) {
   const { year, mine } = api;
   const [open, setOpen] = useState(() => inSeason());
+  const [early, setEarly] = useState(() => !isChristmas()); // they'll get it on Christmas Day
   useEffect(() => {
-    const t = setInterval(() => setOpen(inSeason()), 1000);
+    const t = setInterval(() => { setOpen(inSeason()); setEarly(!isChristmas()); }, 1000);
     return () => clearInterval(t);
   }, []);
   return (
@@ -38,7 +39,7 @@ export default function ChristmasCard({ user, api, to, name, onShow, onPartner, 
             <p>Add your partner first. Then you can write them a Christmas card at this desk.</p>
             <button type="button" className="xm-btn gold" onClick={onPartner}>Add your partner</button>
           </div>
-        ) : <Desk key={`${year}:${to}`} user={user} year={year} to={to} name={name} me={nameOf(user).split(' ')[0]} mine={mine} onShow={onShow} />}
+        ) : <Desk key={`${year}:${to}`} user={user} year={year} to={to} name={name} me={nameOf(user).split(' ')[0]} mine={mine} early={early} onShow={onShow} />}
     </div>
   );
 }
@@ -60,7 +61,7 @@ const draftKey = (year, uid) => `christmas-draft:${year}:${uid}`;
 const readDraft = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const keepDraft = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch {} };
 
-function Desk({ user, year, to, name, me, mine, onShow }) {
+function Desk({ user, year, to, name, me, mine, early, onShow }) {
   const toast = useToast();
   const key = draftKey(year, user.uid);
   const [v, setV] = useState(() => readDraft(key) || { toName: mine?.toName ?? name, message: mine?.message || '', sign: mine?.sign ?? me });
@@ -85,7 +86,6 @@ function Desk({ user, year, to, name, me, mine, onShow }) {
   const card = { toName: v.toName.trim(), message: v.message.trim(), sign: v.sign.trim() };
   const changed = !mine || ['toName', 'message', 'sign'].some((k) => mine[k] !== card[k]) || mine.to !== to;
   const who = card.toName || 'your partner';
-  const early = !isChristmas(); // they'll get it on Christmas Day
   const done = mine && !changed && !busy;
   const run = async (work, ok) => {
     setBusy(true);
@@ -125,7 +125,7 @@ function Desk({ user, year, to, name, me, mine, onShow }) {
             </>
           ) : (
             <>
-              <button type="button" className="xm-btn" onClick={() => onShow({ card, demo: true })}>See the demo</button>
+              <button type="button" className="xm-btn" onClick={() => onShow({ card, demo: early })}>{early ? 'See the demo' : 'See how it looks'}</button>
               {mine && <button type="button" className="xm-btn plain" onClick={() => setSure(true)}>Remove card</button>}
             </>
           )}

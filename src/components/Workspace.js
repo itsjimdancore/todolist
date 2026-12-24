@@ -647,11 +647,18 @@ function WorkspaceInner({ user }) {
     setShow({ card: cardWaiting });
   }, [cardWaiting, quiet, show, view]);
   const closeShow = () => { // seen: it doesn't start by itself again
-    if (!show.demo) { try { localStorage.setItem(playedKey(show.card), '1'); } catch {} }
+    if (!show.demo && show.card.id) { try { localStorage.setItem(playedKey(show.card), '1'); } catch {} }
     setShow(null);
   };
+  // a demo still playing when the countdown ends makes way for the real thing
+  const inDemo = !!show?.demo;
+  useEffect(() => {
+    if (!inDemo) return undefined;
+    const t = setInterval(() => { if (isChristmas()) { setShow(null); setView('christmas'); } }, 500);
+    return () => clearInterval(t);
+  }, [inDemo]);
   const cardOpened = () => {
-    if (show && !show.demo && show.card.id === cardWaiting?.id) markCardOpened(show.card).catch(() => {});
+    if (cardWaiting && show && !show.demo && show.card.id === cardWaiting.id) markCardOpened(show.card).catch(() => {});
   };
   const dueNow = dueNowCount(taskEntries(unplaced ? [...openLists, unplaced] : openLists, allTasks));
   // Shares + due / overdue reminders, for the bell and the Notifications page
@@ -859,7 +866,7 @@ function WorkspaceInner({ user }) {
               onAllActivity: () => { setNotifFilter('partner'); setView('notifications'); },
             }} />
         ) : view === 'christmas' ? (
-          <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} onShow={setShow} onOpened={(c) => { if (c && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
+          <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} covered={!!show} onShow={setShow} onOpened={(c) => { if (c && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
         ) : view === 'christmas-card' ? (
           <ChristmasCard user={user} api={christmas} to={partnerApi.added || ''} onShow={setShow} onPartner={() => setView('partner')} onBack={() => setView('christmas')}
             name={partner && partner.email === partnerApi.added ? partnerFirst : ''} />

@@ -121,6 +121,7 @@ export function playCarol(id = state.id) {
   timer = setInterval(ahead, 80);
   set({ on: true, id: c.id });
 }
+export const carolOn = () => state.on; // right now (useCarol: as of the last render)
 export function stopCarol() {
   clearInterval(timer);
   song = null;

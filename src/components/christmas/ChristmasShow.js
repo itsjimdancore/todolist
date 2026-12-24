@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { playCarol, stopCarol, useCarol } from '@/lib/carols';
+import { carolOn, playCarol, stopCarol, useCarol } from '@/lib/carols';
 import CardGift from './CardGift';
 import LivingRoom from './LivingRoom';
 import SnowyNight from './SnowyNight';
@@ -15,16 +15,16 @@ export const LightsButton = ({ on, onClick }) => <button type="button" className
 // page itself is once the countdown is over.
 // card: { toName, message, sign }; without a message there's no present to open · letters: the two on the stockings
 // demo: says so on screen · start: 'night', or 'room' to go straight in · music: start a carol with it (it's heard
-// from the first tap if the browser holds sound back until then) · onOpened: the seal was broken · onRoom: we're inside
+// from the first tap if the browser holds sound back until then) · onOpened: the seal was broken
 // onClose: shows a close button · children: more buttons in the room
-export function Scenes({ card, letters, demo = false, start = 'night', music = true, onOpened, onRoom, onClose, children }) {
+export function Scenes({ card, letters, demo = false, start = 'night', music = true, onOpened, onClose, children }) {
   const [scene, setScene] = useState(start); // night | room
   const [fading, setFading] = useState(false); // the night, still leaving over the room
   const [lights, setLights] = useState(false);
   const [gift, setGift] = useState(null); // the card being opened, as it was when they started
   const carol = useCarol();
   useEffect(() => {
-    if (!music || carol.on) return undefined;
+    if (!music || carolOn()) return undefined;
     playCarol('silent');
     return stopCarol;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -35,7 +35,7 @@ export function Scenes({ card, letters, demo = false, start = 'night', music = t
     const b = setTimeout(() => setFading(false), 1300);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [scene]);
-  const enter = () => { setFading(true); setScene('room'); onRoom?.(); };
+  const enter = () => { setFading(true); setScene('room'); };
   const open = card.message ? () => setGift(card) : null;
 
   return (

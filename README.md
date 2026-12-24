@@ -299,6 +299,9 @@ person's own time zone) with the tasks and steps due that day, and one shortly b
 Vercel runs it every 30 minutes (`schedules` in `vercel.json`); see the project's **Schedules** page for its runs.
 It's on by default; the switch is **Due tasks and steps** in Notification settings.
 
+The same run tells people once when a new version of the app is live (between 8 in the morning and 9 at night,
+and not if they've already opened it). The switch is **App updates**.
+
 **Setup**
 
 1. **VAPID key:** Firebase console → ⚙ Project settings → **Cloud Messaging** → **Web Push certificates** →
