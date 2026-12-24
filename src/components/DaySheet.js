@@ -18,6 +18,8 @@ const NEW_LIST = '__new';
 
 const dateLong = (key) => fromKey(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const dateShort = (key) => fromKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+// one row each: a task's later rounds and its steps can be on the same day as the task itself
+const rowId = (e) => e.key || `${e.l.id}/${e.t.id}`;
 // whose it is too, for a list on a calendar shared with me
 const listName = (l) => `${isUnplaced(l) ? UNPLACED_TITLE : l.title}${l.calOwner ? ` · ${l.calOwner}'s calendar` : ''}`;
 
@@ -27,7 +29,7 @@ const listName = (l) => `${isUnplaced(l) ? UNPLACED_TITLE : l.title}${l.calOwner
 // items: [{ t, l }] on that day · lists: lists a task can be added to · actions: the Calendar's task actions
 export default function DaySheet({ day, items, holiday, lists, user, actions, init, panelOpen, onDay, onExisting, onClose }) {
   const [adding, setAdding] = useState(() => !!init);
-  const [confirm, setConfirm] = useState(null); // 'listId/taskId' waiting for "Delete?"
+  const [confirm, setConfirm] = useState(null); // the row (rowId) waiting for "Delete?"
   const today = todayKey();
 
   useEffect(() => {
@@ -91,8 +93,8 @@ export default function DaySheet({ day, items, holiday, lists, user, actions, in
                   <span>#</span><span>Task</span><span>Link</span><span>Date &amp; time</span><span>Added by</span><span>Status</span><span />
                 </li>
                 {items.map((e, i) => (
-                  <Row key={`${e.l.id}/${e.t.id}`} n={i + 1} entry={e} actions={actions}
-                    confirming={confirm === `${e.l.id}/${e.t.id}`} setConfirm={setConfirm} />
+                  <Row key={rowId(e)} n={i + 1} entry={e} actions={actions}
+                    confirming={confirm === rowId(e)} setConfirm={setConfirm} />
                 ))}
               </ol>
               </>
@@ -112,14 +114,15 @@ function Row({ n, entry, actions, confirming, setConfirm }) {
   const late = isOverdue(t);
   const status = t.done ? 'done' : late ? 'late' : 'open';
   const statusLabel = { done: 'Done', late: 'Not met', open: 'Open' }[status];
-  const id = `${l.id}/${t.id}`;
+  const id = rowId(entry);
+  const isStep = t.step != null;
   return (
     <li className={t.done ? 'ds-tr done' : 'ds-tr'}>
       <span className="ds-n" aria-label={`Number ${n}`}>{n}</span>
       <div className="ds-task">
         <button type="button" className="ds-title" onClick={() => actions.open(entry)}>{t.text}</button>
         <StepLines task={t} />
-        <span className="ds-list"><i style={{ background: colorFor(l.id) }} />{listName(l)}</span>
+        <span className="ds-list"><i style={{ background: colorFor(l.id) }} />{listName(l)}{isStep && ` · step of “${t.of}”`}</span>
       </div>
       <div className="ds-cell ds-links" data-label="Link">
         {(t.links || []).length ? (
@@ -150,11 +153,12 @@ function Row({ n, entry, actions, confirming, setConfirm }) {
           </>
         ) : (
           <>
-            <button type="button" className="ic ds-ic" onClick={() => actions.archive(entry)} aria-label={`Archive “${t.text}”`} title="Archive">
+            {/* a step can't be archived on its own, and this mustn't archive its whole task */}
+            {!isStep && <button type="button" className="ic ds-ic" onClick={() => actions.archive(entry)} aria-label={`Archive “${t.text}”`} title="Archive">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
               </svg>
-            </button>
+            </button>}
             <button type="button" className="ic ds-ic danger" onClick={() => setConfirm(id)} aria-label={`Delete “${t.text}”`} title="Delete">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6" />

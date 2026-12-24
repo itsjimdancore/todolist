@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addTask, addTaskLink, createList, deleteTask, isUnplaced, removeTaskLink, updateTask, watchTasks } from '@/lib/data';
-import { stepsPatch } from '@/lib/steps';
+import { changeStep, stepViews, stepsPatch } from '@/lib/steps';
 import { changeRound, roundView, roundsOf } from '@/lib/rounds';
 import {
   DEFAULT_MINS, addDays, dueLabel, fromKey, fromMin, hourLabel, isOverdue, longDay, monthDays,
@@ -56,9 +56,9 @@ export function taskEntries(lists, byList) {
   return lists.flatMap((l) => (byList[l.id] || []).filter((t) => !t.archived).map((t) => ({ t, l })));
 }
 
-// How many open tasks are due today or overdue (the sidebar badge)
+// How many open tasks, and steps with their own day, are due today or overdue (the sidebar badge)
 export const dueNowCount = (entries) =>
-  entries.filter(({ t }) => t.due && !t.done && t.due <= todayKey()).length;
+  entries.flatMap(({ t }) => [t, ...stepViews(t)]).filter((t) => t.due && !t.done && t.due <= todayKey()).length;
 
 // Phones and small tablets get dots + a day list (month) and a 3-day week
 function useNarrow() {
@@ -128,7 +128,9 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
   const [toolsOpen, setToolsOpen] = useState(false); // phones: Filter, Sort and No date are folded away until tapped
   const narrowed = hidden.size > 0 || sort !== 'manual'; // a filter or sort is on (shown on the folded button)
   const visibleLists = lists.filter((l) => !hidden.has(l.id) && !(l.calOwnerUid && hiddenOwners.has(l.calOwnerUid)));
-  const entries = taskEntries(visibleLists, byList).filter((e) => !q || e.t.text.toLowerCase().includes(q));
+  const found = (t) => !q || t.text.toLowerCase().includes(q);
+  const allEntries = taskEntries(visibleLists, byList);
+  const entries = allEntries.filter((e) => found(e.t));
   const manual = (a, b) => order.get(a.l.id) - order.get(b.l.id) || toDate(a.t.createdAt) - toDate(b.t.createdAt);
   const sorter = { manual, title: (a, b) => a.t.text.localeCompare(b.t.text), open: (a, b) => a.t.done - b.t.done || manual(a, b) }[sort];
   // in a day: all-day tasks first, then by time
@@ -137,7 +139,11 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
   // a task that runs over several days (due … until) shows on each of them
   // and each later round of a re-done task (lib/rounds.js) shows on its own days, as that round
   const roundEntries = entries.flatMap((e) => roundsOf(e.t).map((_, i) => ({ t: roundView(e.t, i), l: e.l, real: e.t, key: `${e.l.id}/${e.t.id}/r${i}` })));
-  for (const e of [...entries, ...roundEntries]) for (const d of daysOf(e.t)) byDay.set(d, [...(byDay.get(d) || []), e]);
+  // and each step with a day of its own shows on that day (found by its own words or its task's)
+  const stepEntries = allEntries.flatMap((e) => stepViews(e.t).filter((s) => found(s) || found(e.t))
+    .map((s) => ({ t: s, l: e.l, real: e.t, key: `${e.l.id}/${e.t.id}/s${s.step}` })));
+  const nFound = entries.length + stepEntries.filter((e) => found(e.t)).length;
+  for (const e of [...entries, ...roundEntries, ...stepEntries]) for (const d of daysOf(e.t)) byDay.set(d, [...(byDay.get(d) || []), e]);
   for (const items of byDay.values()) items.sort(inDay);
   const undated = entries.filter((e) => !e.t.due && !e.t.done).sort(sorter);
   const canAdd = !!user; // a new task can always go into a new list of your own (or stay unplaced)
@@ -197,9 +203,23 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
       rounds: changeRound(e.real, e.t.round, { due, start: start || null, mins: start ? mins || DEFAULT_MINS : null }),
     }, "task-due"), `Round ${e.t.round + 2} moved to ${when(due, start, mins)}`),
   };
-  const actions = Object.fromEntries(Object.entries(base).map(([k, f]) => [k, (e, ...a) => (e?.real
-    ? (roundAct[k] ? roundAct[k](e, ...a) : f({ t: e.real, l: e.l }, ...a))
-    : f(e, ...a))]));
+  // a step on the calendar: ticking, moving or removing it changes that step, never its whole task. Steps have a
+  // day but no time, so dropping one on a time in Week view just sets its day.
+  const saveStep = (e, patch, okMsg, more = {}) =>
+    run(updateTask(e.l, e.real, user, { ...stepsPatch(changeStep(e.real, e.t.step, patch)), ...more }), okMsg);
+  const stepDue = (e, due) => e.t.due !== due && saveStep(e, { due: due || '' }, due ? `Step due ${when(due)}` : "Step's date removed");
+  const stepAct = {
+    // unticking a step of a finished task: the task isn't finished after all
+    toggle: (e) => saveStep(e, { done: !e.t.done }, e.t.done ? 'Step not done' : 'Step done', e.t.done && e.real.done ? { done: false } : {}),
+    due: stepDue,
+    schedule: stepDue,
+    remove: (e) => saveStep(e, null, 'Step removed'),
+  };
+  const actions = Object.fromEntries(Object.entries(base).map(([k, f]) => [k, (e, ...a) => {
+    if (!e?.real) return f(e, ...a);
+    const own = (e.t.step != null ? stepAct : roundAct)[k];
+    return own ? own(e, ...a) : f({ t: e.real, l: e.l }, ...a);
+  }]));
   const latest = useRef(actions);
   latest.current = actions;
 
@@ -455,7 +475,7 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
       <header className="bar">
         <div className="bar-left">
           <h1>Calendar</h1>
-          <div className="meta">Tasks with a due date, from every list you can open{withMe.length ? ' and every calendar shared with you' : ''}</div>
+          <div className="meta">Tasks and steps with a due date, from every list you can open{withMe.length ? ' and every calendar shared with you' : ''}</div>
         </div>
         <div className="bar-right">
           <ShareCalendarButton user={user} shares={shares} contacts={contacts} onOpen={() => setSharing(true)} />
@@ -475,7 +495,7 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
             onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }} />
           {q ? (
             <>
-              <span className="cal-search-n" aria-live="polite">{entries.length}<span className="cal-word"> found</span></span>
+              <span className="cal-search-n" aria-live="polite">{nFound}<span className="cal-word"> found</span></span>
               <button type="button" className="cal-search-x" onClick={() => { setQuery(''); searchRef.current?.focus(); }}
                 aria-label="Clear search" title="Clear (Esc)">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -682,7 +702,7 @@ function Chip({ entry, today, ...props }) {
   const by = shownName(t.createdByName, t.createdBy) || 'Someone';
   return (
     <button type="button" className={['chip', t.done && 'done', isRanged(t) && 'ranged', late && 'late', canWrite(l.role) && 'can-drag'].filter(Boolean).join(' ')}
-      title={`${t.start ? `${timeRange(t.start, t.mins)} · ` : ''}${t.text} · ${l.title}${late ? ' · not met' : ''}`} {...props}>
+      title={`${t.start ? `${timeRange(t.start, t.mins)} · ` : ''}${t.text}${t.of ? ` · a step of “${t.of}”` : ''} · ${l.title}${late ? ' · not met' : ''}`} {...props}>
       {t.done ? (
         <svg className="chip-ok" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-label="Done"><path d="M20 6 9 17l-5-5" /></svg>
       ) : (
@@ -690,6 +710,7 @@ function Chip({ entry, today, ...props }) {
       )}
       {t.start && <span className="chip-time">{time12(t.start)}</span>}
       {t.round != null && <span className="chip-round" title={`Round ${t.round + 2}`}>R{t.round + 2}</span>}
+      {t.step != null && <span className="chip-round" role="img" aria-label={`Step of ${t.of}`}>↳</span>}
       <span className="chip-t">{t.text}</span>
       <span className="chip-av" style={{ background: colorFor(by) }} title={`Added by ${by}`}>{badgeOf(by, t.createdBy)}</span>
     </button>
@@ -786,7 +807,7 @@ function WeekView({ days, today, byDay, holidays, preview, dropDay, quick, grid,
               onPointerDown={createDown(k)} aria-label={`${longDay(k)}, time grid`}>
               {hours.map((h) => <div key={h} className="wk-hour" style={{ height: HOUR_PX }} aria-hidden="true" />)}
               {layoutDay(timed).map(({ e, s, lane, lanes }) => {
-                const isMoving = moving && moving.t.id === e.t.id && moving.l.id === e.l.id;
+                const isMoving = moving && moving.t.id === e.t.id && moving.l.id === e.l.id && moving.key === e.key;
                 return (
                   <button key={e.key || `${e.l.id}/${e.t.id}`} type="button"
                     className={['wk-block', e.t.done && 'done', isRanged(e.t) && 'ranged', isOverdue(e.t) && 'late', isMoving && 'moving', canWrite(e.l.role) && 'can-drag'].filter(Boolean).join(' ')}
@@ -1186,6 +1207,7 @@ function TaskRow({ entry, actions, picker = true }) {
         <button type="button" className="cal-r-t" onClick={() => actions.open(entry)}>{t.text}</button>
         <span className="cal-r-m">
           <i style={{ background: colorFor(l.id) }} />{l.title}{l.calOwner && ` · ${l.calOwner}`}
+          {t.of && ` · step of “${t.of}”`}
           {t.start && <em className="cal-r-time"> · {timeRange(t.start, t.mins)}</em>}
         </span>
       </div>

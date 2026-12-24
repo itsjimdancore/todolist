@@ -10,6 +10,7 @@ import { canComment, roleLabel } from '@/lib/permissions';
 import { ACT, NOTE_ACT, didText, firstName, isComment, isFeedback, isTalk, notifyCopy, noteDid, who } from '@/lib/activityText';
 import { AWAY_EVERY_MS, AWAY_MS, awayForExact, backShownRecently, lastActiveAt } from '@/lib/useAwayNotices';
 import { Avatar, colorFor, displayName, shownName, toDate } from '@/lib/people';
+import { stepViews } from '@/lib/steps';
 import { useToast } from './Toast';
 import { PushPrompt } from './DevicePush';
 import NotifySettings from './NotifySettings';
@@ -17,8 +18,10 @@ import { UpdateCard, useUpdate } from './UpdateBanner';
 import SheetGrab from './SheetGrab';
 
 const PANEL_MAX = 8;
+// which task (or which of its steps) at which date a reminder is about
+const dueKey = (listId, t) => `${listId}/${t.id}${t.step != null ? `/${t.stepKey}` : ''}:${t.due}`;
 // "Stop reminding" for one task at one date (saved with the read / cleared reminders)
-const stopKey = (listId, t) => `stop:${listId}/${t.id}:${t.due}`;
+const stopKey = (listId, t) => `stop:${dueKey(listId, t)}`;
 
 // ---------------------------------------------------------------------------
 // Everything that's a notification, newest first:
@@ -29,8 +32,8 @@ const stopKey = (listId, t) => `stop:${listId}/${t.id}:${t.due}`;
 //               they made to my list isn't shown twice
 //  • activity — someone else did something on a list or letter I'm on: a comment, a task added / done /
 //               changed / deleted, a rename, someone joining or leaving… (also stored in Firestore; see ACT)
-//  • due      — one of my open tasks is due today
-//  • overdue  — an open task is past its date: comes back new every day until "Stop reminding"
+//  • due      — one of my open tasks, or a step with its own date, is due today
+//  • overdue  — an open task or step is past its date: comes back new every day until "Stop reminding"
 //  • partner-away — my partner hasn't opened the app for 48 hours: one at 48 hours, then one every 6 hours while
 //               they stay away (the latest 8 are kept), with Message to open the chat
 //  • note     — the other person did something in our notebooks (a page written, added to, torn out, …)
@@ -189,11 +192,11 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
 
     for (const list of lists || []) {
       if (list.archived) continue;
-      for (const t of tasksByList[list.id] || []) {
+      for (const t of (tasksByList[list.id] || []).flatMap((x) => [x, ...stepViews(x)])) {
         if (t.done || t.archived || !t.due || t.due > today) continue;
         if (t.due === today) {
           // due today: one reminder, arriving at the start of the day (or at its start time)
-          const id = `due:${list.id}/${t.id}:${t.due}`;
+          const id = `due:${dueKey(list.id, t)}`;
           if (gone.has(id)) continue;
           const at = fromKey(t.due);
           if (t.start) at.setHours(...t.start.split(':').map(Number));
@@ -204,7 +207,7 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
         // for today), until I say "Stop reminding" for this task and date. A new date starts reminders again.
         const stop = stopKey(list.id, t);
         if (gone.has(stop)) continue;
-        const id = `overdue:${list.id}/${t.id}:${t.due}@${today}`;
+        const id = `overdue:${dueKey(list.id, t)}@${today}`;
         if (gone.has(id)) continue;
         out.push({
           id, kind: 'overdue', stopId: stop, read: read.has(id), at: fromKey(today),
@@ -297,7 +300,9 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
   };
 
   // opening the app with overdue tasks: say so once a day on this device, as well as in the bell
-  const overdueNow = items.filter((n) => n.kind === 'overdue' && !n.read).length;
+  const lateOnes = items.filter((n) => n.kind === 'overdue' && !n.read);
+  const overdueNow = lateOnes.length;
+  const lateSteps = lateOnes.filter((n) => n.task.step != null).length;
   useEffect(() => {
     if (!lists || !overdueNow) return;
     const key = `overdue-nudge:${uid}`;
@@ -306,11 +311,12 @@ export function useNotifications({ invites, activity = [], log = [], me = null, 
       localStorage.setItem(key, today);
     } catch {}
     toast({
-      title: `${overdueNow} task${overdueNow > 1 ? 's' : ''} not met`,
-      description: 'They are in Not met on My List, and in the bell. Tick one off once it is met.',
+      title: `${overdueNow} ${lateSteps === overdueNow ? 'step' : lateSteps ? 'tasks and step' : 'task'}${overdueNow > 1 ? 's' : ''} not met`,
+      description: lateSteps ? 'They are in the bell and on the Calendar. Tick one off once it is met.'
+        : 'They are in Not met on My List, and in the bell. Tick one off once it is met.',
       kind: 'info',
     });
-  }, [lists, overdueNow, uid, today, toast]);
+  }, [lists, overdueNow, lateSteps, uid, today, toast]);
 
   const markAllRead = () => {
     const unread = items.filter((n) => !n.read);
@@ -371,6 +377,7 @@ function openFor(n, onOpen) {
 const ctaOf = (n) =>
   n.kind === 'partner-back' ? 'Message' : n.music ? 'Open music' : n.gone ? null : isComment(n) ? 'Open comments' : ACT[n.kind] || n.kind === 'share' ? (n.letter ? 'Open letter' : 'Open list') : KIND[n.kind].cta;
 
+const stepOf = (t) => (t.of ? `, a step of “${t.of}”,` : '');
 export function Headline({ n }) {
   if (n.kind === 'partner-away') {
     return <><b>{n.from.displayName || n.from.email}</b> hasn&apos;t been on the app for {awayForExact(n.away)}. Last active {lastActiveAt(new Date(n.at.getTime() - n.away))}.</>;
@@ -388,10 +395,10 @@ export function Headline({ n }) {
     return <><b>{who(n)}</b> {didText(n)} {n.letter && n.kind !== 'list-create' ? 'the love letter ' : ''}<b>“{n.listTitle}”</b></>;
   }
   if (n.kind === 'due') {
-    return <><b>“{n.task.text}”</b> is due today{n.task.start ? ` at ${time12(n.task.start)}` : ''}</>;
+    return <><b>“{n.task.text}”</b>{stepOf(n.task)} is due today{n.task.start ? ` at ${time12(n.task.start)}` : ''}</>;
   }
   const days = Math.round((fromKey(todayKey()) - fromKey(n.task.due)) / 86_400_000);
-  return <><b>“{n.task.text}”</b> wasn&apos;t met: it was due {days} day{days > 1 ? 's' : ''} ago</>;
+  return <><b>“{n.task.text}”</b>{stepOf(n.task)} wasn&apos;t met: it was due {days} day{days > 1 ? 's' : ''} ago</>;
 }
 
 export function KindIcon({ n, size = 36 }) {
@@ -838,7 +845,7 @@ export function NotificationsPage({ api, user, onOpen, onSettings = null, initia
   const listRef = useRef(null);
   const { items, unread, partnerItems = [], partner } = api;
   const q = query.trim().toLowerCase();
-  const text = (n) => `${n.listTitle || ''} ${n.task?.text || ''} ${n.text || ''} ${n.detail || ''} ${n.book || ''} ${n.page || ''} ${n.from?.displayName || ''} ${n.from?.email || ''}`.toLowerCase();
+  const text = (n) => `${n.listTitle || ''} ${n.task?.text || ''} ${n.task?.of || ''} ${n.text || ''} ${n.detail || ''} ${n.book || ''} ${n.page || ''} ${n.from?.displayName || ''} ${n.from?.email || ''}`.toLowerCase();
   // with a partner: a tab of everything they did (their own activity, read-only), by the name I saved them as
   const pName = partner ? partner.nick || displayName(partner).split(/[\s@]/)[0] : '';
   const filters = partner
