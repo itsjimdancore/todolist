@@ -639,7 +639,7 @@ function WorkspaceInner({ user }) {
   const alarmApi = useAlarms(user, taskEntries(calLists, allTasks));
 
   // Christmas: their card to me plays full screen the first time I'm here once it may be opened, unless a call or alarm is on
-  const [show, setShow] = useState(null); // { card, demo, start }
+  const [show, setShow] = useState(null); // { card, start }
   const cardWaiting = christmas.theirs && !christmas.theirs.openedAt && isChristmas() ? christmas.theirs : null;
   const quiet = splash === 'off' && lists !== null && !callApi.incoming && !callApi.state && !alarmApi.ringing;
   useEffect(() => {
@@ -647,18 +647,11 @@ function WorkspaceInner({ user }) {
     setShow({ card: cardWaiting });
   }, [cardWaiting, quiet, show, view]);
   const closeShow = () => { // seen: it doesn't start by itself again
-    if (!show.demo && show.card.id) { try { localStorage.setItem(playedKey(show.card), '1'); } catch {} }
+    if (show.card.id) { try { localStorage.setItem(playedKey(show.card), '1'); } catch {} }
     setShow(null);
   };
-  // a demo still playing when the countdown ends makes way for the real thing
-  const inDemo = !!show?.demo;
-  useEffect(() => {
-    if (!inDemo) return undefined;
-    const t = setInterval(() => { if (isChristmas()) { setShow(null); setView('christmas'); } }, 500);
-    return () => clearInterval(t);
-  }, [inDemo]);
   const cardOpened = () => {
-    if (cardWaiting && show && !show.demo && show.card.id === cardWaiting.id) markCardOpened(show.card).catch(() => {});
+    if (cardWaiting && show && show.card.id === cardWaiting.id) markCardOpened(show.card).catch(() => {});
   };
   const dueNow = dueNowCount(taskEntries(unplaced ? [...openLists, unplaced] : openLists, allTasks));
   // Shares + due / overdue reminders, for the bell and the Notifications page
@@ -939,7 +932,7 @@ function WorkspaceInner({ user }) {
           onDelete={onDelete} onLeave={onLeave} onClose={() => setDialog(null)} />
       )}
 
-      {show && <ChristmasShow card={show.card} demo={show.demo} start={show.start} music={!nowPlaying} onOpened={cardOpened} onClose={closeShow} />}
+      {show && <ChristmasShow card={show.card} start={show.start} music={!nowPlaying} onOpened={cardOpened} onClose={closeShow} />}
 
       {/* a task's alarm ringing (over everything, a call included) */}
       {alarmApi.ringing && splash === 'off' && <AlarmScreen api={alarmApi} />}

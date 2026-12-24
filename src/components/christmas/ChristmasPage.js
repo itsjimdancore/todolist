@@ -13,7 +13,7 @@ import './page.css';
 // The Christmas page. Until Christmas: the countdown over our house, on one screen. The moment it reaches
 // zero (and until 6 January) the page is the thing itself: the snowy night, the sitting room, and their card if there's one. It
 // plays every time the page is opened (Skip goes straight to the room).
-// api: useChristmas() · name: what I call my partner · canMusic: nothing else is playing · onShow({ card, demo }): plays it
+// api: useChristmas() · name: what I call my partner · canMusic: nothing else is playing · onShow({ card }): plays it
 // full screen · covered: something is playing full screen over the page · onOpened(card) · onWrite: to the page where my card is written (ChristmasCard)
 export default function ChristmasPage({ user, api, name, canMusic = true, covered = false, onShow, onOpened, onWrite }) {
   const { mine, theirs } = api;
@@ -34,19 +34,17 @@ export default function ChristmasPage({ user, api, name, canMusic = true, covere
       </section>
     );
   }
-  return <Waiting now={now} name={name} me={me} mine={mine} theirs={theirs} onShow={onShow} />;
+  return <Waiting now={now} name={name} me={me} theirs={theirs} onShow={onShow} />;
 }
 
 // ---- before Christmas: one screen, nothing to scroll. The baubles count down over our house in the snow, the same
 // picture that comes alive at midnight. "Come inside" goes into the sitting room.
 const UNITS = [['days', 'day', 'ruby'], ['hours', 'hour', 'gold'], ['minutes', 'minute', 'pine'], ['seconds', 'second', 'rose']];
 
-function Waiting({ now, name, me, mine, theirs, onShow }) {
+function Waiting({ now, name, me, theirs, onShow }) {
   const [inside, setInside] = useState(false);
   const [on, setOn] = useState(true);
   const left = timeLeft(nextChristmas(new Date(now)), now);
-  // what the page becomes at midnight: with my card to them if I've written it, or a stand-in for the words
-  const demo = () => onShow({ demo: true, card: mine || { toName: name, message: 'This is where your own words will be.\n\nChoose “Write a card” in the menu to write them.', sign: me } });
   const waiting = theirs && <button type="button" className="xm-btn gold" onClick={() => onShow({ card: theirs })}>{theirs.openedAt ? 'See your card again' : 'Open your Christmas card'}</button>;
 
   if (inside) {
@@ -80,7 +78,6 @@ function Waiting({ now, name, me, mine, theirs, onShow }) {
           <div className="xp-cta">
             {waiting}
             <button type="button" className={waiting ? 'xm-btn' : 'xm-btn gold'} onClick={() => setInside(true)}>Come inside</button>
-            <button type="button" className="xm-btn" onClick={demo}>See the demo</button>
           </div>
         </div>
         <div className="xp-foot"><Songs /></div>

@@ -83,8 +83,8 @@ export async function runDueCheck(a, now = Date.now()) {
     }, 12 * 3600);
   }
 
-  // a new version of the app went live: told once per version, between 8 in the morning and 9 at night, and not if
-  // they've already opened it (dueState.version, saved by /api/presence)
+  // a new version of the app went live: told once per version, at any hour, and not if they've
+  // already opened it (dueState.version, saved by /api/presence)
   async function updated({ uid, tokens }) {
     if (!LIVE) return;
     const prefs = (await a.db.collection('users').doc(uid).get()).data()?.notify || {};
@@ -92,8 +92,7 @@ export async function runDueCheck(a, now = Date.now()) {
     const ref = a.db.collection('dueState').doc(uid);
     const send = await a.db.runTransaction(async (tx) => {
       const state = (await tx.get(ref)).data() || {};
-      const { hour } = clockIn(validZone(state.tz) || FALLBACK_ZONE, now);
-      if (state.version === LIVE || state.versionTold === LIVE || hour < 8 || hour >= 21) return false;
+      if (state.version === LIVE || state.versionTold === LIVE) return false;
       tx.set(ref, { versionTold: LIVE }, { merge: true });
       return true;
     });

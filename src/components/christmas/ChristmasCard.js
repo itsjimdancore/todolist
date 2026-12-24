@@ -12,7 +12,7 @@ import './page.css';
 // Writing my card to my partner: a page of its own, a desk with the card lying on it. It can be written all
 // season (1 December to 6 January). One sealed before Christmas stays hidden from them until Christmas Day, when it appears
 // on their Christmas page.
-// api: useChristmas() · to: the email of the partner I named · name: what I call them · onShow({ card, demo }): plays it
+// api: useChristmas() · to: the email of the partner I named · name: what I call them · onShow({ card, start }): plays it
 export default function ChristmasCard({ user, api, to, name, onShow, onPartner, onBack }) {
   const { year, mine } = api;
   const [open, setOpen] = useState(() => inSeason());
@@ -39,7 +39,7 @@ export default function ChristmasCard({ user, api, to, name, onShow, onPartner, 
             <p>Add your partner first. Then you can write them a Christmas card at this desk.</p>
             <button type="button" className="xm-btn gold" onClick={onPartner}>Add your partner</button>
           </div>
-        ) : <Desk key={`${year}:${to}`} user={user} year={year} to={to} name={name} me={nameOf(user).split(' ')[0]} mine={mine} early={early} onShow={onShow} />}
+        ) : <Desk key={`${year}:${to}`} user={user} year={year} to={to} name={name} me={nameOf(user).split(' ')[0]} mine={mine} early={early} />}
     </div>
   );
 }
@@ -61,7 +61,7 @@ const draftKey = (year, uid) => `christmas-draft:${year}:${uid}`;
 const readDraft = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const keepDraft = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch {} };
 
-function Desk({ user, year, to, name, me, mine, early, onShow }) {
+function Desk({ user, year, to, name, me, mine, early }) {
   const toast = useToast();
   const key = draftKey(year, user.uid);
   const [v, setV] = useState(() => readDraft(key) || { toName: mine?.toName ?? name, message: mine?.message || '', sign: mine?.sign ?? me });
@@ -117,19 +117,16 @@ function Desk({ user, year, to, name, me, mine, early, onShow }) {
         <button type="submit" className="xp-seal" disabled={busy || !card.message || !changed}>
           <Seal /><span>{busy ? 'Saving…' : mine ? 'Save changes' : early ? 'Seal the card' : 'Seal and send'}</span>
         </button>
-        <div className="two">
+        {mine && <div className="two">
           {sure ? (
             <>
               <button type="button" className="xm-btn" disabled={busy} onClick={() => run(() => removeCard(user, year), 'Card removed')}>Yes, remove it</button>
               <button type="button" className="xm-btn" onClick={() => setSure(false)}>Keep it</button>
             </>
           ) : (
-            <>
-              <button type="button" className="xm-btn" onClick={() => onShow({ card, demo: early })}>{early ? 'See the demo' : 'See how it looks'}</button>
-              {mine && <button type="button" className="xm-btn plain" onClick={() => setSure(true)}>Remove card</button>}
-            </>
+            <button type="button" className="xm-btn plain" onClick={() => setSure(true)}>Remove card</button>
           )}
-        </div>
+        </div>}
       </div>
     </form>
   );

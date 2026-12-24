@@ -100,7 +100,7 @@ export const NOTIFY_GROUPS = [
   { key: 'members', label: 'People & access', hint: 'Someone joins or leaves, or your access changes' },
   { key: 'lists', label: 'List & letter changes', hint: 'Created, renamed, archived, deleted, or written in' },
   { key: 'music', label: 'Music', hint: 'Songs added, removed or played' },
-  { key: 'updates', label: 'App updates', hint: 'A new version of Shared To-Do is ready, between 8 in the morning and 9 at night' },
+  { key: 'updates', label: 'App updates', hint: 'Any time a new version of Shared To-Do is ready' },
 ];
 // Notices shown inside the app (not on the device), also on until turned off
 // About my partner: in the app (a pop-up, and in the bell) and on my devices too
