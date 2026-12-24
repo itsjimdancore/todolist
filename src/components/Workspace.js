@@ -58,6 +58,8 @@ import Chat, { NotebooksPage } from './Chat';
 import { useChat } from '@/lib/useChat';
 import { useAlarms } from '@/lib/useAlarms';
 import { AlarmProvider, AlarmScreen } from './Alarm';
+import dynamic from 'next/dynamic';
+import { inSeason, isChristmas, markCardOpened, useChristmas } from '@/lib/christmas';
 import { useCall } from '@/lib/useCall';
 import CallScreen from './CallScreen';
 import IncomingCall from './IncomingCall';
@@ -89,6 +91,14 @@ export default function Workspace(props) {
   );
 }
 
+// Only fetched when there's something of Christmas to show
+const ChristmasPage = dynamic(() => import('./christmas/ChristmasPage'), { ssr: false, loading: () => <Loading variant="page" /> });
+const ChristmasCard = dynamic(() => import('./christmas/ChristmasCard'), { ssr: false, loading: () => <Loading variant="page" /> });
+const ChristmasShow = dynamic(() => import('./christmas/ChristmasShow'), { ssr: false });
+// the surprise plays by itself once per card on this device; after that it's on the Christmas page
+const playedKey = (c) => `christmas-played:${c.id}`;
+const wasPlayed = (c) => { try { return localStorage.getItem(playedKey(c)) === '1'; } catch { return false; } };
+
 // Signing in lands on "My List" (the board), unless a shared link (?list=…) points at one list
 function initialView() {
   const q = new URLSearchParams(window.location.search);
@@ -97,7 +107,9 @@ function initialView() {
   if (q.get('view') === 'notifications' && q.get('page') === 'settings') return 'notify-settings';
   // the Partner page's Settings tab (?view=partner&page=settings)
   if (q.get('view') === 'partner' && q.get('page') === 'settings') return 'partner-settings';
-  if (['calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(q.get('view'))) return q.get('view');
+  // writing the Christmas card (?view=christmas&page=card)
+  if (q.get('view') === 'christmas' && q.get('page') === 'card') return 'christmas-card';
+  if (['calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner', 'christmas'].includes(q.get('view'))) return q.get('view');
   return q.get('view') === 'board' || !q.get('list') ? 'board' : 'list';
 }
 
@@ -281,6 +293,7 @@ function WorkspaceInner({ user }) {
 
   // ---- my partner (lib/partner.js): once linked, all their lists and letters, music and activity are mine to see too
   const partnerApi = usePartner(user);
+  const christmas = useChristmas(user, partnerApi.partner?.uid);
   const partner = partnerApi.partner;
   const partnerUid = partner?.uid || null;
   // partners share notebooks (and chat) from the start: with a partner and no chat yet, start it, so neither of you has
@@ -435,11 +448,13 @@ function WorkspaceInner({ user }) {
     url.searchParams.delete('answer');
     url.searchParams.delete('alarm'); // an alarm's notification (useAlarms reads them on the first render)
     url.searchParams.delete('alarmDo');
-    if (['board', 'calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner'].includes(view)) url.searchParams.set('view', view);
+    if (['board', 'calendar', 'notifications', 'letters', 'notebooks', 'music', 'chat', 'partner', 'christmas'].includes(view)) url.searchParams.set('view', view);
     else if (view === 'notify-settings') url.searchParams.set('view', 'notifications');
     else if (view === 'partner-settings') url.searchParams.set('view', 'partner');
+    else if (view === 'christmas-card') url.searchParams.set('view', 'christmas');
     else url.searchParams.delete('view');
     if (view === 'notify-settings' || view === 'partner-settings') url.searchParams.set('page', 'settings');
+    else if (view === 'christmas-card') url.searchParams.set('page', 'card');
     else url.searchParams.delete('page');
     const n = nav.current;
     const moved = n.ready && !n.popping && (view !== n.view || (view === 'list' && activeId !== n.list && n.list));
@@ -578,7 +593,7 @@ function WorkspaceInner({ user }) {
   const active = lists?.find((l) => l.id === activeId) || null;
   // the ‹ back link above an open list's (or letter's) name: named after the page Back returns to,
   // or the page it belongs to when it was opened straight from a link
-  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', notebooks: 'Notebooks', chat: 'Chat', music: 'Music', notifications: 'Notifications', 'notify-settings': 'Notification settings', partner: 'Partner', 'partner-settings': 'Partner settings' };
+  const PAGE_NAMES = { board: 'My List', calendar: 'Calendar', letters: 'Love letters', notebooks: 'Notebooks', chat: 'Chat', music: 'Music', notifications: 'Notifications', 'notify-settings': 'Notification settings', partner: 'Partner', christmas: 'Christmas', 'christmas-card': 'Christmas card', 'partner-settings': 'Partner settings' };
   const backLabel = active?.kind === 'letter' ? 'Love letters' // a letter always goes back to the Love letters page
     : PAGE_NAMES[backFrom] || (backFrom === 'list' ? 'Back' : 'My List');
   const back = { label: backLabel, onClick: goBack };
@@ -622,6 +637,22 @@ function WorkspaceInner({ user }) {
   // the sidebar's count is for my own lists only
   // ---- task alarms I've turned on: they ring on every page while the app is open
   const alarmApi = useAlarms(user, taskEntries(calLists, allTasks));
+
+  // Christmas: their card to me plays full screen the first time I'm here once it may be opened, unless a call or alarm is on
+  const [show, setShow] = useState(null); // { card, demo, start }
+  const cardWaiting = christmas.theirs && !christmas.theirs.openedAt && isChristmas() ? christmas.theirs : null;
+  const quiet = splash === 'off' && lists !== null && !callApi.incoming && !callApi.state && !alarmApi.ringing;
+  useEffect(() => {
+    if (!cardWaiting || !quiet || show || view === 'christmas' || wasPlayed(cardWaiting)) return; // the Christmas page plays it itself
+    setShow({ card: cardWaiting });
+  }, [cardWaiting, quiet, show, view]);
+  const closeShow = () => { // seen: it doesn't start by itself again
+    if (!show.demo) { try { localStorage.setItem(playedKey(show.card), '1'); } catch {} }
+    setShow(null);
+  };
+  const cardOpened = () => {
+    if (show && !show.demo && show.card.id === cardWaiting?.id) markCardOpened(show.card).catch(() => {});
+  };
   const dueNow = dueNowCount(taskEntries(unplaced ? [...openLists, unplaced] : openLists, allTasks));
   // Shares + due / overdue reminders, for the bell and the Notifications page
   const notif = useNotifications({ invites, activity, log, me, user, lists, tasksByList: allTasks, uid: user.uid, openListId: view === 'list' ? activeId : null,
@@ -743,6 +774,21 @@ function WorkspaceInner({ user }) {
                   <span className="count unread-count" aria-label={`${partnerFirst} added you as their partner`}>1</span>
                 )}
               </button>
+              {(inSeason() || view === 'christmas') && (
+                <button type="button" className={view === 'christmas' ? 'nav-i on' : 'nav-i'} title="Christmas"
+                  aria-current={view === 'christmas' ? 'page' : undefined}
+                  onClick={() => { setView('christmas'); setMenuOpen(false); }}>
+                  <Icon name="tree" /><span className="lbl">Christmas</span>
+                  {cardWaiting && <span className="count unread-count" aria-label="A card is waiting">1</span>}
+                </button>
+              )}
+              {(inSeason() || view === 'christmas-card') && (
+                <button type="button" className={view === 'christmas-card' ? 'nav-i on' : 'nav-i'} title="Write a card"
+                  aria-current={view === 'christmas-card' ? 'page' : undefined}
+                  onClick={() => { setView('christmas-card'); setMenuOpen(false); }}>
+                  <Icon name="card" /><span className="lbl">Write a card</span>
+                </button>
+              )}
               <button type="button" className={view === 'notifications' || view === 'notify-settings' ? 'nav-i on' : 'nav-i'} title="Notifications"
                 aria-current={view === 'notifications' || view === 'notify-settings' ? 'page' : undefined} onClick={showNotifications}>
                 <Icon name="bell" /><span className="lbl">Notifications</span>
@@ -804,12 +850,19 @@ function WorkspaceInner({ user }) {
             partner={partner ? { name: partnerFirst, music: partnerMusic } : null} />
         ) : view === 'partner' || view === 'partner-settings' ? (
           <Partner user={user} api={partnerApi} contacts={contacts} nick={partnerApiNick}
+            cards={[christmas.theirs, christmas.mine, ...christmas.past].filter((c) => c?.openedAt)} onCard={(card) => setShow({ card, start: 'room' })}
+            onChristmas={inSeason() ? () => setView('christmas') : null}
             tab={view === 'partner-settings' ? 'settings' : 'together'} onTab={(k) => setView(k === 'settings' ? 'partner-settings' : 'partner')}
             live={{
               lists: [...openLists, ...unplacedAll], tasksByList: allTasks, items: notif.items, letters, chat: chatApi, partnerMusic, partnerNow,
               onOpenList: pick, onMessage: () => setView('chat'), onNewLetter: () => setCreating('letter'), onMusic: () => setView('music'),
               onAllActivity: () => { setNotifFilter('partner'); setView('notifications'); },
             }} />
+        ) : view === 'christmas' ? (
+          <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} onShow={setShow} onOpened={(c) => { if (c && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
+        ) : view === 'christmas-card' ? (
+          <ChristmasCard user={user} api={christmas} to={partnerApi.added || ''} onShow={setShow} onPartner={() => setView('partner')} onBack={() => setView('christmas')}
+            name={partner && partner.email === partnerApi.added ? partnerFirst : ''} />
         ) : view === 'notebooks' ? (
           <NotebooksPage api={chatApi} user={user} lists={lists || []} onOpenList={pick} onOpenChat={() => setView('chat')} withPartner={!!partnerEmail}
             nicks={partner && chatApi.other === partner.email ? partnerApiNick : null} />
@@ -878,6 +931,8 @@ function WorkspaceInner({ user }) {
           onRename={(l, t) => report(renameList(l, user, t), 'Name saved')}
           onDelete={onDelete} onLeave={onLeave} onClose={() => setDialog(null)} />
       )}
+
+      {show && <ChristmasShow card={show.card} demo={show.demo} start={show.start} music={!nowPlaying} onOpened={cardOpened} onClose={closeShow} />}
 
       {/* a task's alarm ringing (over everything, a call included) */}
       {alarmApi.ringing && splash === 'off' && <AlarmScreen api={alarmApi} />}
@@ -961,6 +1016,8 @@ const ICONS = {
   sidebar: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15 10l-2 2 2 2" /></>,
   logout: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
+  tree: <path d="M12 3 7 9h2.5L5.5 14.5h3L4.5 19h15l-4-4.5h3L14.5 9H17zM12 19v3" />,
+  card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6.5L20.5 7" /></>,
   heart: <path d="M12 20s-7-4.4-9-8.8C1.6 8 3.6 4.5 7 4.5c2 0 3.4 1.1 5 2.8 1.6-1.7 3-2.8 5-2.8 3.4 0 5.4 3.5 4 6.7C19 15.6 12 20 12 20z" />,
   bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
   chat: <><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z" /></>,

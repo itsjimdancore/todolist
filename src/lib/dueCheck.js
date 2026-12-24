@@ -29,9 +29,17 @@ async function listsOf(a, uid, email) {
   return [...all.values()].filter((l) => !l.archived && l.kind !== 'letter');
 }
 
+// Christmas cards that can be opened and haven't been, by who they're for (only looked up around 25 December)
+async function cardsWaiting(a, now) {
+  const d = new Date(now);
+  if (d.getUTCMonth() !== 11 || d.getUTCDate() < 24 || d.getUTCDate() > 27) return new Map();
+  const s = await a.db.collection('christmas').where('year', '==', d.getUTCFullYear()).get();
+  return new Map(s.docs.map((x) => x.data()).filter((c) => !c.openedAt && c.openAt.toMillis() <= now).map((c) => [c.to, c]));
+}
+
 // a: admin() · now: the time to check for (ms)
 export async function runDueCheck(a, now = Date.now()) {
-  const tally = { people: 0, turnedOff: 0, failed: 0, morning: 0, soon: 0, pushed: 0 }; // counts only: this is logged
+  const tally = { people: 0, turnedOff: 0, failed: 0, morning: 0, soon: 0, christmas: 0, pushed: 0 }; // counts only: this is logged
 
   // everyone with a device turned on
   const people = new Map();
@@ -52,6 +60,27 @@ export async function runDueCheck(a, now = Date.now()) {
     }
     return cache.get(l.id);
   };
+
+  // 25 and 26 December, from 7 in the morning: a card is waiting (lib/christmas.js). Never what it says, and not once it's been opened.
+  const cards = await cardsWaiting(a, now);
+  async function christmas({ uid, email, tokens }) {
+    const card = cards.get(email);
+    if (!card) return;
+    const ref = a.db.collection('dueState').doc(uid);
+    const send = await a.db.runTransaction(async (tx) => {
+      const state = (await tx.get(ref)).data() || {};
+      const clock = clockIn(validZone(state.tz) || FALLBACK_ZONE, now);
+      if (state.christmas === card.year || ![`${card.year}-12-25`, `${card.year}-12-26`].includes(clock.day) || clock.hour < 7) return false;
+      tx.set(ref, { christmas: card.year }, { merge: true });
+      return true;
+    });
+    if (!send) return;
+    tally.christmas += 1;
+    tally.pushed += await sendTo(a, tokens, {
+      title: 'Merry Christmas', body: 'Something is waiting for you under the tree.', link: `${origin()}/?view=christmas`,
+      tag: 'christmas', renotify: '1', reply: '',
+    }, 12 * 3600);
+  }
 
   async function remind({ uid, email, tokens }) {
     const prefs = (await a.db.collection('users').doc(uid).get()).data()?.notify || {};
@@ -93,7 +122,8 @@ export async function runDueCheck(a, now = Date.now()) {
   const everyone = [...people.values()];
   for (let i = 0; i < everyone.length; i += PARTS) {
     // one person's trouble never stops the others' reminders
-    const done = await Promise.allSettled(everyone.slice(i, i + PARTS).map(remind));
+    const some = everyone.slice(i, i + PARTS);
+    const done = await Promise.allSettled([...some.map(remind), ...some.map(christmas)]);
     for (const r of done) if (r.status === 'rejected') { tally.failed += 1; console.error('due-check:', r.reason?.code || r.reason?.message); }
   }
   return tally;

@@ -1,0 +1,156 @@
+/* The Christmas page (the countdown) and the page where the card is written. Nothing here uses the rest of the app's look. */
+.main:has(> .xp) { padding-top: 0; }
+.xp { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden auto; overscroll-behavior: contain; color: #fff6e3;
+  font-family: 'EB Garamond', Georgia, serif; font-size: 18px; line-height: 1.45; background: linear-gradient(#071026, #1d3566); scrollbar-color: #5674ae #0d1a38; }
+.xp h1, .xp h2 { font-family: 'Caveat', cursive; font-weight: 700; }
+.xp .xm-btn { font: 500 18px 'EB Garamond', Georgia, serif; }
+/* the countdown: one screen, sized by the page it's in (cqh, cqw), so there's never anything to scroll.
+   These first rules are a phone held upright; bigger and sideways screens change them below. Those ask for the page's own
+   width (@container), not the window's, because the sidebar takes some of it on a computer. */
+/* the house stands clear of the buttons: --up lifts the picture by what the snow lacks, and the snow's colour goes on below it */
+.xp-front { --up: max(0px, 146px + env(safe-area-inset-bottom) - 15.5cqh); background: linear-gradient(#a9bfe2, #a9bfe2) bottom / 100% calc(var(--up) + 1px) no-repeat, linear-gradient(#081127, #1a2f5a 58%, #44619a); }
+.xp-front .xm-ground { bottom: var(--up); }
+.xp-front::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--up) + 34px); background: linear-gradient(#a9bfe200, #a9bfe2 34px); pointer-events: none; }
+.xp-front .xm-moon { top: 40%; left: 7%; right: auto; }
+.xp-hero { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.xp-hero h1 { font: 700 min(15cqw, 11cqh)/1 'Caveat', cursive; margin-top: 1.6cqh; color: #fff6e0; text-shadow: 0 3px 24px rgb(7 16 38 / .75); }
+.xp-balls { --b: min(20.5cqw, 17cqh); list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: min(2.6cqw, 34px); }
+.xp-balls li { transform-origin: 50% 0; animation: xp-swing 5s ease-in-out infinite; }
+.xp-balls li:nth-child(2) { animation-delay: -1.3s; } .xp-balls li:nth-child(3) { animation-delay: -2.9s; } .xp-balls li:nth-child(4) { animation-delay: -3.8s; }
+@keyframes xp-swing { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(1.8deg); } }
+.xp-balls li::before { content: ''; display: block; width: 2px; margin: 0 auto; height: var(--h, 5cqh); background: linear-gradient(#e3b86900, #e3b869 40%); }
+.xp-balls li:nth-child(2) { --h: 11cqh; } .xp-balls li:nth-child(3) { --h: 7cqh; } .xp-balls li:nth-child(4) { --h: 13cqh; }
+.xp-balls .ball { position: relative; width: var(--b); aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: inset -10px -14px 30px rgb(0 0 0 / .38), 0 16px 30px rgb(0 0 0 / .35); }
+.xp-balls .ball::before { content: ''; position: absolute; top: -9px; width: 20px; height: 13px; border-radius: 4px 4px 2px 2px; background: linear-gradient(90deg, #9c722c, #f3d592, #9c722c); }
+.xp-balls .ball::after { content: ''; position: absolute; top: 13%; left: 17%; width: 24%; height: 13%; border-radius: 50%; background: #fff; opacity: .5; transform: rotate(-36deg); }
+.xp-balls .ruby .ball { background: radial-gradient(circle at 34% 30%, #dc4457, #a01c30 58%, #6b0f1f); }
+.xp-balls .gold .ball { background: radial-gradient(circle at 34% 30%, #ffe7a8, #d9a340 58%, #9a6a1a); color: #38210a; }
+.xp-balls .pine .ball { background: radial-gradient(circle at 34% 30%, #3d8f79, #17604f 58%, #0a372e); }
+.xp-balls .rose .ball { background: radial-gradient(circle at 34% 30%, #ffe3dd, #e3a19c 58%, #b0686a); color: #451c22; }
+.xp-balls b { font: 500 calc(var(--b) * .45)/1 'EB Garamond', Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
+.xp-balls small { font: 500 max(13px, calc(var(--b) * .15))/1.1 'EB Garamond', Georgia, serif; }
+/* by the thumb, on the snow, with the music under them */
+.xp-cta { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 76px); display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.xp-cta .xm-btn { flex: 1 1 0; max-width: 220px; min-height: 48px; padding-inline: 12px; white-space: nowrap; }
+.xp-cta .xm-btn:first-child:nth-last-child(3) { flex: 1 0 100%; max-width: 452px; }
+.xp-foot { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 16px); display: flex; justify-content: center; }
+.xp-songs { display: flex; gap: 8px; }
+.xm-show.page .xm-btn { font: 500 18px 'EB Garamond', Georgia, serif; }
+
+/* tablets and up: the buttons sit with the words, the music stays at the bottom */
+@container xm (min-width: 700px) {
+  .xp-front { --up: 0px; }
+  .xp-front .xm-moon { top: 45%; left: auto; right: 8%; }
+  .xp-balls li:nth-child(2) { --h: 10cqh; } .xp-balls li:nth-child(3) { --h: 6.5cqh; } .xp-balls li:nth-child(4) { --h: 11.5cqh; }
+  .xp-cta { position: static; margin-top: 2.6cqh; }
+  .xp-cta .xm-btn, .xp-cta .xm-btn:first-child:nth-last-child(3) { flex: none; max-width: none; padding-inline: 24px; }
+  .xp-foot { bottom: calc(env(safe-area-inset-bottom) + 3cqh); }
+}
+/* computers: room beside the words for the moon */
+@container xm (min-width: 1000px) {
+  .xp-front .xm-moon { top: 27%; right: 7%; }
+}
+/* a phone on its side: the countdown on the left, the house on the right */
+@container xm (min-width: 480px) and (max-height: 430px) {
+  .xp-front { --up: 0px; }
+  .xp-front .xm-ground { left: 76%; }
+  .xp-front .xm-moon { top: 9%; left: auto; right: 5%; width: 44px; }
+  .xp-hero { right: 48%; left: env(safe-area-inset-left); }
+  .xp-balls { --b: min(10.5cqw, 27cqh); gap: 1.6cqw; }
+  .xp-hero h1 { font-size: min(8.5cqw, 15cqh); }
+  .xp-cta { position: static; margin-top: 3cqh; gap: 8px; }
+  .xp-cta .xm-btn, .xp-cta .xm-btn:first-child:nth-last-child(3) { flex: none; min-height: 44px; padding: 8px 16px; }
+  .xp-foot { right: 48%; left: env(safe-area-inset-left); bottom: 10px; }
+}
+
+/* the card's page */
+.xp button:focus-visible, .xp input:focus-visible, .xp textarea:focus-visible { outline: 3px solid #ffe2a0; outline-offset: 2px; }
+
+/* one screen, like the countdown: the card takes whatever height is left, and nothing scrolls. First a phone held upright */
+.xp-study { container: xpdesk / size; overflow: hidden; display: flex; flex-direction: column; padding: 14px 18px calc(env(safe-area-inset-bottom) + 14px);
+  background: radial-gradient(ellipse at 34% 20%, rgb(255 205 130 / .5), transparent 58%), repeating-linear-gradient(91deg, rgb(48 22 10 / .32) 0 2px, transparent 2px 13px, rgb(255 210 160 / .05) 13px 15px, transparent 15px 37px), linear-gradient(#80492c, #5c301b); }
+.xp-back { flex: none; align-self: flex-start; min-height: 44px; margin-bottom: 14px; background: rgb(46 20 10 / .7) !important; }
+.xp-desk { flex: 1; min-height: 0; width: 100%; max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.xp-paper { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 22px 26px 24px; background: linear-gradient(90deg, #e6d7b9, #fbf4e5 6%, #fffaf0 55%, #f8efdc); color: #2c3350; border-radius: 3px 8px 8px 3px; box-shadow: 0 2px 0 #e2d3b6, 0 5px 0 #f3e8d2, 0 26px 44px rgb(20 6 0 / .5); rotate: -.6deg; }
+.xp-paper::before { content: ''; position: absolute; inset: 11px; border: 1.5px solid #cfa558; border-radius: 2px 5px 5px 2px; pointer-events: none; }
+.xp-paper h2 { font: 500 32px/1.1 'EB Garamond', Georgia, serif; text-align: center; color: #9c2b38; margin-bottom: 8px; }
+.xp-paper > * { flex: none; }
+.xp-paper .xc-swag { max-width: min(340px, 52cqh); }
+/* the class is repeated to win over the app's own size for typing on phones */
+.xp .xp-paper.xp-paper.xp-paper.xp-paper.xp-paper.xp-paper.xp-paper :is(input, textarea) { font-size: var(--ink, 25px) !important; }
+.xp .xp-paper.xp-paper.xp-paper.xp-paper.xp-paper.xp-paper.xp-paper.xp-paper .sign { font-size: 30px !important; }
+.xp .xp-paper :is(input, textarea) { width: 100%; border: 0; border-bottom: 1px dashed #cdb48c; border-radius: 0; background: none; padding: 2px; color: inherit; font: 600 25px/1.32 'Caveat', cursive; }
+.xp .xp-paper :is(input, textarea):focus { outline: none; border-bottom: 2px solid #9c2b38; }
+.xp .xp-paper ::placeholder { color: #80675f; opacity: 1; }
+.xp-paper .dear { display: flex; align-items: baseline; gap: 8px; font: 600 25px/1.32 'Caveat', cursive; margin-bottom: 8px; }
+.xp .xp-paper textarea { display: block; flex: 1; min-height: 0; resize: none; overflow: hidden auto; scrollbar-width: none; }
+.xp .xp-paper textarea::-webkit-scrollbar { display: none; }
+.xp .xp-paper .sign { display: block; width: 60%; margin: 8px 0 0 auto; text-align: right; color: #9c2b38; }
+.xp-paper .cnt { position: absolute; left: 28px; bottom: 26px; font-size: 16px; }
+/* the front of the card, standing beside the page being written */
+.xp-front-card { flex: none; width: min(172px, 24cqh); aspect-ratio: 440 / 640; border-radius: 2px 5px 5px 2px; overflow: hidden; rotate: 2.4deg; box-shadow: 0 1px 0 #e2d3b6, 0 14px 26px rgb(20 6 0 / .5); }
+.xp-side { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.xp-side .xp-front-card { display: none; }
+.xp-side p { font-size: 17px; line-height: 1.3; }
+.xp-side h1 { font-size: 30px; line-height: 1; color: #ffe6b3; }
+.xp-note h1 { font-size: clamp(34px, 6cqw, 48px); line-height: 1; color: #ffe6b3; }
+.xp-side .xm-btn:not(.gold) { background: rgb(46 20 10 / .7); } .xp-side .plain { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 4px; }
+.xp-side .two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.xp-seal { display: flex; align-items: center; gap: 14px; padding: 4px 8px 4px 0; border: 0; background: none; font: 600 32px/1 'Caveat', cursive; color: #fff6e3; }
+.xp-seal svg { width: 58px; height: 58px; filter: drop-shadow(0 6px 8px rgb(20 6 0 / .5)); transition: transform .2s ease; }
+.xp-seal:not(:disabled):hover svg { transform: scale(1.07) rotate(-6deg); } .xp-seal:not(:disabled):active svg { transform: scale(.94); }
+.xp-seal:disabled { cursor: not-allowed; color: #ecd7bd; } .xp-seal:disabled svg { filter: saturate(.35); opacity: .7; }
+.xp-note .big { width: 110px; height: 110px; filter: drop-shadow(0 8px 10px rgb(20 6 0 / .5)); }
+.xp-note { flex: 1; min-height: 0; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+/* wide enough for the card with everything else beside it */
+@container xpdesk (min-width: 620px) {
+  .xp-desk { flex-direction: row; align-items: center; justify-content: center; gap: clamp(24px, 5cqw, 60px); }
+  .xp-paper { flex: 1.25; align-self: center; height: 100%; max-height: 640px; max-width: 580px; }
+  .xp-side { flex: 1; min-width: 0; align-items: flex-start; text-align: left; gap: 14px; }
+  .xp-side .xp-front-card { display: block; }
+  .xp-side h1 { font-size: clamp(34px, 5cqw, 48px); }
+  .xp-side p { font-size: 18px; }
+  .xp-side .two { justify-content: flex-start; }
+  .xp-seal svg { width: 74px; height: 74px; }
+}
+/* short screens (a small phone, or one on its side): the words come before the decoration */
+@container xpdesk (max-height: 540px) {
+  .xp-side .xp-front-card { display: none; }
+  .xp-paper { padding-block: 16px; }
+  .xp-paper h2 { font-size: 26px; margin-bottom: 2px; }
+  .xp-paper .xc-swag { max-width: 190px; margin-bottom: 2px; }
+}
+@container xpdesk (max-height: 400px) {
+  .xp-back { margin-bottom: 8px; }
+  .xp-paper :is(h2, .xc-swag) { display: none; }
+  .xp-side { gap: 8px; }
+  .xp-side h1 { font-size: 30px; }
+  .xp-seal svg { width: 52px; height: 52px; }
+}
+/* a small phone held upright: the room goes to the message, and the buttons share a row */
+@container xpdesk (max-height: 640px) and (max-width: 619px) {
+  .xp-back { margin-bottom: 10px; }
+  .xp-desk { gap: 14px; }
+  .xp-paper { padding-block: 16px; }
+  .xp-paper h2 { display: none; }
+  .xp-paper .xc-swag { max-width: 210px; margin-bottom: 0; }
+  .xp-side { flex-flow: row wrap; justify-content: center; gap: 8px 14px; }
+  .xp-side h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .xp-side p { flex: 0 0 100%; font-size: 16px; }
+  .xp-seal { font-size: 26px; gap: 8px; padding: 0; }
+  .xp-seal svg { width: 46px; height: 46px; }
+  .xp-side .xm-btn { padding-inline: 16px; }
+}
+@container xpdesk (max-height: 540px) and (max-width: 619px) {
+  .xp-paper .xc-swag { display: none; }
+}
+/* the keyboard has taken half of an upright phone: only the card, until the typing is done */
+@container xpdesk (max-height: 400px) and (max-width: 619px) {
+  .xp-back:has(~ .xp-desk .xp-paper :focus), .xp-paper:has(:focus) ~ .xp-side { display: none; }
+}
+@media (max-width: 640px) {
+  .xm-show.page .xm-acts .xm-btn { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-balls li { animation: none; }
+}

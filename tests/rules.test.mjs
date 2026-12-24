@@ -1378,3 +1378,56 @@ describe('task alarms', () => {
     await assertFails(setDoc(mine('reader'), { taskId: 't1' }));
   });
 });
+
+describe('christmas cards', () => {
+  const Y = new Date().getFullYear();
+  const id = (who, y = Y) => `${y}_${people[who].uid}`;
+  const at = (who, from = 'owner', y = Y) => doc(as(who), 'christmas', id(from, y));
+  const card = (extra = {}) => ({
+    from: 'owner@test.com', fromName: 'Owner', to: 'stranger@test.com', toName: 'Love', message: 'Merry Christmas', sign: 'Me',
+    year: Y, openAt: new Date(Y, 11, 25), openedAt: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra,
+  });
+  const seed = (openAt, extra = {}) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'christmas', id('owner')),
+    { ...card(), createdAt: new Date(), updatedAt: new Date(), openAt, ...extra }));
+  const later = () => new Date(Date.now() + 3600000);
+  const earlier = () => new Date(Date.now() - 3600000);
+  beforeEach(() => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'partners', 'owner'),
+    { email: 'owner@test.com', name: 'O', partnerEmail: 'stranger@test.com', createdAt: new Date() })));
+
+  test('I can write, change and remove one to my partner', async () => {
+    await assertSucceeds(getDoc(at('owner'))); // none yet
+    await assertSucceeds(setDoc(at('owner'), card()));
+    await assertSucceeds(updateDoc(at('owner'), { message: 'Better words', updatedAt: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(at('owner')));
+  });
+  test('only to my partner, as myself, opening at Christmas', async () => {
+    await assertFails(setDoc(at('owner'), card({ to: 'reader@test.com' })));
+    await assertFails(setDoc(at('owner'), card({ from: 'rw@test.com' })));
+    await assertFails(setDoc(at('owner'), card({ openAt: new Date(Y, 11, 1) })));
+    await assertFails(setDoc(at('owner'), card({ message: 'x'.repeat(1501) })));
+    await assertFails(setDoc(at('owner'), card({ year: Y + 1 })));
+    await assertFails(setDoc(at('stranger'), card()));
+    await assertFails(setDoc(at('stranger', 'stranger'), card({ from: 'stranger@test.com', to: 'owner@test.com' }))); // hasn't named a partner
+  });
+  test("they can't read it, or tell there is one, before it opens", async () => {
+    await assertFails(getDoc(at('stranger')));
+    await seed(later());
+    await assertFails(getDoc(at('stranger')));
+    await assertFails(getDocs(query(collection(as('stranger'), 'christmas'), where('to', '==', 'stranger@test.com'))));
+    await assertFails(updateDoc(at('stranger'), { openedAt: serverTimestamp() }));
+  });
+  test('once it opens they can read it and mark it opened, once, and nothing else', async () => {
+    await seed(earlier());
+    await assertSucceeds(getDoc(at('stranger')));
+    await assertFails(updateDoc(at('stranger'), { message: 'changed' }));
+    await assertSucceeds(updateDoc(at('stranger'), { openedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at('stranger'), { openedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at('owner'), { message: 'too late', updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(at('stranger')));
+  });
+  test('nobody else ever can', async () => {
+    await seed(earlier());
+    await assertFails(getDoc(at('reader')));
+    await assertFails(updateDoc(at('reader'), { openedAt: serverTimestamp() }));
+  });
+});

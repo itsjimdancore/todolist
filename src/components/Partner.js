@@ -93,7 +93,7 @@ export function PartnerPrompt({ user, api }) {
 // Wide: the partner card, nicknames and requests on the left, "What you share" on the right, removing at the bottom.
 // Narrow: the same, one under the other.
 // tab: 'together' (the live dashboard, once I can see theirs) or 'settings' (all of the below). live: what the dashboard shows.
-export default function Partner({ user, api, contacts = [], nick = null, tab = 'together', onTab = () => {}, live = null }) {
+export default function Partner({ user, api, contacts = [], nick = null, tab = 'together', onTab = () => {}, live = null, cards = [], onCard, onChristmas = null }) {
   const toast = useToast();
   const me = emailOf(user);
   const [email, setEmail] = useState('');
@@ -177,6 +177,26 @@ export default function Partner({ user, api, contacts = [], nick = null, tab = '
           <PartnerTogether {...live} user={user} me={mePerson} partner={partner} name={first(partner)} both={both} nick={nick} busy={busy}
             onAddBack={() => run(() => addPartner(user, partner.email), `You and ${first(partner)} are partners now`)} />
         ) : null}
+        {/* Christmas cards we've opened (Workspace › christmas), kept here to open again */}
+        {!loading && partner && (cards.length > 0 || onChristmas) && (
+          <section className="bd-sec" aria-labelledby="bd-xmas">
+            <h2 id="bd-xmas">Christmas cards</h2>
+            <ul className="bd-rows">
+              {cards.map((c) => (
+                <li key={c.id} className="bd-row">
+                  <div className="bd-row-t"><b>Christmas {c.year}</b><span>{c.id.endsWith(user.uid) ? `To ${c.toName || first(partner)}` : `From ${c.sign || c.fromName}`}</span></div>
+                  <div className="bd-btns"><button type="button" className="btn small" onClick={() => onCard(c)}>Open</button></div>
+                </li>
+              ))}
+              {onChristmas && (
+                <li className="bd-row">
+                  <div className="bd-row-t"><b>This Christmas</b><span>The countdown, the tree and carols</span></div>
+                  <div className="bd-btns"><button type="button" className="btn small" onClick={onChristmas}>Open</button></div>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
         {loading && !together && (
           <div className="bd" role="status" aria-busy="true" aria-label="Loading your partner settings">
             <div className="bd-bond bd-skel" aria-hidden="true" />

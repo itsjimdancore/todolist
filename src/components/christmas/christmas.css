@@ -1,0 +1,174 @@
+/* Christmas: the sitting room, the snowy night, the card, and their page. Loaded only when one of them is shown. */
+.xm-room { position: relative; width: 100%; height: 100%; overflow: hidden; background: #22342f; user-select: none; -webkit-user-select: none; }
+.xm-room > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: transform; }
+.xm-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.xm-initial { font: 700 46px 'Caveat', cursive; fill: #f7e6bd; }
+
+/* lights: each comes on in its turn, from the bottom of the tree to the star; they all go off together */
+.xm-lit { opacity: 0; transition: opacity .35s ease; }
+.xm-room.on .xm-lit { opacity: var(--full, 1); transition: opacity .5s ease var(--on, 0ms); }
+.xm-tw { animation: xm-tw 3.4s ease-in-out infinite; }
+.xm-tw.g1 { animation-delay: -.7s; } .xm-tw.g2 { animation-delay: -1.5s; } .xm-tw.g3 { animation-delay: -2.2s; } .xm-tw.g4 { animation-delay: -2.9s; }
+@keyframes xm-tw { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+.xm-dusk { opacity: .66; transition: opacity 1.2s ease; pointer-events: none; }
+.xm-room.on .xm-dusk { opacity: .2; }
+.xm-firelight { opacity: .62; animation: xm-flick 2.6s ease-in-out infinite; pointer-events: none; }
+.xm-room.on .xm-firelight { opacity: .34; animation-name: xm-flick-on; }
+@keyframes xm-flick { 0%, 100% { opacity: .62; } 30% { opacity: .5; } 55% { opacity: .7; } 78% { opacity: .55; } }
+@keyframes xm-flick-on { 0%, 100% { opacity: .34; } 30% { opacity: .26; } 55% { opacity: .38; } 78% { opacity: .3; } }
+.xm-hearth { animation: xm-flick 1.9s ease-in-out infinite; }
+.xm-flames path { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-flame 1.1s ease-in-out infinite alternate; }
+.xm-flames .f2 { animation-duration: .8s; animation-delay: -.3s; } .xm-flames .f3 { animation-duration: .6s; animation-delay: -.2s; }
+@keyframes xm-flame { 0% { transform: scale(1, .9) skewX(-3deg); } 50% { transform: scale(.94, 1.07) skewX(2deg); } 100% { transform: scale(1.04, .97) skewX(4deg); } }
+.xm-candle { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-flame 1.3s ease-in-out infinite alternate; }
+.xm-flake { fill: #fff; opacity: .85; animation: xm-fall 8s linear infinite; }
+@keyframes xm-fall { to { transform: translate(18px, 336px); } }
+.xm-gift { cursor: pointer; outline: none; }
+.xm-gift > * { transform-box: fill-box; }
+.xm-gift:focus-visible rect { stroke: #fff3cc; stroke-width: 3; }
+
+/* ---------- full screen: the night, the room, the card ---------- */
+.xm-show { position: fixed; inset: 0; z-index: 950; overflow: hidden; background: #0b1530; color: #fff6e3; font-family: var(--body); outline: none; animation: xm-in .6s ease both; }
+/* the Christmas page itself, once the countdown is over: the same, in the page's place */
+.main:has(> .xm-show.page) { padding-top: 0; }
+.xm-show.page { position: relative; inset: auto; z-index: 0; flex: 1; min-height: 0; width: 100%; container: xm / size; }
+.xm-acts.now { animation: none; }
+.xm-scene { position: absolute; inset: 0; animation: xm-in 1.1s ease both; }
+.xm-scene.out { animation: xm-out 1.2s ease both; }
+@keyframes xm-in { from { opacity: 0; } }
+@keyframes xm-out { to { opacity: 0; } }
+.xm-top { position: absolute; z-index: 7; top: calc(env(safe-area-inset-top) + 14px); left: 16px; right: 16px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.xm-top > * { pointer-events: auto; }
+.xm-top .grow { flex: 1; }
+.xm-demo { font: 600 12.5px var(--mono); padding: 7px 12px; border-radius: 999px; background: #f3cf78; color: #3a240a; }
+.xm-btn { min-height: 46px; padding: 11px 20px; border-radius: 999px; border: 1px solid rgb(255 240 210 / .36); background: rgb(18 26 34 / .72); color: #fff6e3; font: 500 15px var(--mono); display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+.xm-btn:hover { background: rgb(38 48 56 / .85); }
+.xm-btn.gold { background: #f3cf78; border-color: #f3cf78; color: #3a240a; font-weight: 600; }
+.xm-btn.gold:hover { background: #ffdf94; }
+.xm-btn.round { width: 44px; min-height: 44px; padding: 0; }
+.xm-btn:focus-visible { outline: 3px solid #fff3cc; outline-offset: 3px; }
+.xm-btn svg { flex: none; }
+.xm-acts { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; animation: xm-up .7s ease 2.4s both; }
+@keyframes xm-up { from { opacity: 0; transform: translateY(16px); } }
+
+/* the snowy night */
+.xm-night { background: linear-gradient(#081127, #1a2f5a 58%, #44619a); }
+.xm-night svg:not(button svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xm-night .xm-ground { inset: auto; bottom: 0; left: 50%; width: auto; height: 100%; aspect-ratio: 1; margin: 0; translate: -50% 0; overflow: visible; }
+.xm-moon { position: absolute; top: 9%; right: 13%; width: clamp(54px, 9vmin, 92px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbea, #f1e3b8); box-shadow: 0 0 60px 18px rgb(255 240 200 / .28); }
+.xm-star { fill: #fff; animation: xm-tw 4s ease-in-out infinite; }
+.xm-star.b { animation-delay: -1.4s; } .xm-star.c { animation-delay: -2.7s; }
+.xm-land { transform-origin: 500px 742px; }
+.xm-night.go .xm-land { animation: xm-zoom 3.2s cubic-bezier(.6, 0, .75, .4) both; }
+@keyframes xm-zoom { to { transform: translateY(-242px) scale(16); } }
+.xm-glowwin { animation: xm-flick-w 4s ease-in-out infinite; }
+@keyframes xm-flick-w { 50% { opacity: .86; } }
+.xm-words { position: absolute; left: 20px; right: 20px; top: 24%; text-align: center; font-family: 'Caveat', cursive; text-shadow: 0 2px 22px rgb(8 17 39 / .7); transition: opacity .8s ease; }
+.xm-night.go .xm-words { opacity: 0; }
+.xm-words span { display: block; }
+.xm-words i, .xm-words .l2 { font-style: normal; padding: .06em .12em; animation: xm-write 1.6s cubic-bezier(.45, .1, .5, .95) 2.7s both; }
+.xm-words i { display: inline-block; }
+.xm-words i:first-child { animation-duration: 1.2s; animation-delay: 1.4s; }
+.xm-words .l1 { font-size: clamp(58px, 15.5vw, 132px); line-height: 1; font-weight: 700; color: #fff6e0; }
+.xm-words .l2 { font-size: clamp(44px, 12vw, 92px); line-height: 1.12; font-weight: 600; color: #f7d488; animation-duration: 2s; animation-delay: 4.4s; overflow-wrap: anywhere; }
+@media (min-aspect-ratio: 1/1) {
+  .xm-words { top: max(5%, 20px); }
+  .xm-words .l1 { font-size: min(10vw, 12.5vh); }
+  .xm-words .l2 { font-size: min(7vw, 8.5vh); }
+}
+@keyframes xm-write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% 0); } }
+
+/* the present, the envelope and the card */
+.xm-open { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: rgb(10 12 24 / .74); animation: xm-in .7s ease both; padding: 74px 16px 24px; }
+.xm-gone { animation: xm-out .4s ease both !important; pointer-events: none; }
+.xm-stage { position: relative; width: min(330px, 84vw); height: 420px; }
+.xm-box { position: absolute; left: 50%; bottom: 0; width: 270px; margin-left: -135px; overflow: visible; }
+.xm-box.back { animation: xm-drop .9s cubic-bezier(.2, .9, .3, 1.15) both, xm-sink .8s ease 4.2s forwards; }
+.xm-box.front { z-index: 2; animation: xm-drop .9s cubic-bezier(.2, .9, .3, 1.15) both, xm-sink .8s ease 4.2s forwards; }
+@keyframes xm-drop { from { transform: translateY(-70vh); } }
+@keyframes xm-sink { to { transform: translateY(90px); opacity: 0; } }
+.xm-bow { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-untie .7s ease-in 1.3s forwards; }
+@keyframes xm-untie { 40% { transform: scale(1.12, .9); } to { transform: scale(1.7, .1); opacity: 0; } }
+.xm-lid { transform-box: fill-box; transform-origin: 100% 100%; animation: xm-lid .9s cubic-bezier(.3, .1, .3, 1) 2s forwards; }
+@keyframes xm-lid { to { transform: translate(96px, -70px) rotate(38deg); opacity: 0; } }
+.xm-spark { position: absolute; left: 50%; bottom: 170px; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #ffe2a0; opacity: 0; animation: xm-spark 1.5s ease-out 2.15s both; }
+@keyframes xm-spark { 0% { opacity: 0; transform: none; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.3); } }
+.xm-env { position: absolute; z-index: 1; left: 0; right: 0; top: 92px; height: 218px; margin: 0 auto; border: 0; padding: 0; background: none; perspective: 900px; animation: xm-rise 1.7s cubic-bezier(.2, .75, .25, 1) 2.4s both; }
+@keyframes xm-rise { from { transform: translateY(170px) scale(.62); opacity: 0; } 20% { opacity: 1; } }
+.xm-env:focus-visible { outline: 3px solid #fff3cc; outline-offset: 8px; border-radius: 8px; }
+.xm-env .body { position: absolute; inset: 0; border-radius: 7px; background: linear-gradient(165deg, #fbf3e2, #ead9ba); box-shadow: 0 22px 44px rgb(0 0 0 / .45); }
+.xm-env .folds { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xm-env .flap { position: absolute; inset: 0 0 auto; height: 124px; background: linear-gradient(#f3e6cb, #dcc79f); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; }
+.xm-env .to { position: absolute; left: 12px; right: 12px; bottom: 16px; font: 600 33px/1.05 'Caveat', cursive; color: #5a2430; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xm-seal { position: absolute; left: 50%; top: 92px; width: 62px; height: 62px; margin-left: -31px; animation: xm-pulse 1.8s ease-in-out 4.4s infinite; }
+@keyframes xm-pulse { 50% { transform: scale(1.1); } }
+.xm-hint { position: absolute; left: -20px; right: -20px; top: 330px; text-align: center; font: 500 15px var(--mono); color: #fff0d0; animation: xm-in .6s ease 4.4s both; }
+.xm-open.broken .xm-seal { animation: xm-break .45s ease-in forwards; }
+@keyframes xm-break { to { transform: scale(1.35) rotate(24deg); opacity: 0; } }
+.xm-open.broken .flap { transition: transform .55s ease .3s; transform: rotateX(178deg); }
+.xm-open.broken .xm-env { animation: xm-out .5s ease .75s both; }
+.xm-open.broken .xm-hint { visibility: hidden; }
+
+.xm-card { position: relative; width: min(440px, 100%); aspect-ratio: 440 / 640; max-height: 100%; min-height: 0; perspective: 1700px; }
+.xm-show .xm-card { animation: xm-cardin .8s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes xm-cardin { from { opacity: 0; transform: translateY(60px) scale(.8); } }
+.xm-inside { position: absolute; inset: 0; border-radius: 3px 7px 7px 3px; background: linear-gradient(90deg, #e6d7b9, #fbf4e5 7%, #fffaf0 55%, #f8efdc); color: #2c3350; box-shadow: 0 1px 0 #e2d3b6, 0 3px 0 #f6ecd8, 0 26px 60px rgb(0 0 0 / .5); display: flex; flex-direction: column; overflow: hidden; }
+.xm-inside::before { content: ''; position: absolute; inset: 12px; border: 1px solid #cfa558; border-radius: 2px; pointer-events: none; }
+.xm-inside .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 13px; padding: 20px clamp(18px, 6vw, 32px) 26px; outline-offset: -3px; }
+.xm-inside h2 { font: 500 30px/1.1 'EB Garamond', Georgia, serif; color: #9c2b38; text-align: center; margin-bottom: 18px; }
+.xm-inside p { font: 600 25px/1.32 'Caveat', cursive; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xm-inside .dear { margin-bottom: 8px; }
+.xm-inside .sign { margin-top: 18px; text-align: right; font-size: 30px; color: #9c2b38; }
+/* the front turns over on the fold. A phone has room for one page, so the front fades once it's out of the way */
+.xm-leaf { position: absolute; inset: 0; transform-origin: 0 50%; transform-style: preserve-3d; animation: xm-turn 1.8s cubic-bezier(.5, .05, .25, 1) 2.1s both; pointer-events: none; }
+.xm-cover, .xm-back { position: absolute; inset: 0; overflow: hidden; border-radius: 3px 7px 7px 3px; background: #f7edd9; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.xm-cover { box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
+.xm-back { transform: rotateY(180deg); border-radius: 7px 3px 3px 7px; background: linear-gradient(90deg, #f3e8d2 80%, #dccbab); }
+.xm-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / .55) 50%, transparent 58%) no-repeat 0 0 / 300% 100%; animation: xm-shine 1.5s ease .7s both; }
+@keyframes xm-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes xm-turn { 85% { opacity: 1; } to { transform: rotateY(-150deg); opacity: 0; } }
+@keyframes xm-fold { to { transform: rotateY(-180deg); } }
+@keyframes xm-slide { from { translate: 0; } to { translate: 50%; } }
+.xc-front, .xc-left { display: block; width: 100%; height: 100%; }
+.xc-swag { display: block; width: 100%; max-width: 340px; margin: 0 auto 8px; overflow: visible; }
+.xc-merry { font: 700 57px 'Caveat', cursive; fill: #a81f30; }
+.xc-year { font: 500 19px 'EB Garamond', Georgia, serif; letter-spacing: 3px; fill: #8a6420; }
+.xc-ini { font: 700 92px 'Caveat', cursive; fill: #a81f30; }
+/* room for both pages: the card slides over as it opens, and lies open like a real one */
+.xm-open.read { container: xmcard / size; }
+@container xmcard (min-width: 780px) and (min-height: 540px) {
+  .xm-open.read .xm-card { width: min(440px, 46cqw); animation: xm-cardin .8s cubic-bezier(.2, .8, .3, 1) both, xm-slide 1.8s cubic-bezier(.5, .05, .25, 1) 2.1s both; }
+  .xm-leaf { animation-name: xm-fold; }
+}
+
+/* it's given the focus as the card opens, so it can be scrolled by keyboard: no ring needed */
+.xm-show .scroll:focus { outline: none; }
+
+@media (max-width: 640px) {
+  .xm-acts { gap: 12px; bottom: calc(env(safe-area-inset-bottom) + 16px); }
+  .xm-acts .xm-btn { flex: 1 1 auto; min-height: 48px; padding-inline: 12px; }
+  .xm-acts .xm-btn.gold { flex-basis: 100%; order: 1; } /* the main one on its own row, nearest the thumb */
+}
+
+/* a phone on its side: the present and its envelope are smaller, and the way back sits beside the card */
+.xm-open.read { grid-template-rows: minmax(0, 1fr) auto; gap: 16px; }
+@media (max-height: 480px) {
+  .xm-open { padding: 12px 70px; }
+  .xm-stage { zoom: .68; }
+  .xm-open.read { grid-template: minmax(0, 1fr) / minmax(0, 440px) auto; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xm-tw, .xm-star, .xm-firelight, .xm-hearth, .xm-flames path, .xm-candle, .xm-flake, .xm-glowwin, .xm-seal { animation: none; }
+  .xm-lit { transition-delay: 0ms !important; }
+  .xm-words i, .xm-words .l2 { animation-name: xm-in; }
+  .xm-night.go .xm-land { animation: none; }
+  .xm-box, .xm-spark { display: none; }
+  .xm-env, .xm-show .xm-card { animation: xm-in .6s ease both; }
+  .xm-hint { animation-delay: .3s; }
+  .xm-leaf, .xm-open.read .xm-leaf { animation: xm-out .8s ease 1.6s both; }
+  .xm-open.read .xm-card { animation: xm-in .6s ease both; }
+  .xm-cover::after { display: none; }
+  .xm-acts { animation: xm-in .6s ease both; }
+  .xm-open.broken .flap { transition: none; }
+}

@@ -820,6 +820,36 @@ service cloud.firestore {
       allow delete: if hasEmail() && (uid == request.auth.uid || resource.data.partnerEmail == myEmail());
     }
 
+    // ---------- christmas/{year}_{uid}: my Christmas card to my partner (src/lib/christmas.js) ----------
+    // Only to the person I named as my partner. They can't read it before openAt (it looks the same as no card), and
+    // can then only say they've opened it. I can change it until they have.
+    match /christmas/{cardId} {
+      function isMine() { return signedIn() && cardId.matches('^[0-9]{4}_' + request.auth.uid + '$'); }
+      function validCard(d) {
+        return d.keys().hasOnly(['from', 'fromName', 'to', 'toName', 'message', 'sign', 'year', 'openAt', 'openedAt', 'createdAt', 'updatedAt'])
+          && d.from == myEmail() && d.fromName is string && d.fromName.size() <= 120
+          && exists(partnerRef(request.auth.uid)) && d.to == get(partnerRef(request.auth.uid)).data.partnerEmail
+          && d.toName is string && d.toName.size() <= 60
+          && d.message is string && d.message.size() >= 1 && d.message.size() <= 1500
+          && d.sign is string && d.sign.size() <= 60
+          && d.year is int && cardId == string(d.year) + '_' + request.auth.uid
+          // midnight on 25 December somewhere on earth
+          && d.openAt is timestamp
+          && d.openAt >= timestamp.date(d.year, 12, 24) + duration.value(10, 'h')
+          && d.openAt <= timestamp.date(d.year, 12, 25) + duration.value(12, 'h')
+          && d.openedAt == null && d.updatedAt == request.time;
+      }
+      allow read: if isMine() || (hasEmail() && resource != null && resource.data.to == myEmail() && request.time >= resource.data.openAt);
+      allow create: if hasEmail() && isMine() && validCard(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if hasEmail() && (
+        (isMine() && resource.data.openedAt == null && validCard(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.openAt == resource.data.openAt)
+        || (resource.data.to == myEmail() && request.time >= resource.data.openAt && resource.data.openedAt == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openedAt'])
+          && request.resource.data.openedAt == request.time));
+      allow delete: if isMine();
+    }
+
     match /activity/{activityId} {
       function mayActivity(kind, role) {
         return (kind in ['comment', 'comment-edit', 'comment-delete', 'feedback', 'feedback-reply', 'rating'] && canComment(role))
