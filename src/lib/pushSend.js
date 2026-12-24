@@ -51,7 +51,7 @@ async function chatDevices(a, to) {
   }
   return wanted;
 }
-async function sendTo(a, tokens, data, ttl) {
+export async function sendTo(a, tokens, data, ttl) {
   if (!tokens.length) return 0;
   const res = await a.messaging.sendEachForMulticast({ tokens, data, webpush: { headers: { Urgency: 'high', TTL: String(ttl) } } }).catch(() => null);
   if (!res) return 0;

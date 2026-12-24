@@ -3,12 +3,13 @@
 //    closed, as a keepalive request the browser finishes even after the page is gone. A Firestore write from the
 //    page itself often never leaves a phone that's freezing the app, which left people "online", or last active
 //    minutes too early. Marks the caller's own card offline, last active now (the server's time).
-//  · "I'm back" ({ state: 'back', since }): the app was opened, or came back on screen. After 30 minutes or more
+//  · "I'm back" ({ state: 'back', since, tz }): the app was opened, or came back on screen. After 30 minutes or more
 //    away, my partner is told: "Sam is back" in their bell (an activity doc) and on their devices, unless they've
 //    turned "My partner is back" off. since: when the app last saw me (the card can already say I'm here by now,
 //    since the app saves that too).
 import { createHash } from 'node:crypto';
 import { admin, caller } from '@/lib/pushAdmin';
+import { validZone } from '@/lib/dueReminders';
 import { deliverPartner, partnersOf, prefsOfEmail } from '@/lib/pushSend';
 import { sinceText } from '@/lib/activityText';
 
@@ -34,6 +35,10 @@ export async function POST(req) {
     if (card?.exists) await ref.update({ online: false, lastSeen: a.FieldValue.serverTimestamp() }).catch(() => {});
     return Response.json({ ok: true });
   }
+
+  // where I am: due reminders arrive in my morning (/api/due-check; dueState/* is server-only)
+  const tz = validZone(body.tz);
+  if (tz) await a.db.collection('dueState').doc(me.uid).set({ tz }, { merge: true }).catch(() => {});
 
   // how long was I away? The card, if it still says I'd left (or its "online" is stale); else what the app saw
   const now = Date.now();

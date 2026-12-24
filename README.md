@@ -292,6 +292,13 @@ alongside the in-app toast; turn off **Also while I'm using the app** to get jus
 - `public/push-sw.js` shows the notification (the emblem as its icon, the list as its title) and opens
   that list when it's clicked.
 
+**Due today**
+
+`/api/due-check` sends what's due with nobody's app open: one notification at about 8 in the morning (each
+person's own time zone) with the tasks and steps due that day, and one shortly before a task with a start time.
+Vercel runs it every 30 minutes (`schedules` in `vercel.json`); see the project's **Schedules** page for its runs.
+It's on by default; the switch is **Due tasks and steps** in Notification settings.
+
 **Setup**
 
 1. **VAPID key:** Firebase console → ⚙ Project settings → **Cloud Messaging** → **Web Push certificates** →

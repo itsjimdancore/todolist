@@ -111,7 +111,7 @@ export default function NotifySettings({ user, onClose, page = false }) {
             {deviceOn && (
               <div className="ns-test">
                 <button type="button" className="btn" onClick={test} disabled={testing}>{testing ? 'Sending…' : 'Send a test notification'}</button>
-                <span>Notifications come from other people&apos;s changes, never your own, so this is the way to try it yourself.</span>
+                <span>Notifications come from other people&apos;s changes and from what&apos;s due, so this is the way to try it right away.</span>
               </div>
             )}
             <Row title="Alarm sound"

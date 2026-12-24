@@ -569,7 +569,7 @@ export default function Calendar({ lists, byList, user, onOpen, shares = null, w
                 {week.map((key) => {
                   const items = byDay.get(key) || [];
                   const hol = holidays.byDay.get(key);
-                  const cls = ['cal-day', !sameMonth(key, ym) && 'out', key === today && 'today', key === cursor && 'sel', hol && 'holiday',
+                  const cls = ['cal-day', !sameMonth(key, ym) && 'out', key === today && 'today', key === cursor && 'picked', hol && 'holiday',
                     dropDay === key && 'drop', quick?.day === key && quick.start == null && 'pending',
                     rangeCls(key, byDay, weekday(fromKey(key)) === 0, weekday(fromKey(key)) === 6)].filter(Boolean).join(' ');
                   return (
@@ -921,7 +921,7 @@ function MiniMonth({ year, month, today, cursor, byDay, holidays, onPickMonth, o
           if (d.getMonth() !== month) return <span key={key} className="mm-d out" aria-hidden="true" />;
           const hol = holidays.get(key);
           const n = (byDay.get(key) || []).length;
-          const cls = ['mm-d', weekday(d) >= 5 && 'wkend', key === today && 'today', key === cursor && 'sel', hol && 'holiday',
+          const cls = ['mm-d', weekday(d) >= 5 && 'wkend', key === today && 'today', key === cursor && 'picked', hol && 'holiday',
             rangeCls(key, byDay, weekday(d) === 0 || d.getDate() === 1, weekday(d) === 6 || addDays(key, 1).slice(0, 7) !== key.slice(0, 7))].filter(Boolean).join(' ');
           const label = [longDay(key), hol && `public holiday: ${hol.name}`, n && `${n} task${n > 1 ? 's' : ''}`].filter(Boolean).join(', ');
           return (
@@ -952,7 +952,7 @@ function JumpPicker({ view, at, today, cursor, byDay, holidays, onYear, onMonth,
 
   // each step opens on the one you're at: the years scrolled to it, and the keyboard on it
   useLayoutEffect(() => {
-    const el = body.current?.querySelector('.on, .mm-d.sel') || body.current?.querySelector('button:not(:disabled)');
+    const el = body.current?.querySelector('.on, .mm-d.picked') || body.current?.querySelector('button:not(:disabled)');
     if (stage === 'years' && el) body.current.scrollTop = el.offsetTop - (body.current.clientHeight - el.offsetHeight) / 2;
     el?.focus({ preventScroll: true });
   }, [stage]);

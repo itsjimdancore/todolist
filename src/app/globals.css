@@ -1640,7 +1640,7 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
 .mm-d.wkend { color: var(--muted); }
 .mm-d:hover { background: var(--sunk); }
 .mm-d.holiday { background: var(--hol-soft); color: var(--hol); font-weight: 700; }
-.mm-d.sel { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mm-d.picked { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mm-d.today { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .mm-d i { position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
 .mm-d.today i { background: var(--accent-ink); }
@@ -1698,7 +1698,7 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
   .mm { padding: 8px; }
   .cal-hol { display: none; }
   .cal-day.holiday:not(.out) { background: none; }
-  .cal-day.holiday:not(.today):not(.sel) .cal-num { background: var(--hol-soft); }
+  .cal-day.holiday:not(.today):not(.picked) .cal-num { background: var(--hol-soft); }
 }
 @media (max-width: 560px) {
   .yr-grid { gap: 6px; }
@@ -1843,7 +1843,7 @@ button.due:hover { border-color: var(--accent); color: var(--fg); }
   .cal-day { height: 54px; align-items: center; gap: 4px; padding: 5px 0; }
   .cal-day + .cal-day { border-left: none; }
   .cal-row + .cal-row { border-top: none; }
-  .cal-day.sel { background: var(--accent-soft); border-radius: 10px; }
+  .cal-day.picked { background: var(--accent-soft); border-radius: 10px; }
   .cal-num { align-self: center; width: 32px; height: 32px; border-radius: 50%; }
   .cal-chips { display: none; }
   .cal-dots { display: flex; gap: 3px; height: 5px; }
@@ -2958,8 +2958,8 @@ button.nm-l:hover { color: var(--fg); text-decoration: underline; }
 /* Month view: the picked day's activities beside the month (under it on smaller screens) */
 .cal-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
 .cal-day { cursor: pointer; }
-.cal-day.sel:not(.today) .cal-num { background: var(--accent-soft); color: var(--accent); }
-.cal-day.sel { box-shadow: inset 0 0 0 2px rgb(79 194 176 / .55); }
+.cal-day.picked:not(.today) .cal-num { background: var(--accent-soft); color: var(--accent); }
+.cal-day.picked { box-shadow: inset 0 0 0 2px rgb(79 194 176 / .55); }
 .cal-split > .cal-agenda { position: sticky; top: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
   max-height: calc(100dvh - 220px); overflow-y: auto; overscroll-behavior: contain; }
 .cal-agenda-h { align-items: center; }
@@ -2972,7 +2972,7 @@ button.nm-l:hover { color: var(--fg); text-decoration: underline; }
   .cal-split > .cal-agenda { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 860px) {
-  .cal-day.sel { box-shadow: none; }
+  .cal-day.picked { box-shadow: none; }
   .cal-split > .cal-agenda { padding: 4px 2px 0; border: none; background: none; }
   .cal-agenda-acts .btn { height: 34px; padding: 0 14px; }
   .cal-agenda-empty .btn { width: min(320px, 100%); height: 46px; }
@@ -4151,10 +4151,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .in-range.range-end::after { right: 3px; border-right-width: 2px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
 /* inside the band, the grid line between two days goes, so the band runs on unbroken */
 .cal-day.in-range:not(.range-start), .wk-cell.in-range:not(.range-start) { border-left-width: 0; }
-.cal-day.in-range:not(.today):not(.sel) .cal-num, .mm-d.in-range:not(.today):not(.sel) { color: var(--rc); font-weight: 700; }
+.cal-day.in-range:not(.today):not(.picked) .cal-num, .mm-d.in-range:not(.today):not(.picked) { color: var(--rc); font-weight: 700; }
 /* the small months of the Year view: the band replaces the round day */
 .mm-d.in-range { border-radius: 0; }
-.mm-d.in-range:not(.today):not(.sel) { background: none; }
+.mm-d.in-range:not(.today):not(.picked) { background: none; }
 .mm-d.in-range::after { inset: 2px 0; background: color-mix(in srgb, var(--rc) 14%, transparent); }
 .mm-d.in-range.range-start::after { left: 1px; border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
 .mm-d.in-range.range-end::after { right: 1px; border-top-right-radius: 999px; border-bottom-right-radius: 999px; }

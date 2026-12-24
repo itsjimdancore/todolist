@@ -193,7 +193,9 @@ service cloud.firestore {
         && request.resource.data.get('reminders', {}).get('gone', []).size() <= 300
         // which kinds of device notifications I want: { share, tasks, comments, members, lists, music, chat } → true/false
         && request.resource.data.get('notify', {}) is map
-        && request.resource.data.get('notify', {}).keys().hasOnly(['share', 'tasks', 'comments', 'members', 'lists', 'music', 'chat', 'partnerAway', 'notebooks', 'partnerBack'])
+        && request.resource.data.get('notify', {}).keys().hasOnly(['due', 'share', 'tasks', 'comments', 'feedback', 'members', 'lists', 'music', 'chat', 'partnerAway', 'notebooks', 'partnerBack'])
+        && request.resource.data.get('notify', {}).get('due', true) is bool
+        && request.resource.data.get('notify', {}).get('feedback', true) is bool
         && request.resource.data.get('notify', {}).get('share', true) is bool
         && request.resource.data.get('notify', {}).get('tasks', true) is bool
         && request.resource.data.get('notify', {}).get('comments', true) is bool

@@ -92,6 +92,7 @@ export const where = (n) => (n.letter ? `the love letter “${n.listTitle}”` :
 // What device notifications can be turned on or off for (Notification settings). All on until changed.
 export const NOTIFY_GROUPS = [
   { key: 'chat', label: 'Chat messages', hint: 'New messages in your private chat' },
+  { key: 'due', label: 'Due tasks and steps', hint: 'What is due today, at about 8 in the morning, and shortly before a task with a start time' },
   { key: 'share', label: 'Shared with me', hint: 'A list or love letter is shared with you' },
   { key: 'tasks', label: 'Tasks', hint: 'Added, done, renamed, dates, details, links, archived or deleted' },
   { key: 'comments', label: 'Comments', hint: 'New, edited or deleted comments' },
