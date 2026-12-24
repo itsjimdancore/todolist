@@ -34,12 +34,18 @@
 .xm-show.page { position: relative; inset: auto; z-index: 0; flex: 1; min-height: 0; width: 100%; container: xm / size; }
 .xm-acts.now { animation: none; }
 .xm-scene { position: absolute; inset: 0; animation: xm-in 1.1s ease both; }
-.xm-scene.out { animation: xm-out 1.2s ease both; }
+.xm-veil { z-index: 6; background: #ffc66e; pointer-events: none; }
+.xm-veil.in { z-index: 8; animation: xm-in .7s ease-in both; }
+.xm-veil.out { animation: xm-out 1.2s ease both; }
 @keyframes xm-in { from { opacity: 0; } }
 @keyframes xm-out { to { opacity: 0; } }
 .xm-top { position: absolute; z-index: 7; top: calc(env(safe-area-inset-top) + 14px); left: 16px; right: 16px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
 .xm-top > * { pointer-events: auto; }
 .xm-top .grow { flex: 1; }
+.xp-songs { display: flex; gap: 8px; min-width: 0; }
+.xp-songs .xm-btn:first-child { min-width: 0; }
+.xp-songs .round { flex: none; }
+.xp-songs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xm-btn { min-height: 46px; padding: 11px 20px; border-radius: 999px; border: 1px solid rgb(255 240 210 / .36); background: rgb(18 26 34 / .72); color: #fff6e3; font: 500 15px var(--mono); display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 .xm-btn:hover { background: rgb(38 48 56 / .85); }
 .xm-btn.gold { background: #f3cf78; border-color: #f3cf78; color: #3a240a; font-weight: 600; }
@@ -60,6 +66,10 @@
 .xm-land { transform-origin: 500px 742px; }
 .xm-night.go .xm-land { animation: xm-zoom 3.2s cubic-bezier(.6, 0, .75, .4) both; }
 @keyframes xm-zoom { to { transform: translateY(-242px) scale(16); } }
+/* coming back out: the same move, the other way */
+.xm-night.stay { animation: none; }
+.xm-night.back .xm-land { animation: xm-unzoom 3.2s cubic-bezier(.25, .6, .4, 1) both; }
+@keyframes xm-unzoom { from { transform: translateY(-242px) scale(16); } }
 .xm-glowwin { animation: xm-flick-w 4s ease-in-out infinite; }
 @keyframes xm-flick-w { 50% { opacity: .86; } }
 .xm-words { position: absolute; left: 20px; right: 20px; top: 24%; text-align: center; font-family: 'Caveat', cursive; text-shadow: 0 2px 22px rgb(8 17 39 / .7); transition: opacity .8s ease; }
@@ -68,12 +78,22 @@
 .xm-words i, .xm-words .l2 { font-style: normal; padding: .06em .12em; animation: xm-write 1.6s cubic-bezier(.45, .1, .5, .95) 2.7s both; }
 .xm-words i { display: inline-block; }
 .xm-words i:first-child { animation-duration: 1.2s; animation-delay: 1.4s; }
+.xm-night.stay .xm-words i { animation-delay: 3.9s; }
+.xm-night.stay .xm-words i:first-child { animation-delay: 2.7s; }
 .xm-words .l1 { font-size: clamp(58px, 15.5vw, 132px); line-height: 1; font-weight: 700; color: #fff6e0; }
-.xm-words .l2 { font-size: clamp(44px, 12vw, 92px); line-height: 1.12; font-weight: 600; color: #f7d488; animation-duration: 2s; animation-delay: 4.4s; overflow-wrap: anywhere; }
+.xm-words b, .xm-words em { font: inherit; }
+.xm-words em { display: inline-block; max-width: 100%; }
+.xm-words .l2 { font-size: calc(clamp(44px, 12vw, 92px) * var(--fit, 1)); line-height: 1.12; font-weight: 600; color: #f7d488; animation-duration: 2s; animation-delay: 4.4s; overflow-wrap: anywhere; }
+.xm-night.stay .xm-words .l2 { animation-delay: 5.5s; }
+@media (max-aspect-ratio: 1/1) and (max-height: 620px) {
+  .xm-words { top: 17%; }
+  .xm-words .l1 { font-size: 52px; }
+  .xm-words .l2 { font-size: calc(33px * var(--fit, 1)); }
+}
 @media (min-aspect-ratio: 1/1) {
   .xm-words { top: max(5%, 20px); }
   .xm-words .l1 { font-size: min(10vw, 12.5vh); }
-  .xm-words .l2 { font-size: min(7vw, 8.5vh); }
+  .xm-words .l2 { font-size: calc(min(7vw, 8.5vh) * var(--fit, 1)); }
 }
 @keyframes xm-write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% 0); } }
 
@@ -153,6 +173,9 @@
 .xm-open.read { grid-template-rows: minmax(0, 1fr) auto; gap: 16px; }
 @media (max-height: 480px) {
   .xm-open { padding: 12px 70px; }
+  .xm-top .xp-songs span { display: none; } /* the greeting is beside it */
+  .xm-top.tight, .xm-top.tight .xp-songs { flex-direction: column; } /* down the side, clear of the card */
+  .xm-top.tight { left: auto; }
   .xm-stage { zoom: .68; }
   .xm-open.read { grid-template: minmax(0, 1fr) / minmax(0, 440px) auto; justify-content: center; }
 }
@@ -161,7 +184,7 @@
   .xm-tw, .xm-star, .xm-firelight, .xm-hearth, .xm-flames path, .xm-candle, .xm-flake, .xm-glowwin, .xm-seal { animation: none; }
   .xm-lit { transition-delay: 0ms !important; }
   .xm-words i, .xm-words .l2 { animation-name: xm-in; }
-  .xm-night.go .xm-land { animation: none; }
+  .xm-night.go .xm-land, .xm-night.back .xm-land { animation: none; }
   .xm-box, .xm-spark { display: none; }
   .xm-env, .xm-show .xm-card { animation: xm-in .6s ease both; }
   .xm-hint { animation-delay: .3s; }

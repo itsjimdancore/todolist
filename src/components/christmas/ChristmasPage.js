@@ -1,9 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { isChristmas, nextChristmas, timeLeft } from '@/lib/christmas';
-import { CAROLS, playCarol, stopCarol, useCarol } from '@/lib/carols';
 import { nameOf } from '@/lib/data';
-import { LightsButton, Scenes, initial } from './ChristmasShow';
+import { LightsButton, Scenes, Songs, initial } from './ChristmasShow';
 import LivingRoom from './LivingRoom';
 import Snow from './Snow';
 import { Landscape } from './SnowyNight';
@@ -14,9 +13,9 @@ import './page.css';
 // zero (and until 6 January) the page is the thing itself: the snowy night, the sitting room, and their card if there's one. It
 // plays every time the page is opened (Skip goes straight to the room).
 // The card I wrote can be opened there too: under the tree if they haven't written one, or with a button of its own.
-// api: useChristmas() · name: what I call my partner · called: what they call me · canMusic: nothing else is playing · onShow({ card }): plays it
+// api: useChristmas() · name: what I call my partner · greet: our names, as we've saved each other · canMusic: nothing else is playing · onShow({ card }): plays it
 // full screen · covered: something is playing full screen over the page · onOpened(card) · onWrite: to the page where my card is written (ChristmasCard)
-export default function ChristmasPage({ user, api, name, called = '', canMusic = true, covered = false, onShow, onOpened, onWrite }) {
+export default function ChristmasPage({ user, api, name, greet, canMusic = true, covered = false, onShow, onOpened, onWrite }) {
   const { mine, theirs } = api;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -29,7 +28,7 @@ export default function ChristmasPage({ user, api, name, called = '', canMusic =
     const own = mine && { card: mine, label: `See your card to ${mine.toName || name || 'your partner'}` };
     return (
       <section className="xm-show page" aria-label="Merry Christmas">
-        {!covered && <Scenes card={theirs || mine || {}} label={theirs ? '' : own?.label} also={theirs ? own : null} greet={theirs?.toName || called || me} letters={[initial(name), initial(me)]} music={canMusic}
+        {!covered && <Scenes card={theirs || mine || {}} label={theirs ? '' : own?.label} also={theirs ? own : null} greet={greet} letters={[initial(name), initial(me)]} music={canMusic}
           onOpened={onOpened}>
           {mine === null && <button type="button" className="xm-btn" onClick={onWrite}>{name ? `Write ${name}'s card` : 'Write a card'}</button>}
         </Scenes>}
@@ -85,22 +84,5 @@ function Waiting({ now, name, me, theirs, onShow }) {
         <div className="xp-foot"><Songs /></div>
       </div>
     </section>
-  );
-}
-
-// the music box: play or stop, and the next carol
-function Songs() {
-  const carol = useCarol();
-  const at = CAROLS.findIndex((c) => c.id === carol.id);
-  return (
-    <div className="xp-songs">
-      <button type="button" className="xm-btn" onClick={() => (carol.on ? stopCarol() : playCarol())} aria-label={`${carol.on ? 'Stop' : 'Play'} ${CAROLS[at].name}`}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{carol.on ? <path d="M6 5h4v14H6zM14 5h4v14h-4z" /> : <path d="M7 4v16l13-8z" />}</svg>
-        {CAROLS[at].name}
-      </button>
-      <button type="button" className="xm-btn round" onClick={() => playCarol(CAROLS[(at + 1) % CAROLS.length].id)} aria-label="Next carol">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l9-7zM15 5h3.5v14H15z" /></svg>
-      </button>
-    </div>
   );
 }

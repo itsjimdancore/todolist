@@ -640,6 +640,8 @@ function WorkspaceInner({ user }) {
 
   // Christmas: their card to me plays full screen the first time I'm here once it may be opened, unless a call or alarm is on
   const [show, setShow] = useState(null); // { card, start }
+  // "Merry Christmas" to us both, as we've saved each other: me by what my partner calls me, then them by what I call them
+  const greet = partnerApi.loading || (partner && !partnerApiNick.theirsReady) ? [] : [partnerApiNick.theirs || nameOf(user).split(' ')[0], partnerFirst].filter(Boolean);
   const cardWaiting = christmas.theirs && !christmas.theirs.openedAt && isChristmas() ? christmas.theirs : null;
   const quiet = splash === 'off' && lists !== null && !callApi.incoming && !callApi.state && !alarmApi.ringing;
   useEffect(() => {
@@ -859,7 +861,7 @@ function WorkspaceInner({ user }) {
               onAllActivity: () => { setNotifFilter('partner'); setView('notifications'); },
             }} />
         ) : view === 'christmas' ? (
-          <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} covered={!!show} onShow={setShow} called={partnerApiNick.theirs} onOpened={(c) => { if (c.id === christmas.theirs?.id && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
+          <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} covered={!!show} onShow={setShow} greet={greet} onOpened={(c) => { if (c.id === christmas.theirs?.id && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
         ) : view === 'christmas-card' ? (
           <ChristmasCard user={user} api={christmas} to={partnerApi.added || ''} onShow={setShow} onPartner={() => setView('partner')} onBack={() => setView('christmas')}
             name={partner && partner.email === partnerApi.added ? partnerFirst : ''} />
@@ -932,7 +934,7 @@ function WorkspaceInner({ user }) {
           onDelete={onDelete} onLeave={onLeave} onClose={() => setDialog(null)} />
       )}
 
-      {show && <ChristmasShow card={show.card} start={show.start} music={!nowPlaying} onOpened={cardOpened} onClose={closeShow} />}
+      {show && <ChristmasShow greet={greet} card={show.card} start={show.start} music={!nowPlaying} onOpened={cardOpened} onClose={closeShow} />}
 
       {/* a task's alarm ringing (over everything, a call included) */}
       {alarmApi.ringing && splash === 'off' && <AlarmScreen api={alarmApi} />}

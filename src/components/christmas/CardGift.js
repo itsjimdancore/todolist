@@ -41,7 +41,7 @@ function FoldedCard({ card, focusRef }) {
 const SPARKS = Array.from({ length: 18 }, (_, i) => ({ '--x': `${Math.round(Math.cos(i * 2.4) * (70 + (i % 5) * 26))}px`, '--y': `${-60 - ((i * 47) % 190)}px`, animationDelay: `${2.15 + (i % 6) * 0.07}s` }));
 
 // The present unties, an envelope with their name comes out, they break the seal, the card opens.
-// onOpen: called as the seal breaks · onBack: back to the room
+// onOpen: called as the seal breaks · onBack: the card is closed
 export default function CardGift({ card, onOpen, onBack }) {
   const [step, setStep] = useState('gift'); // gift | broken | card
   const env = useRef(null);
@@ -59,7 +59,7 @@ export default function CardGift({ card, onOpen, onBack }) {
     return (
       <div className="xm-open read">
         <FoldedCard card={card} focusRef={inside} />
-        <button type="button" className="xm-btn" onClick={onBack}>Back to the room</button>
+        <button type="button" className="xm-btn" onClick={onBack}>Close the card</button>
       </div>
     );
   }

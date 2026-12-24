@@ -34,7 +34,6 @@
 .xp-cta .xm-btn { flex: 1 1 0; max-width: 220px; min-height: 48px; padding-inline: 12px; white-space: nowrap; }
 .xp-cta .xm-btn:first-child:nth-last-child(3) { flex: 1 0 100%; max-width: 452px; }
 .xp-foot { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 16px); display: flex; justify-content: center; }
-.xp-songs { display: flex; gap: 8px; }
 .xm-show.page .xm-btn { font: 500 18px 'EB Garamond', Georgia, serif; }
 
 /* tablets and up: the buttons sit with the words, the music stays at the bottom */

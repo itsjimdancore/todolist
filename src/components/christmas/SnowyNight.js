@@ -58,19 +58,27 @@ export function Landscape() {
   );
 }
 
-// Snow over the house; "Merry Christmas" and their name are written across the sky, then in through the window.
-export default function SnowyNight({ name, onDone }) {
+// Snow over the house; "Merry Christmas" and the names (both of ours) are written across the sky, then in through the window.
+// stay: we've just come out of the house. The view draws back from the window, and stays until "Come inside".
+export default function SnowyNight({ names = [], stay = false, onDone }) {
   const [go, setGo] = useState(false);
   useEffect(() => {
-    const a = setTimeout(() => setGo(true), HOLD);
-    const b = setTimeout(onDone, HOLD + ZOOM);
-    return () => { clearTimeout(a); clearTimeout(b); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (stay) return undefined;
+    const t = setTimeout(() => setGo(true), HOLD);
+    return () => clearTimeout(t);
+  }, [stay]);
+  useEffect(() => {
+    if (!go) return undefined;
+    const t = setTimeout(onDone, ZOOM);
+    return () => clearTimeout(t);
+  }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fit = Math.max(0.42, Math.min(1, 13 / Math.max(1, ...names.map((n) => n.length + 2)))); // long names are written smaller
   return (
-    <div className={go ? 'xm-scene xm-night go' : 'xm-scene xm-night'}>
+    <div className={`xm-scene xm-night${stay ? ' stay' : ''}${go ? ' go' : stay ? ' back' : ''}`}>
       <Landscape />
       <Snow count={170} />
-      <p className="xm-words"><span className="l1"><i>Merry</i> <i>Christmas</i></span>{name && <span className="l2">{name}</span>}</p>
+      <p className="xm-words"><span className="l1"><i>Merry</i> <i>Christmas</i></span>{names.length > 0 && <span className="l2" style={{ '--fit': fit }}>{names.map((n, i) => <b key={i}>{i ? ' ' : ''}<em>{n}{i < names.length - 1 ? ' &' : ''}</em></b>)}</span>}</p>
+      {stay && !go && <div className="xm-acts"><button type="button" className="xm-btn gold" onClick={() => setGo(true)}>Come inside</button></div>}
     </div>
   );
 }
