@@ -89,7 +89,7 @@ function Desk({ user, year, to, name, me, mine, early }) {
   const done = mine && !changed && !busy;
   const run = async (work, ok) => {
     setBusy(true);
-    try { await work(); keepDraft(key, null); toast(ok); } catch (err) { toast(friendlyError(err), 'err'); } finally { setBusy(false); setSure(false); }
+    try { await work(); keepDraft(key, null); toast(ok); } catch (err) { toast(err?.code === 'permission-denied' ? "Your card isn't saved: this app isn't allowed to keep cards yet. Your words are still here." : friendlyError(err), 'err'); } finally { setBusy(false); setSure(false); }
   };
   const seal = (e) => {
     e.preventDefault();

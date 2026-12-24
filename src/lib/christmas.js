@@ -45,11 +45,12 @@ export const removeCard = (user, year) => deleteDoc(ref(year, user.uid));
 export const markCardOpened = (card) => updateDoc(doc(fb().db, 'christmas', card.id), { openedAt: serverTimestamp() });
 
 // My card to them and theirs to me this season, live, plus the ones from earlier years.
-// theirUid: whoever added me as their partner (only they can send me one)
-export function useChristmas(user, theirUid) {
+// theirUids: everyone who added me as their partner (only they can send me one), my own partner first
+export function useChristmas(user, theirUids) {
+  const uids = theirUids.join(' '); // the same people, the same text: nothing below starts again
   const [year, setYear] = useState(() => seasonYear());
   const [mine, setMine] = useState(undefined); // undefined = loading
-  const [theirs, setTheirs] = useState(null);
+  const [cards, setCards] = useState({}); // to me, by who wrote it
   const [past, setPast] = useState([]);
 
   // the app can stay open into December
@@ -64,33 +65,38 @@ export function useChristmas(user, theirUid) {
 
   // refused until it may be opened (or if there isn't one): ask again at midnight, and now and then after that
   useEffect(() => {
-    setTheirs(null);
-    if (!theirUid) return undefined;
-    let stop = () => {};
-    let timer = null;
+    setCards({});
     let gone = false;
-    const listen = () => {
-      if (gone) return;
-      stop = onSnapshot(ref(year, theirUid), (s) => setTheirs(read(s)), () => {
-        setTheirs(null);
-        if (gone || !inSeason()) return;
-        const left = christmasOf(year).getTime() - Date.now();
-        timer = setTimeout(listen, left > 0 ? Math.min(left + 1500, 10 * 60 * 1000) : 2 * 60 * 1000);
-      });
+    const watch = (uid) => {
+      let stop = () => {};
+      let timer = null;
+      const got = (card) => { if (!gone) setCards((c) => ({ ...c, [uid]: card })); };
+      const listen = () => {
+        if (gone) return;
+        stop = onSnapshot(ref(year, uid), (s) => got(read(s)), () => {
+          got(null);
+          if (gone || !inSeason()) return;
+          const left = christmasOf(year).getTime() - Date.now();
+          timer = setTimeout(listen, left > 0 ? Math.min(left + 1500, 10 * 60 * 1000) : 30 * 1000);
+        });
+      };
+      listen();
+      return () => { clearTimeout(timer); stop(); };
     };
-    listen();
-    return () => { gone = true; clearTimeout(timer); stop(); };
-  }, [year, theirUid]);
+    const stops = uids.split(' ').filter(Boolean).map(watch);
+    return () => { gone = true; stops.forEach((s) => s()); };
+  }, [year, uids]);
+  const theirs = useMemo(() => uids.split(' ').map((uid) => cards[uid]).find(Boolean) || null, [uids, cards]);
 
   useEffect(() => {
     let gone = false;
     const jobs = [];
     for (let y = year - 1; y >= FIRST_YEAR; y -= 1) {
-      for (const uid of [user.uid, theirUid].filter(Boolean)) jobs.push(getDoc(ref(y, uid)).then(read).catch(() => null));
+      for (const uid of [user.uid, ...uids.split(' ').filter(Boolean)]) jobs.push(getDoc(ref(y, uid)).then(read).catch(() => null));
     }
     Promise.all(jobs).then((all) => { if (!gone) setPast(all.filter(Boolean)); });
     return () => { gone = true; };
-  }, [year, user.uid, theirUid]);
+  }, [year, user.uid, uids]);
 
   return useMemo(() => ({ year, mine, theirs, past }), [year, mine, theirs, past]);
 }

@@ -293,7 +293,7 @@ function WorkspaceInner({ user }) {
 
   // ---- my partner (lib/partner.js): once linked, all their lists and letters, music and activity are mine to see too
   const partnerApi = usePartner(user);
-  const christmas = useChristmas(user, partnerApi.partner?.uid);
+  const christmas = useChristmas(user, [partnerApi.partner, ...partnerApi.others].filter(Boolean).map((p) => p.uid));
   const partner = partnerApi.partner;
   const partnerUid = partner?.uid || null;
   // partners share notebooks (and chat) from the start: with a partner and no chat yet, start it, so neither of you has
@@ -859,7 +859,7 @@ function WorkspaceInner({ user }) {
               onAllActivity: () => { setNotifFilter('partner'); setView('notifications'); },
             }} />
         ) : view === 'christmas' ? (
-          <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} covered={!!show} onShow={setShow} onOpened={(c) => { if (c && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
+          <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} covered={!!show} onShow={setShow} called={partnerApiNick.theirs} onOpened={(c) => { if (c.id === christmas.theirs?.id && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
         ) : view === 'christmas-card' ? (
           <ChristmasCard user={user} api={christmas} to={partnerApi.added || ''} onShow={setShow} onPartner={() => setView('partner')} onBack={() => setView('christmas')}
             name={partner && partner.email === partnerApi.added ? partnerFirst : ''} />

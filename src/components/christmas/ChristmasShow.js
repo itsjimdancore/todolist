@@ -14,10 +14,11 @@ export const LightsButton = ({ on, onClick }) => <button type="button" className
 // The snowy night, then the sitting room, then the card: what a card plays, and what the Christmas
 // page itself is once the countdown is over.
 // card: { toName, message, sign }; without a message there's no present to open · letters: the two on the stockings
+// label: what the button to open it says · also: { card, label }, a second card to open · greet: the name in the sky (card.toName)
 // start: 'night', or 'room' to go straight in · music: start a carol with it (it's heard
-// from the first tap if the browser holds sound back until then) · onOpened: the seal was broken
+// from the first tap if the browser holds sound back until then) · onOpened(card): its seal was broken
 // onClose: shows a close button · children: more buttons in the room
-export function Scenes({ card, letters, start = 'night', music = true, onOpened, onClose, children }) {
+export function Scenes({ card, label, also = null, greet, letters, start = 'night', music = true, onOpened, onClose, children }) {
   const [scene, setScene] = useState(start); // night | room
   const [fading, setFading] = useState(false); // the night, still leaving over the room
   const [lights, setLights] = useState(false);
@@ -37,24 +38,26 @@ export function Scenes({ card, letters, start = 'night', music = true, onOpened,
   }, [scene]);
   const enter = () => { setFading(true); setScene('room'); };
   const open = card.message ? () => setGift(card) : null;
+  const says = label || (card.openedAt ? 'See your card again' : 'Open your Christmas card');
 
   return (
     <>
       {scene === 'room' && (
         <div className="xm-scene">
-          <LivingRoom on={lights} letters={letters || [initial(card.toName), initial(card.sign)]} onGift={gift ? null : open} giftLabel="Open your Christmas card" />
+          <LivingRoom on={lights} letters={letters || [initial(card.toName), initial(card.sign)]} onGift={gift ? null : open} giftLabel={says} />
           {!gift && (
             <div className="xm-acts">
               <LightsButton on={lights} onClick={() => setLights((v) => !v)} />
-              {open && <button type="button" className="xm-btn gold" onClick={open}>{card.openedAt ? 'See your card again' : 'Open your Christmas card'}</button>}
+              {open && <button type="button" className="xm-btn gold" onClick={open}>{says}</button>}
+              {also && <button type="button" className="xm-btn" onClick={() => setGift(also.card)}>{also.label}</button>}
               {children}
             </div>
           )}
         </div>
       )}
-      {scene === 'night' && <SnowyNight name={card.toName} onDone={enter} />}
+      {scene === 'night' && <SnowyNight name={greet ?? card.toName} onDone={enter} />}
       {fading && <div className="xm-scene out" style={{ background: '#ffc66e', pointerEvents: 'none' }} />}
-      {gift && <CardGift card={gift} onOpen={onOpened} onBack={() => setGift(null)} />}
+      {gift && <CardGift card={gift} onOpen={() => onOpened?.(gift)} onBack={() => setGift(null)} />}
       <div className="xm-top">
         <span className="grow" />
         <button type="button" className="xm-btn round" onClick={() => (carol.on ? stopCarol() : playCarol())} aria-label={carol.on ? 'Turn the music off' : 'Turn the music on'}>
