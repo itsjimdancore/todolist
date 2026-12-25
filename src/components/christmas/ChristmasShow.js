@@ -67,7 +67,7 @@ export function Scenes({ card, label, also = null, greet = [], letters, start = 
     <>
       {scene === 'room' && (
         <div className="xm-scene">
-          <LivingRoom on={lights} letters={letters || [initial(card.toName), initial(card.sign)]} onGift={gift ? null : open} giftLabel={says} />
+          <LivingRoom paused={!!gift} on={lights} letters={letters || [initial(card.toName), initial(card.sign)]} onGift={gift ? null : open} giftLabel={says} />
           {!gift && (
             <div className="xm-acts">
               <LightsButton on={lights} onClick={() => setLights((v) => !v)} />

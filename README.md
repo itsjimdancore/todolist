@@ -352,6 +352,22 @@ Publish `firestore.rules` again after updating (step 6). Until then, turning an 
 
 ---
 
+## The Christmas pictures
+
+The Christmas page is made of photographs from [Pexels](https://www.pexels.com/license/), brought to life on the phone itself (`src/components/christmas/LivePhoto.js`). `node scripts/christmas-photos.mjs <folder>` makes everything in `public/christmas/` from them; where things are in each photo is in `src/components/christmas/scenes.js`.
+
+| Picture | Pexels photo |
+|---|---|
+| The house at night | [3551230](https://www.pexels.com/photo/3551230/) (phones, and the card's front), [2403402](https://www.pexels.com/photo/2403402/) (wide screens) |
+| The sitting room | [30073590](https://www.pexels.com/photo/30073590/) (phones), [1708601](https://www.pexels.com/photo/1708601/) (wide screens), the burning logs from [6184763](https://www.pexels.com/photo/6184763/) |
+| The present | [29692429](https://www.pexels.com/photo/29692429/) |
+| The seal and the desk, the paper | [36824942](https://www.pexels.com/photo/36824942/), [5425653](https://www.pexels.com/photo/5425653/) |
+| The wreath, the pine | [1708842](https://www.pexels.com/photo/1708842/), [10349674](https://www.pexels.com/photo/10349674/) |
+
+The depth in them was worked out with [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small) (Apache 2.0).
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |
