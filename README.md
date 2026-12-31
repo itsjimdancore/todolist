@@ -382,7 +382,7 @@ Its photos load from Wikimedia Commons, cropped and colour-graded:
 | [Nairobi Expressway](https://commons.wikimedia.org/wiki/File:Nairobi_Expressway_%2852580494095%29.jpg) | Ninara | CC BY 2.0 |
 | [Nairobi night skyline](https://commons.wikimedia.org/wiki/File:Nairobi_night_skyline_at_dusk_.jpg) (midnight, and the card's front with fireworks added: `card-front.webp`, under the same licence) | Nbi101 | CC BY-SA 4.0 |
 
-The numerals are [Bodoni Moda](https://fonts.google.com/specimen/Bodoni+Moda) (SIL Open Font License). Midnight follows the server's clock (`src/lib/serverClock.js`), so two phones turn the year together. Publish `firestore.rules` for the cards to be saved.
+The numerals are [Bodoni Moda](https://fonts.google.com/specimen/Bodoni+Moda) (SIL Open Font License). The crowd counting down is made with [Piper](https://github.com/rhasspy/piper) from the [LibriTTS-R](https://www.openslr.org/141/) voices (CC BY 4.0), mixed together. Midnight follows the server's clock (`src/lib/serverClock.js`), so two phones turn the year together. Publish `firestore.rules` for the cards to be saved.
 
 ---|---|
 | Phones, before and after midnight, and the card's front | [30880491](https://www.pexels.com/video/spectacular-fireworks-over-city-skyline-at-night-30880491/) |
