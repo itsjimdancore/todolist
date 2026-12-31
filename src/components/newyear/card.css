@@ -1,0 +1,14 @@
+/* The New Year card and the desk it's written on. The desk's layout is the Christmas one (christmas/page.css); only its look changes. */
+.ny-front { display: block; width: 100%; height: 100%; }
+.ny-front-year { font: 500 118px 'EB Garamond', Georgia, serif; font-variant-numeric: lining-nums; letter-spacing: -2px; }
+.ny-front-words { font: 500 27px 'EB Garamond', Georgia, serif; letter-spacing: .5px; }
+.ny-wax { filter: hue-rotate(38deg) saturate(.85) brightness(1.35); }
+
+.xp-study.ny-study { background: linear-gradient(rgb(5 10 28 / .5), rgb(5 10 28 / .82)), #0a1228 url(/newyear/card-front.webp) center 20% / cover; }
+.ny-study .xp-back, .ny-study .xp-side .xm-btn:not(.gold, .plain) { background: rgb(10 18 42 / .78) !important; }
+.ny-study .xp-paper { color: #1d2747; background: linear-gradient(105deg, rgb(255 255 255 / .7), rgb(246 240 226 / .35)), #f7f1e3; box-shadow: 0 1px 0 #d8c9a5, 0 24px 50px rgb(2 5 16 / .6); }
+.ny-study .xp-paper h2, .xp.ny-study .xp-paper .sign { color: #7a5716; }
+.xp.ny-study .xp-paper :is(input, textarea):focus { border-bottom-color: #7a5716; }
+.ny-study .xp-side .xp-front-card { box-shadow: 0 18px 40px rgb(2 5 16 / .7); }
+.ny-study .xp-seal img { filter: hue-rotate(38deg) saturate(.85) brightness(1.35) drop-shadow(0 6px 8px rgb(2 5 16 / .6)); }
+.ny-study .xp-seal:disabled { color: #c9cfe2; }
