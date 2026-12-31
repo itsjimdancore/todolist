@@ -57,6 +57,7 @@ body { color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, s
 #clock .unit { transition: font-size .3s cubic-bezier(.2, .9, .3, 1.2); }
 #greet { position: absolute; left: 0; right: 0; top: 0; text-align: center; opacity: 0; transition: opacity 1.6s ease; font: 500 min(11.4vw, 10.5svh)/1.1 Greet, Didot, 'Times New Roman', serif; font-style: normal; color: #fff8e8; text-shadow: 0 2px 6px rgb(3 6 20 / .85), 0 0 34px rgb(3 6 20 / .9); }
 #greet span { display: block; }
+#greet b { font-weight: inherit; }
 #greet .sw { font-size: .62em; margin-top: .3em; color: #ffd98c; opacity: 0; transition: opacity 1.6s ease 1s; }
 .over #clock { opacity: 0; }
 .greeting #greet, .greeting #greet .sw { opacity: 1; }
@@ -75,8 +76,32 @@ button:hover { background: rgb(28 36 70 / .85); }
 .reading #words, .reading #bar { opacity: 0; visibility: hidden; }
 @media (min-aspect-ratio: 1/1) { #year { --s: min(24vw, 33svh); } #clock { --c: min(8vw, 12.5svh); } #greet { font-size: min(7vw, 11.5svh); } }
 @media (max-width: 480px) { #bar { gap: 8px; padding: 0 8px; flex-wrap: nowrap; } button { font-size: 14px; padding: 10px 12px; } }
-@media (max-width: 370px) { button { font-size: 13px; padding-inline: 9px; } }
 @media (max-height: 480px) { #words { top: 8px; } #below { margin-top: 6px; } #ms { margin-top: 4px; } .unit small { margin-top: 2px; } button { min-height: 40px; padding: 8px 14px; } #bar { bottom: 8px; } }
+/* upright phones and tablets: a layout of their own. The year from edge to edge, the time in three wide columns,
+   then one huge number for the last ten seconds, and the greeting stacked */
+@media (max-aspect-ratio: 3/4) {
+  #words { top: calc(env(safe-area-inset-top) + 2.4svh); }
+  #year { --s: min(38.4vw, 24svh); }
+  #below { margin-top: 2.6svh; }
+  #clock { --c: min(23vw, 13svh); }
+  #clock.days { --c: min(17vw, 13svh); }
+  #units { gap: 0; width: 94vw; max-width: calc(var(--c) * 4.6); }
+  .unit { flex: 1 1 0; min-width: 0; position: relative; }
+  .unit:not([hidden]) ~ .unit::before { content: ''; position: absolute; left: 0; top: 14%; bottom: 8%; width: 1px; background: linear-gradient(transparent, rgb(255 226 160 / .55), transparent); }
+  .unit small { font-size: clamp(12px, 3.8vw, 20px); }
+  #ms { font-size: clamp(14px, 4.4vw, 24px); margin-top: 1.8svh; }
+  #clock .unit { transition: font-size .45s cubic-bezier(.2, .9, .3, 1.15), flex-grow .45s ease, opacity .25s ease; }
+  #clock.ten #units { max-width: none; width: 100vw; }
+  #clock.ten .unit:not(#uS) { flex-grow: 0; font-size: 0; opacity: 0; }
+  #clock.ten .unit:not(#uS) small { display: none; }
+  #clock.ten .unit::before { display: none; }
+  #clock.ten #uS { font-size: calc(1.72em * var(--grow)); }
+  #greet { font-size: min(19.5vw, 11svh); line-height: 1.02; }
+  #greet b { display: block; }
+  #greet .sw { font-size: .5em; margin-top: .5em; }
+  #bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 460px; margin-inline: auto; padding-inline: 14px; }
+  button { min-height: 48px; font-size: clamp(13px, 3.9vw, 16px); padding: 10px 6px; }
+}
 @media (prefers-reduced-motion: reduce) {
   #clock { transform: none; } #clock .unit { transition: none; }
   #reel b { transition: opacity 1.4s ease; }
@@ -180,12 +205,14 @@ PHOTOS.forEach((p) => {
 function frame(p) {
   const iw = p.img.naturalWidth, ih = p.img.naturalHeight;
   if (!iw) return;
-  const s = Math.max(W / iw, H / ih);
-  const pos = [[iw, W, p.at[0]], [ih, H, p.at[1]]].map(([i, v, at]) => { const spare = i * s - v; return spare < 1 ? .5 : clamp((at * i * s - v / 2) / spare); });
-  p.top = -(ih * s - H) * pos[1]; p.high = ih * s;
+  const h = p === PHOTOS[5] && W / H <= .75 ? H * 1.16 : H; // upright, the city at midnight sits lower: more sky for the fireworks
+  p.img.style.height = `${(h / H) * 100}%`;
+  const s = Math.max(W / iw, h / ih);
+  const pos = [[iw, W, p.at[0]], [ih, h, p.at[1]]].map(([i, v, at]) => { const spare = i * s - v; return spare < 1 ? .5 : clamp((at * i * s - v / 2) / spare); });
+  p.top = -(ih * s - h) * pos[1]; p.high = ih * s;
   const css = `${pos[0] * 100}% ${pos[1] * 100}%`;
   p.img.style.objectPosition = css;
-  p.img.style.transformOrigin = `50% ${p === PHOTOS[5] ? ((p.top + p.high * HORIZON) / H) * 100 : 50}%`;
+  p.img.style.transformOrigin = `50% ${p === PHOTOS[5] ? ((p.top + p.high * HORIZON) / h) * 100 : 50}%`;
 }
 const horizon = () => (PHOTOS[5].ok ? clamp(PHOTOS[5].top + PHOTOS[5].high * HORIZON, H * .38, H * .72) : H * .56);
 let shown = -1, since = 0, layer = 1, steps = 0, fades = [], tidy = 0;
@@ -275,7 +302,7 @@ function countdown(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000)); // "1" is the last second; 00 is midnight
   if (s !== lastS) {
     const d = Math.floor(s / 86400);
-    $('uD').hidden = !d;
+    $('uD').hidden = !d; clock.classList.toggle('days', !!d);
     put('uD', d); put('uH', Math.floor(s / 3600) % 24); put('uM', Math.floor(s / 60) % 60); put('uS', s % 60);
     clock.classList.toggle('red', s <= 30);
     clock.classList.toggle('ten', s <= 10);
@@ -700,7 +727,7 @@ function step(now) {
   if (ms > -900) countdown(ms);
   const t = -ms / 1000;
   root.classList.toggle('over', t > .55);
-  if (t > 2.1 && !root.classList.contains('greeting')) { $('greet').innerHTML = '<span>Happy New Year</span><span class="sw" lang="sw">Heri ya Mwaka Mpya</span>'; void $('greet').offsetWidth; root.classList.add('greeting'); }
+  if (t > 2.1 && !root.classList.contains('greeting')) { $('greet').innerHTML = '<span>Happy <b>New Year</b></span><span class="sw" lang="sw">Heri ya Mwaka Mpya</span>'; void $('greet').offsetWidth; root.classList.add('greeting'); }
   if (ms <= 0) fireworks(t - showFrom);
   draw(ms, dt, now / 1000, ms > 0 && ms < 260);
   if (inApp && root.classList.contains('reading')) { // the bursts light the card
@@ -723,6 +750,21 @@ function size() {
   makeCrowd();
 }
 addEventListener('resize', size);
+// tilting the phone looks a little further round the city (phones that ask for permission first are left alone)
+if (!RM && matchMedia('(pointer: coarse)').matches) {
+  let tx = 0, ty = 0, x = 0, y = 0, base = null, on = false;
+  const lean = () => {
+    x += (tx - x) * .08; y += (ty - y) * .08;
+    box.style.transform = `translate3d(${(x * W * .022).toFixed(2)}px,${(y * H * .012).toFixed(2)}px,0) scale(1.05)`;
+    requestAnimationFrame(lean);
+  };
+  addEventListener('deviceorientation', (e) => {
+    if (e.gamma === null || e.beta === null) return;
+    base ??= e.beta; base += (e.beta - base) * .01; // however it's being held
+    tx = clamp(e.gamma / 25, -1, 1); ty = clamp((e.beta - base) / 20, -1, 1);
+    if (!on) { on = true; lean(); }
+  });
+}
 document.addEventListener('visibilitychange', () => { last = 0; slow = []; Sound.hush(document.hidden); });
 
 $('sound').onclick = () => { const on = Sound.toggle(); $('sound').textContent = on ? 'Turn off sound' : 'Turn on sound'; $('sound').setAttribute('aria-pressed', on); };
