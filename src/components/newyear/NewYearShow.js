@@ -10,7 +10,7 @@ import './newyear.css';
 // Nairobi: public/newyear/nairobi.html, a whole page of its own (the photos, the year, the countdown, the fireworks and
 // the sound). The two talk by messages: it says which moment it has reached and how bright the bursts are; it's told the
 // server's time, and when a card is being read (its words and buttons step aside).
-// after: the night already turned, whatever the time is · onPhase(phase, preview) · onEscape: Esc was pressed in it
+// after: the night already turned, whatever the time is · onPhase(phase) · onEscape: Esc was pressed in it
 function Scene({ reading = false, after = false, onPhase, onEscape }) {
   const frame = useRef(null);
   const timed = useRef(after); // the server's time is known (or can't be had)
@@ -26,7 +26,7 @@ function Scene({ reading = false, after = false, onPhase, onEscape }) {
     const onMessage = (e) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin || e.data?.type !== 'newyear') return;
       if (e.data.escape) call.current.onEscape?.();
-      if (e.data.phase) { call.current.onPhase?.(e.data.phase, !!e.data.preview); say(); }
+      if (e.data.phase) { call.current.onPhase?.(e.data.phase); say(); }
       if (e.data.glow !== undefined) {
         const s = frame.current.parentElement.style;
         s.setProperty('--glow', e.data.glow);
@@ -44,13 +44,12 @@ function Scene({ reading = false, after = false, onPhase, onEscape }) {
 // onOpened(card): it has been seen · onSeen: the greeting has been on screen · children: more buttons
 export function Turning({ card, own = null, onOpened, onSeen, onClose, children }) {
   const [phase, setPhase] = useState(''); // wait | minute | red | ten | midnight | greeting | after
-  const [preview, setPreview] = useState(false); // "Preview midnight" is on
   const [letter, setLetter] = useState(null); // the card on screen, as it was when it came up
   const offered = useRef(false); // it comes up by itself once
   const seen = useRef(onSeen);
   seen.current = onSeen;
 
-  const over = !preview && (phase === 'greeting' || phase === 'after');
+  const over = phase === 'greeting' || phase === 'after';
   useEffect(() => { if (over) seen.current?.(); }, [over]);
   // the greeting has a moment to itself, then the card comes up over it
   const due = over && !!card;
@@ -71,9 +70,9 @@ export function Turning({ card, own = null, onOpened, onSeen, onClose, children 
 
   return (
     <div className="ny-turn">
-      <Scene reading={!!letter} onPhase={(p, trial) => { setPhase(p); setPreview(trial); }} onEscape={() => (letter ? setLetter(null) : onClose?.())} />
+      <Scene reading={!!letter} onPhase={setPhase} onEscape={() => (letter ? setLetter(null) : onClose?.())} />
       {letter && <Letter key={letter.id} card={letter} onOpen={() => onOpened?.(letter)} onBack={() => setLetter(null)} />}
-      {!letter && !preview && (over || phase === 'wait') && (
+      {!letter && (over || phase === 'wait') && (
         <div className="xm-acts ny-acts">
           {over && card && <button type="button" className="xm-btn gold" onClick={() => { offered.current = true; setLetter(card); }}>View your card</button>}
           {over && own && <button type="button" className="xm-btn" onClick={() => setLetter(own.card)}>{own.label}</button>}
