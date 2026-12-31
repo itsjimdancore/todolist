@@ -154,7 +154,8 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- the clock: always worked out afresh. left() is the ms until midnight in Nairobi, negative after it ---------- */
 let skew = 0; // when the app shows this page it says how far this device's clock is out
-let preview = null; // performance.now() at the preview's midnight
+// performance.now() at the preview's midnight. (#after: the app shows a card as it will be seen once the year has turned)
+let preview = location.hash === '#after' ? performance.now() - 65000 : null;
 const left = () => (preview === null ? TARGET - (Date.now() + skew) : preview - performance.now());
 
 /* ---------- the time where this is being watched: the scene is in daylight or at night with it ---------- */

@@ -12,8 +12,9 @@ import './card.css';
 
 // Writing my New Year card to my partner (the Christmas card's desk, at night). Sealed before midnight, it stays hidden
 // from them until the year turns. It can be changed until they open it.
-// api: useNewYear() · to: the email of the partner I named · name: what I call them · onShow({ card }): plays it
-export default function NewYearCard({ user, api, to, name, onShow, onPartner, onBack }) {
+// api: useNewYear() · to: the email of the partner I named · name: what I call them ·
+// calledMe: what they call me · onShow({ card }): shows it as it appears after midnight
+export default function NewYearCard({ user, api, to, name, calledMe = '', onShow, onPartner, onBack }) {
   const { year, mine } = api;
   const [open, setOpen] = useState(() => inNewYear());
   const [early, setEarly] = useState(() => !isNewYear());
@@ -39,7 +40,7 @@ export default function NewYearCard({ user, api, to, name, onShow, onPartner, on
             <p>Add your partner first. Then you can write them a New Year card here.</p>
             <button type="button" className="xm-btn gold" onClick={onPartner}>Add your partner</button>
           </div>
-        ) : <Desk key={`${year}:${to}`} user={user} year={year} to={to} name={name} me={nameOf(user).split(' ')[0]} mine={mine} early={early} />}
+        ) : <Desk key={`${year}:${to}`} user={user} year={year} to={to} name={name} me={nameOf(user).split(' ')[0]} calledMe={calledMe} mine={mine} early={early} onShow={onShow} />}
     </div>
   );
 }
@@ -61,10 +62,19 @@ const draftKey = (year, uid) => `newyear-draft:${year}:${uid}`;
 const readDraft = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const keepDraft = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch {} };
 
-function Desk({ user, year, to, name, me, mine, early }) {
+// it's signed with what they call me: saved as "Love" or "My love", it's from "Your love"
+const signed = (called) => `Your ${called.trim().replace(/^(my|your)\s+/i, '')}`.slice(0, MAX_NAME);
+
+function Desk({ user, year, to, name, me, calledMe, mine, early, onShow }) {
   const toast = useToast();
   const key = draftKey(year, user.uid);
-  const [v, setV] = useState(() => readDraft(key) || { toName: mine?.toName ?? name, message: mine?.message || '', sign: mine?.sign ?? me });
+  // both names are null until I change them myself, and follow what we've saved each other as (cards begun earlier had my own name)
+  const [v, setV] = useState(() => {
+    const from = readDraft(key) || { toName: mine?.toName ?? null, message: mine?.message || '', sign: mine?.sign ?? null };
+    return { ...from, toName: from.toName || null, sign: from.sign === me ? null : from.sign };
+  });
+  const sign = v.sign ?? signed(calledMe || me);
+  const toName = v.toName ?? name;
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const words = useRef(null);
@@ -82,7 +92,7 @@ function Desk({ user, year, to, name, me, mine, early }) {
     return () => watch.disconnect();
   }, [v.message]);
   const change = (k) => (e) => { const next = { ...v, [k]: e.target.value }; setV(next); keepDraft(key, next); };
-  const card = { toName: v.toName.trim(), message: v.message.trim(), sign: v.sign.trim() };
+  const card = { toName: toName.trim(), message: v.message.trim(), sign: sign.trim() };
   const changed = !mine || ['toName', 'message', 'sign'].some((k) => mine[k] !== card[k]) || mine.to !== to;
   const who = card.toName || 'your partner';
   const done = mine && !changed && !busy;
@@ -99,9 +109,9 @@ function Desk({ user, year, to, name, me, mine, early }) {
     <form className="xp-desk" onSubmit={seal}>
       <div className="xp-paper">
         <h2>Happy New Year</h2>
-        <label className="dear"><span>Dear</span><input value={v.toName} maxLength={MAX_NAME} onChange={change('toName')} aria-label="Name on the card" placeholder="Their name" autoComplete="off" /></label>
+        <label className="dear"><span>Dear</span><input value={toName} maxLength={MAX_NAME} onChange={change('toName')} aria-label="Name on the card" placeholder="Their name" autoComplete="off" /></label>
         <textarea ref={words} value={v.message} maxLength={MAX_MESSAGE} onChange={change('message')} rows={2} aria-label="Your message" placeholder="Write your message here" />
-        <input className="sign" value={v.sign} maxLength={MAX_NAME} onChange={change('sign')} aria-label="Signed" placeholder="Your name" autoComplete="off" />
+        <input className="sign" value={sign} maxLength={MAX_NAME} onChange={change('sign')} aria-label="Signed" placeholder="Your name" autoComplete="off" />
         {v.message.length > MAX_MESSAGE - 200 && <p className="cnt">{MAX_MESSAGE - v.message.length} left</p>}
       </div>
       <div className="xp-side">
@@ -110,11 +120,12 @@ function Desk({ user, year, to, name, me, mine, early }) {
         <p role="status">
           {done
             ? early ? `Hidden from ${who} until ${year} begins. You can still change it.` : `${who} hasn't opened it yet, so you can still change it.`
-            : early ? `It rises over the fireworks for ${who} just after midnight.` : `It appears on ${who}'s New Year page straight away.`}
+            : early ? `It appears over the fireworks for ${who} just after midnight.` : `It appears on ${who}'s New Year page straight away.`}
         </p>
         <button type="submit" className="xp-seal" disabled={busy || !card.message || !changed}>
           <WaxSeal /><span>{busy ? 'Saving…' : mine ? 'Save changes' : early ? 'Seal the card' : 'Seal and send'}</span>
         </button>
+        {onShow && <button type="button" className="xm-btn ny-look" disabled={!card.message} onClick={() => onShow({ card: { ...card, id: 'preview', kind: 'newyear', year } })}>Preview the card</button>}
         {mine && <div className="two">
           {sure ? (
             <>

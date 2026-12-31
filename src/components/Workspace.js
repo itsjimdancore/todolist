@@ -683,11 +683,12 @@ function WorkspaceInner({ user }) {
     return () => document.removeEventListener('visibilitychange', sync);
   }, [nyYear]);
   useEffect(() => {
-    if (!quiet || show || nyShow || view === 'newyear' || !inNewYear()) return undefined;
+    const other = show && show.card.kind !== 'newyear'; // (a New Year card being looked at makes way for midnight)
+    if (!quiet || other || nyShow || view === 'newyear' || !inNewYear()) return undefined;
     const look = () => {
       const t = serverNow() - midnightOf(nyYear);
       if (nyClosed.current || t < -60000 || !inNewYear(new Date(serverNow()))) return;
-      if (t < 0 || !nyPlayed(nyYear) || (nyCard && !nyPlayed(nyCard))) setNyShow(true);
+      if (t < 0 || !nyPlayed(nyYear) || (nyCard && !nyPlayed(nyCard))) { setShow(null); setNyShow(true); }
     };
     look();
     const i = setInterval(look, 1000);
@@ -920,7 +921,7 @@ function WorkspaceInner({ user }) {
         ) : view === 'newyear' ? (
           <NewYearPage api={newYear} name={partnerFirst} covered={nyShow || nyRing || !!show} onOpened={nyOpened} onSeen={nyWatched} onWrite={() => setView('newyear-card')} />
         ) : view === 'newyear-card' ? (
-          <NewYearCard user={user} api={newYear} onShow={setShow} to={partnerApi.added || ''} onPartner={() => setView('partner')} onBack={() => setView('newyear')}
+          <NewYearCard user={user} api={newYear} calledMe={partnerApiNick.theirs || ''} onShow={setShow} to={partnerApi.added || ''} onPartner={() => setView('partner')} onBack={() => setView('newyear')}
             name={partner && partner.email === partnerApi.added ? partnerFirst : ''} />
         ) : view === 'christmas' ? (
           <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} covered={!!show} onShow={setShow} greet={greet} onOpened={(c) => { if (c.id === christmas.theirs?.id && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
