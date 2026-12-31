@@ -180,11 +180,11 @@ export default function Partner({ user, api, contacts = [], nick = null, tab = '
         {/* Christmas cards we've opened (Workspace › christmas), kept here to open again */}
         {!loading && partner && (cards.length > 0 || onChristmas) && (
           <section className="bd-sec" aria-labelledby="bd-xmas">
-            <h2 id="bd-xmas">Christmas cards</h2>
+            <h2 id="bd-xmas">{cards.some((c) => c.kind === 'newyear') ? 'Christmas and New Year cards' : 'Christmas cards'}</h2>
             <ul className="bd-rows">
               {cards.map((c) => (
-                <li key={c.id} className="bd-row">
-                  <div className="bd-row-t"><b>Christmas {c.year}</b><span>{c.id.endsWith(user.uid) ? `To ${c.toName || first(partner)}` : `From ${c.sign || c.fromName}`}</span></div>
+                <li key={`${c.kind || 'christmas'}${c.id}`} className="bd-row">
+                  <div className="bd-row-t"><b>{c.kind === 'newyear' ? 'New Year' : 'Christmas'} {c.year}</b><span>{c.id.endsWith(user.uid) ? `To ${c.toName || first(partner)}` : `From ${c.sign || c.fromName}`}</span></div>
                   <div className="bd-btns"><button type="button" className="btn small" onClick={() => onCard(c)}>Open</button></div>
                 </li>
               ))}

@@ -1,22 +1,17 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { timeLeft } from '@/lib/christmas';
-import { midnightOf } from '@/lib/newYear';
-import { now } from '@/lib/serverClock';
-import '../christmas/christmas.css';
-import '../christmas/page.css';
-import './card.css';
+import { Turning } from './NewYearShow';
 
-export default function NewYearPage({ api, name, onWrite }) {
-  const [t, setT] = useState(() => now());
-  useEffect(() => { const i = setInterval(() => setT(now()), 250); return () => clearInterval(i); }, []);
-  const left = timeLeft(new Date(midnightOf(api.year)), t);
+// The New Year page: Nairobi and the countdown until midnight, and from then until 6 January the fireworks and the card.
+// api: useNewYear() · name: what I call my partner · covered: it's already playing full screen over the page
+export default function NewYearPage({ api, name, covered = false, onOpened, onSeen, onWrite }) {
+  const { year, mine, theirs } = api;
   return (
-    <div className="xp xp-study ny-study">
-      <div className="xp-note">
-        <h1>{left.over ? 'Happy New Year' : `${left.days * 24 + left.hours}:${String(left.minutes).padStart(2, '0')}:${String(left.seconds).padStart(2, '0')} until ${api.year}`}</h1>
-        <button type="button" className="xm-btn gold" onClick={onWrite}>{api.mine ? 'See your card' : name ? `Write ${name}'s card` : 'Write a card'}</button>
-      </div>
-    </div>
+    <section className="xm-show page ny-show" aria-label={`Welcoming ${year}`}>
+      {!covered && (
+        <Turning card={theirs} own={mine && { card: mine, label: `See your card to ${mine.toName || name || 'your partner'}` }} onOpened={onOpened} onSeen={onSeen}>
+          {mine !== undefined && !mine?.openedAt && <button type="button" className="xm-btn gold" onClick={onWrite}>{mine ? 'Change your card' : name ? `Write ${name}'s card` : 'Write a card'}</button>}
+        </Turning>
+      )}
+    </section>
   );
 }

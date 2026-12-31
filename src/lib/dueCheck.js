@@ -38,9 +38,17 @@ async function cardsWaiting(a, now) {
   return new Map(s.docs.map((x) => x.data()).filter((c) => !c.openedAt && c.openAt.toMillis() <= now).map((c) => [c.to, c]));
 }
 
+// New Year cards that can be opened and haven't been, by who they're for (only looked up around 1 January)
+async function newYearCards(a, now) {
+  const d = new Date(now + 24 * 3600 * 1000); // the new year has begun somewhere from midday on 31 December, UTC
+  if (d.getUTCMonth() !== 0 || d.getUTCDate() > 4) return new Map();
+  const s = await a.db.collection('newyear').where('year', '==', d.getUTCFullYear()).get();
+  return new Map(s.docs.map((x) => x.data()).filter((c) => !c.openedAt && c.openAt.toMillis() <= now).map((c) => [c.to, c]));
+}
+
 // a: admin() · now: the time to check for (ms)
 export async function runDueCheck(a, now = Date.now()) {
-  const tally = { people: 0, turnedOff: 0, failed: 0, morning: 0, soon: 0, christmas: 0, updates: 0, pushed: 0 }; // counts only: this is logged
+  const tally = { people: 0, turnedOff: 0, failed: 0, morning: 0, soon: 0, christmas: 0, newYear: 0, updates: 0, pushed: 0 }; // counts only: this is logged
 
   // everyone with a device turned on
   const people = new Map();
@@ -80,6 +88,27 @@ export async function runDueCheck(a, now = Date.now()) {
     tally.pushed += await sendTo(a, tokens, {
       title: 'Merry Christmas', body: 'Something is waiting for you under the tree.', link: `${origin()}/?view=christmas`,
       tag: 'christmas', renotify: '1', reply: '',
+    }, 12 * 3600);
+  }
+
+  // 1 and 2 January, from midnight: a card is waiting (lib/newYear.js). Never what it says, and not once it's been opened.
+  const newYears = await newYearCards(a, now);
+  async function newYear({ uid, email, tokens }) {
+    const card = newYears.get(email);
+    if (!card) return;
+    const ref = a.db.collection('dueState').doc(uid);
+    const send = await a.db.runTransaction(async (tx) => {
+      const state = (await tx.get(ref)).data() || {};
+      const clock = clockIn(validZone(state.tz) || FALLBACK_ZONE, now);
+      if (state.newYear === card.year || ![`${card.year}-01-01`, `${card.year}-01-02`].includes(clock.day)) return false;
+      tx.set(ref, { newYear: card.year }, { merge: true });
+      return true;
+    });
+    if (!send) return;
+    tally.newYear += 1;
+    tally.pushed += await sendTo(a, tokens, {
+      title: 'Happy New Year', body: 'Something is waiting for you.', link: `${origin()}/?view=newyear`,
+      tag: 'newyear', renotify: '1', reply: '',
     }, 12 * 3600);
   }
 
@@ -145,7 +174,7 @@ export async function runDueCheck(a, now = Date.now()) {
   for (let i = 0; i < everyone.length; i += PARTS) {
     // one person's trouble never stops the others' reminders
     const some = everyone.slice(i, i + PARTS);
-    const done = await Promise.allSettled([...some.map(remind), ...some.map(christmas), ...some.map(updated)]);
+    const done = await Promise.allSettled([...some.map(remind), ...some.map(christmas), ...some.map(newYear), ...some.map(updated)]);
     for (const r of done) if (r.status === 'rejected') { tally.failed += 1; console.error('due-check:', r.reason?.code || r.reason?.message); }
   }
   return tally;

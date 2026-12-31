@@ -60,7 +60,8 @@ import { useAlarms } from '@/lib/useAlarms';
 import { AlarmProvider, AlarmScreen } from './Alarm';
 import dynamic from 'next/dynamic';
 import { inSeason, isChristmas, markCardOpened, useChristmas } from '@/lib/christmas';
-import { inNewYear, isNewYear, useNewYear } from '@/lib/newYear';
+import { inNewYear, isNewYear, markNewYearOpened, midnightOf, useNewYear } from '@/lib/newYear';
+import { now as serverNow, syncClock } from '@/lib/serverClock';
 import { useCall } from '@/lib/useCall';
 import CallScreen from './CallScreen';
 import IncomingCall from './IncomingCall';
@@ -96,11 +97,19 @@ export default function Workspace(props) {
 const ChristmasPage = dynamic(() => import('./christmas/ChristmasPage'), { ssr: false, loading: () => <Loading variant="page" /> });
 const ChristmasCard = dynamic(() => import('./christmas/ChristmasCard'), { ssr: false, loading: () => <Loading variant="page" /> });
 const NewYearPage = dynamic(() => import('./newyear/NewYearPage'), { ssr: false, loading: () => <Loading variant="page" /> });
+const loadNewYearShow = () => import('./newyear/NewYearShow');
+const NewYearShow = dynamic(loadNewYearShow, { ssr: false });
+const NewYearLetter = dynamic(() => loadNewYearShow().then((m) => m.NewYearLetter), { ssr: false });
 const NewYearCard = dynamic(() => import('./newyear/NewYearCard'), { ssr: false, loading: () => <Loading variant="page" /> });
 const ChristmasShow = dynamic(() => import('./christmas/ChristmasShow'), { ssr: false });
 // the surprise plays by itself once per card on this device; after that it's on the Christmas page
 const playedKey = (c) => `christmas-played:${c.id}`;
 const wasPlayed = (c) => { try { return localStorage.getItem(playedKey(c)) === '1'; } catch { return false; } };
+
+// the year turning plays by itself once on this device, and again when a card has come that wasn't there then
+const nyKey = (id) => `newyear-played:${id}`;
+const nyPlayed = (id) => { try { return localStorage.getItem(nyKey(id)) === '1'; } catch { return false; } };
+const nySeen = (id) => { try { localStorage.setItem(nyKey(id), '1'); } catch {} };
 
 // Signing in lands on "My List" (the board), unless a shared link (?list=…) points at one list
 function initialView() {
@@ -646,15 +655,48 @@ function WorkspaceInner({ user }) {
 
   // Christmas: their card to me plays full screen the first time I'm here once it may be opened, unless a call or alarm is on
   const [show, setShow] = useState(null); // { card, start }
+  const nyShowing = useRef(false); // the New Year is on screen: Christmas waits
   // "Merry Christmas" to us both, as we've saved each other: me by what my partner calls me, then them by what I call them
   const greet = partnerApi.loading || (partner && !partnerApiNick.theirsReady) ? [] : [partnerApiNick.theirs || nameOf(user).split(' ')[0], partnerFirst].filter(Boolean);
   const cardWaiting = christmas.theirs && !christmas.theirs.openedAt && isChristmas() ? christmas.theirs : null;
   const nyWaiting = newYear.theirs && !newYear.theirs.openedAt && isNewYear() ? newYear.theirs : null;
   const quiet = splash === 'off' && lists !== null && !callApi.incoming && !callApi.state && !alarmApi.ringing;
   useEffect(() => {
-    if (!cardWaiting || !quiet || show || view === 'christmas' || wasPlayed(cardWaiting)) return; // the Christmas page plays it itself
+    if (!cardWaiting || !quiet || show || nyShowing.current || view === 'christmas' || wasPlayed(cardWaiting)) return; // the Christmas page plays it itself
     setShow({ card: cardWaiting });
   }, [cardWaiting, quiet, show, view]);
+  // New Year: the last minute of the year fills the screen wherever I am in the app; opened later, it plays once
+  const [nyShow, setNyShow] = useState(false);
+  const nyClosed = useRef(false); // I closed it: it doesn't come back by itself
+  nyShowing.current = nyShow;
+  const nyCard = nyWaiting?.id;
+  const nyYear = newYear.year;
+  useEffect(() => {
+    if (!inNewYear()) return undefined;
+    const sync = () => { if (!document.hidden && Math.abs(midnightOf(nyYear) - serverNow()) > 20000) syncClock(); };
+    sync();
+    if (midnightOf(nyYear) - serverNow() < 6 * 3600 * 1000) { // here already, even if the network is slow at midnight
+      loadNewYearShow().catch(() => {});
+      new Image().src = 'https://commons.wikimedia.org/wiki/Special:FilePath/Nairobi_night_skyline_at_dusk_.jpg?width=1920'; // the photo midnight happens over
+    }
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, [nyYear]);
+  useEffect(() => {
+    if (!quiet || show || nyShow || view === 'newyear' || !inNewYear()) return undefined;
+    const look = () => {
+      const t = serverNow() - midnightOf(nyYear);
+      if (nyClosed.current || t < -60000 || !inNewYear(new Date(serverNow()))) return;
+      if (t < 0 || !nyPlayed(nyYear) || (nyCard && !nyPlayed(nyCard))) setNyShow(true);
+    };
+    look();
+    const i = setInterval(look, 1000);
+    return () => clearInterval(i);
+  }, [quiet, show, nyShow, view, nyYear, nyCard]);
+  const nyRing = !!(callApi.incoming || callApi.state || alarmApi.ringing); // a call or an alarm comes first
+  const nyWatched = () => { nySeen(nyYear); if (newYear.theirs) nySeen(newYear.theirs.id); };
+  const nyOpened = (c) => { nySeen(c.id); if (c.id === newYear.theirs?.id && !c.openedAt) markNewYearOpened(c).catch(() => {}); };
+  const closeNy = () => { nyClosed.current = true; if (isNewYear(new Date(serverNow()))) nyWatched(); setNyShow(false); };
   const closeShow = () => { // seen: it doesn't start by itself again
     if (show.card.id) { try { localStorage.setItem(playedKey(show.card), '1'); } catch {} }
     setShow(null);
@@ -867,7 +909,7 @@ function WorkspaceInner({ user }) {
             partner={partner ? { name: partnerFirst, music: partnerMusic } : null} />
         ) : view === 'partner' || view === 'partner-settings' ? (
           <Partner user={user} api={partnerApi} contacts={contacts} nick={partnerApiNick}
-            cards={[christmas.theirs, christmas.mine, ...christmas.past].filter((c) => c?.openedAt)} onCard={(card) => setShow({ card, start: 'room' })}
+            cards={[newYear.theirs, newYear.mine, ...newYear.past, christmas.theirs, christmas.mine, ...christmas.past].filter((c) => c?.openedAt)} onCard={(card) => setShow({ card, start: 'room' })}
             onChristmas={inSeason() ? () => setView('christmas') : null}
             tab={view === 'partner-settings' ? 'settings' : 'together'} onTab={(k) => setView(k === 'settings' ? 'partner-settings' : 'partner')}
             live={{
@@ -876,9 +918,9 @@ function WorkspaceInner({ user }) {
               onAllActivity: () => { setNotifFilter('partner'); setView('notifications'); },
             }} />
         ) : view === 'newyear' ? (
-          <NewYearPage api={newYear} name={partnerFirst} onWrite={() => setView('newyear-card')} />
+          <NewYearPage api={newYear} name={partnerFirst} covered={nyShow || nyRing || !!show} onOpened={nyOpened} onSeen={nyWatched} onWrite={() => setView('newyear-card')} />
         ) : view === 'newyear-card' ? (
-          <NewYearCard user={user} api={newYear} to={partnerApi.added || ''} onPartner={() => setView('partner')} onBack={() => setView('newyear')}
+          <NewYearCard user={user} api={newYear} onShow={setShow} to={partnerApi.added || ''} onPartner={() => setView('partner')} onBack={() => setView('newyear')}
             name={partner && partner.email === partnerApi.added ? partnerFirst : ''} />
         ) : view === 'christmas' ? (
           <ChristmasPage user={user} api={christmas} canMusic={!nowPlaying} covered={!!show} onShow={setShow} greet={greet} onOpened={(c) => { if (c.id === christmas.theirs?.id && !c.openedAt) markCardOpened(c).catch(() => {}); }} onWrite={() => setView('christmas-card')} name={partnerFirst} />
@@ -954,7 +996,12 @@ function WorkspaceInner({ user }) {
           onDelete={onDelete} onLeave={onLeave} onClose={() => setDialog(null)} />
       )}
 
-      {show && <ChristmasShow greet={greet} card={show.card} start={show.start} music={!nowPlaying} onOpened={cardOpened} onClose={closeShow} />}
+      {nyShow && !nyRing && (
+        <NewYearShow year={nyYear} card={newYear.theirs} onOpened={nyOpened} onSeen={nyWatched} onClose={closeNy}
+          own={newYear.mine && { card: newYear.mine, label: `See your card to ${newYear.mine.toName || partnerFirst || 'your partner'}` }} />
+      )}
+      {show?.card.kind === 'newyear' && <NewYearLetter card={show.card} onClose={() => setShow(null)} />}
+      {show && show.card.kind !== 'newyear' && <ChristmasShow greet={greet} card={show.card} start={show.start} music={!nowPlaying} onOpened={cardOpened} onClose={closeShow} />}
 
       {/* a task's alarm ringing (over everything, a call included) */}
       {alarmApi.ringing && splash === 'off' && <AlarmScreen api={alarmApi} />}

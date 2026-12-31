@@ -95,8 +95,8 @@ export function Scenes({ card, label, also = null, greet = [], letters, start = 
   );
 }
 
-// The same, full screen over the app: a card playing by itself or being seen again
-export default function ChristmasShow({ onClose, ...scenes }) {
+// Something playing full screen over the app: it keeps the keyboard, and Esc closes it
+export function FullScreen({ label, className = '', onClose, children }) {
   const root = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -116,9 +116,14 @@ export default function ChristmasShow({ onClose, ...scenes }) {
     return () => { document.removeEventListener('keydown', onKey, true); before?.focus?.({ preventScroll: true }); };
   }, []);
   return createPortal(
-    <div className="xm-show" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Merry Christmas">
-      <Scenes {...scenes} onClose={onClose} />
+    <div className={`xm-show ${className}`} ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}>
+      {children}
     </div>,
     document.body,
   );
+}
+
+// The scenes full screen: a card playing by itself or being seen again
+export default function ChristmasShow({ onClose, ...scenes }) {
+  return <FullScreen label="Merry Christmas" onClose={onClose}><Scenes {...scenes} onClose={onClose} /></FullScreen>;
 }

@@ -1,0 +1,28 @@
+/* The year turning (NewYearShow): the scene is public/newyear/nairobi.html; this is what the app puts over it. */
+.xm-show.ny-show { background: #050a1c; container: ny / size; font-family: 'EB Garamond', Georgia, serif; }
+.ny-turn { position: absolute; inset: 0; --glow: 0; --light: 255 214 150; }
+.ny-scene { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.ny-quiet { background: #0a1228 url(/newyear/card-front.webp) 50% 60% / cover; }
+.ny-turn .xm-btn { font: 500 17px 'EB Garamond', Georgia, serif; background: rgb(8 14 34 / .72); border-color: rgb(255 255 255 / .28); color: #fff; }
+.ny-turn .xm-btn.gold { background: #ffe2a0; border-color: #ffe2a0; color: #20180a; font-weight: 600; }
+/* above the scene's own buttons, and clicks beside them reach the sky */
+.ny-turn .ny-acts { bottom: calc(env(safe-area-inset-bottom) + 72px); animation-delay: .3s; pointer-events: none; }
+.ny-turn .ny-acts > * { pointer-events: auto; flex: 0 1 auto; }
+
+/* the card: the fireworks go on, dimmer, behind it, and light its paper */
+.ny-open { background: rgb(4 8 22 / .5); }
+.ny-stage { position: relative; width: min(330px, 84cqw); height: 300px; }
+.ny-open .xm-env { top: 20px; animation: ny-rise 2.2s cubic-bezier(.16, .8, .25, 1) both; }
+@keyframes ny-rise { from { transform: translateY(60cqh) rotate(-5deg); } }
+.ny-open .xm-hint { top: 262px; animation-delay: 2.2s; font: 500 18px 'EB Garamond', Georgia, serif; }
+.ny-open .xm-seal { animation-delay: 2.4s; filter: none; }
+.ny-open .xm-seal .ny-wax { display: block; width: 100%; height: 100%; }
+.ny-open .xm-env .body, .ny-open .xm-inside { box-shadow: 0 26px 60px rgb(0 0 0 / .55), 0 0 calc(20px + 80px * var(--glow)) rgb(var(--light) / calc(.12 + .6 * var(--glow))); }
+.ny-open .xm-inside { background: linear-gradient(105deg, #fffdf8, #f3ecdc); color: #1d2747; }
+.ny-open .xm-inside > .scroll { position: relative; z-index: 1; }
+.ny-open .xm-inside::before { background: radial-gradient(ellipse at 50% 0, rgb(var(--light) / calc(.75 * var(--glow))), transparent 72%); mix-blend-mode: multiply; }
+.ny-open .xm-inside :is(h2, .sign) { color: #7a5716; }
+.ny-back { display: grid; place-items: end center; padding-bottom: 12%; background: linear-gradient(transparent 45%, rgb(6 11 28 / .9)), #101a38 url(/newyear/card-front.webp) 50% 60% / cover !important; }
+.ny-back b { font: 500 90px 'EB Garamond', Georgia, serif; font-variant-numeric: lining-nums; color: #e9c878; }
+@media (max-height: 480px) { .ny-stage { zoom: .8; } }
+@media (prefers-reduced-motion: reduce) { .ny-open .xm-env { animation: xm-in .6s ease both; } }

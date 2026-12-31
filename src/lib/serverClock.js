@@ -21,20 +21,18 @@ export const now = () => Date.now() + (pretend() || offset);
 export function syncClock(tries = 4) {
   busy ||= (async () => {
     let best = Infinity;
+    let found = 0;
     for (let i = 0; i < tries; i += 1) {
       try {
         const sent = performance.now();
         const res = await fetch('/api/version', { cache: 'no-store' });
         const { now: server } = await res.json();
         const trip = performance.now() - sent;
-        // a clock drifts, so an old measurement gives way to a newer one
-        if (Number.isFinite(server) && trip < best && (trip <= good || Date.now() - at > 60 * 1000 || best < Infinity)) {
-          offset = server + trip / 2 - Date.now();
-          best = trip;
-        }
+        if (Number.isFinite(server) && trip < best) { best = trip; found = server + trip / 2 - Date.now(); }
       } catch { /* offline: keep what we have */ }
     }
-    if (best < Infinity) { good = best; at = Date.now(); }
+    // a much slower answer than last time's is a worse one, unless that was long ago (clocks drift)
+    if (best < Infinity && (best < good * 2 || Date.now() - at > 10 * 60 * 1000)) { offset = found; good = best; at = Date.now(); }
   })().finally(() => { busy = null; });
   return busy;
 }

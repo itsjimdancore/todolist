@@ -2,10 +2,10 @@
 // The printed parts of the New Year card
 export const WaxSeal = ({ className = '' }) => <img className={`ny-wax ${className}`} src="/christmas/seal.webp" alt="" draggable={false} />;
 
-// the front: the same skyline that's behind the countdown, on the night
+// the front: Nairobi, as it is behind the countdown at midnight (photo: Nbi101, CC BY-SA 4.0, see the README)
 export function CardFront({ year }) {
   return (
-    <svg className="ny-front" viewBox="0 0 440 640" role="img" aria-label={`The front of the card: fireworks over a city at night, and the year ${year}`}>
+    <svg className="ny-front" viewBox="0 0 440 640" role="img" aria-label={`The front of the card: fireworks over Nairobi at night, and the year ${year}`}>
       <defs>
         <linearGradient id="ny-foil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c99b4c" /><stop offset=".3" stopColor="#fff0c4" /><stop offset=".5" stopColor="#d9ac5c" /><stop offset=".75" stopColor="#fbe6ae" /><stop offset="1" stopColor="#bd8c3c" /></linearGradient>
         <linearGradient id="ny-shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stopColor="#060b1c" stopOpacity="0" /><stop offset=".86" stopColor="#060b1c" stopOpacity=".92" /></linearGradient>

@@ -368,6 +368,31 @@ The depth in them was worked out with [Depth Anything V2 Small](https://huggingf
 
 ---
 
+## The New Year page
+
+`public/newyear/nairobi.html` is one self-contained page: Nairobi, the countdown, the last digit of the year rolling over at midnight, the fireworks and all the sound. It also works opened on its own. In the app, `src/components/newyear/NewYearShow.js` shows it and puts the card over it.
+
+Its photos load from Wikimedia Commons, cropped and colour-graded:
+
+| Photo | By | Licence |
+|---|---|---|
+| [KICC, Times Tower and City Hall](https://commons.wikimedia.org/wiki/File:Nairobi_showing_KICC_Times_Tower_and_City_Hall.jpg) | Arthur Buliva | CC BY-SA 3.0 |
+| [Britam Tower at blue hour](https://commons.wikimedia.org/wiki/File:Britam_Tower_and_surrounding_buildings_at_blue_hour_from_Radisson_Blu_hotel,_Nairobi,_KE.jpg) | Daniel Case | CC BY-SA 4.0 |
+| [Nairobi at night](https://commons.wikimedia.org/wiki/File:IMAGES-1551_05.jpg), [Britam Tower at night](https://commons.wikimedia.org/wiki/File:Britam_Tower_Nairobi_Kenya_Night.jpg) | Antony Trivet | CC BY-SA 4.0 |
+| [Nairobi Expressway](https://commons.wikimedia.org/wiki/File:Nairobi_Expressway_%2852580494095%29.jpg) | Ninara | CC BY 2.0 |
+| [Nairobi night skyline](https://commons.wikimedia.org/wiki/File:Nairobi_night_skyline_at_dusk_.jpg) (midnight, and the card's front with fireworks added: `card-front.webp`, under the same licence) | Nbi101 | CC BY-SA 4.0 |
+
+The numerals are [Bodoni Moda](https://fonts.google.com/specimen/Bodoni+Moda) (SIL Open Font License). Midnight follows the server's clock (`src/lib/serverClock.js`), so two phones turn the year together. Publish `firestore.rules` for the cards to be saved.
+
+---|---|
+| Phones, before and after midnight, and the card's front | [30880491](https://www.pexels.com/video/spectacular-fireworks-over-city-skyline-at-night-30880491/) |
+| Wide screens, before midnight | [10696739](https://www.pexels.com/video/fireworks-in-city-at-night-10696739/) |
+| Wide screens, the fireworks | [5620687](https://www.pexels.com/video/fireworks-display-in-the-sky-at-night-5620687/) |
+
+Midnight follows the server's clock (`src/lib/serverClock.js`), so two phones turn the year together. While developing, `?at=2026-12-31T23:59:40` starts the clock at that moment. Publish `firestore.rules` for the cards to be saved.
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |

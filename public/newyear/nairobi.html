@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a1c">
+<title>Nairobi, New Year's Eve</title>
+<style>
+/* Bodoni Moda (SIL Open Font License), only the characters used here */
+@font-face { font-family: Num; src: url(data:font/woff2;base64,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) format('woff2'); }
+@font-face { font-family: Greet; src: url(data:font/woff2;base64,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) format('woff2'); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #050a1c; }
+body { color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#stage, #photos, #photos img, #canvas, .veil { position: fixed; inset: 0; width: 100%; height: 100%; }
+#stage { overflow: hidden; background: linear-gradient(#040818 0, #0b1742 46%, #2a2350 60%, #0a0d20 78%, #04060f); }
+#photos img { object-fit: cover; opacity: 0; visibility: hidden; pointer-events: none; }
+.veil { pointer-events: none; }
+/* one night over all of them, darker behind the words and at the foot */
+#grade { background: linear-gradient(rgb(5 9 30 / .66), rgb(6 11 36 / .42) 40%, rgb(10 12 34 / .12) 58%, rgb(6 8 24 / .3) 84%, rgb(4 6 18 / .55)); }
+/* photo 6's own darkness: each burst lifts it for a moment */
+#night { background: #050818; opacity: 0; }
+#dim { background: #01030a; opacity: 0; }
+#flash { background: #fff; opacity: 0; }
+#canvas { display: block; }
+
+#words { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 3.2svh); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+/* the year: a counter with four windows, and only the last has anything behind it that moves */
+/* layers of their own, so the sky moving behind doesn't redraw them */
+#year, #greet, #canvas, #sparks, #soft, #bar { will-change: transform; }
+#year { --s: min(35vw, 31svh); position: relative; display: flex; gap: .035em; font: 500 var(--s)/1 Num, Didot, 'Bodoni 72', 'Times New Roman', serif; color: #fdf6e6; transition: color 1.6s ease .35s, text-shadow 1.6s ease .35s; }
+#year .win { position: relative; width: .59em; height: .9em; overflow: hidden; border-radius: .035em; background: linear-gradient(rgb(3 6 20 / .72), rgb(12 18 46 / .3) 32%, rgb(12 18 46 / .3) 68%, rgb(3 6 20 / .72)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
+#year .win::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(3 6 20 / .6), transparent 16%, transparent 84%, rgb(3 6 20 / .6)); }
+#year b { display: block; height: .9em; line-height: .9em; font-weight: 500; text-align: center; }
+#reel { will-change: transform; }
+#year.gold { color: #ffd98a; text-shadow: 0 0 .05em rgb(255 190 80 / .8), 0 0 .16em rgb(255 150 40 / .6); }
+#year::before { content: ''; position: absolute; z-index: -1; inset: -.22em -.3em; background: radial-gradient(closest-side, rgb(255 160 50 / .42), rgb(255 140 40 / .16) 60%, transparent); opacity: 0; transition: opacity 1.8s ease .4s; }
+#year.gold::before { opacity: 1; }
+
+#below { position: relative; width: 100%; margin-top: 2.4svh; }
+#clock { --c: min(12.6vw, 11.5svh); --grow: 1; --beat: 0; display: flex; flex-direction: column; align-items: center; transition: opacity .7s ease; transform: scale(calc(1 + var(--beat) * .1)); }
+#clock::before { content: ''; position: absolute; z-index: -1; left: 50%; top: -12%; width: min(760px, 110vw); height: 130%; translate: -50% 0; background: radial-gradient(closest-side, rgb(4 7 24 / .62), rgb(4 7 24 / .34) 55%, transparent); }
+#units { display: flex; align-items: flex-end; justify-content: center; gap: .42em; font: 500 var(--c)/1 Num, Didot, 'Times New Roman', serif; text-shadow: 0 2px 18px rgb(3 6 20 / .8); }
+.unit { display: grid; justify-items: center; font-size: 1em; }
+.unit[hidden] { display: none; }
+.digits { display: flex; }
+.cell { display: block; width: .59em; height: 1.02em; overflow: hidden; }
+.cell > span { display: block; }
+.cell i { display: block; height: 1.02em; line-height: 1.02em; text-align: center; font-style: normal; }
+.unit small { font: 500 clamp(12px, 1.9svh, 17px)/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #d9e0f6; margin-top: .3em; }
+#ms { margin-top: 1.3svh; font-size: clamp(13px, 2svh, 18px); font-variant-numeric: tabular-nums; color: #d9e0f6; text-shadow: 0 1px 10px rgb(3 6 20 / .9); }
+#now { margin-top: .5svh; font-size: clamp(13px, 2svh, 18px); color: #fff; text-shadow: 0 1px 10px rgb(3 6 20 / .9); }
+#clock.red #units { color: #ff3b36; text-shadow: 0 0 calc(.12em + .3em * var(--beat)) rgb(255 40 36 / calc(.5 + .4 * var(--beat))), 0 2px 14px rgb(3 6 20 / .8); }
+#clock.red :is(small, #ms) { color: #ffb3ad; }
+#clock.ten .unit { font-size: .82em; }
+#clock.ten #uS { font-size: calc(1em * var(--grow)); }
+#clock .unit { transition: font-size .3s cubic-bezier(.2, .9, .3, 1.2); }
+#greet { position: absolute; left: 0; right: 0; top: 0; text-align: center; opacity: 0; transition: opacity 1.6s ease; font: 500 min(11.4vw, 10.5svh)/1.1 Greet, Didot, 'Times New Roman', serif; font-style: normal; color: #fff8e8; text-shadow: 0 2px 6px rgb(3 6 20 / .85), 0 0 34px rgb(3 6 20 / .9); }
+#greet span { display: block; }
+#greet .sw { font-size: .62em; margin-top: .3em; color: #ffd98c; opacity: 0; transition: opacity 1.6s ease 1s; }
+.over #clock { opacity: 0; }
+.greeting #greet, .greeting #greet .sw { opacity: 1; }
+
+#bar { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; padding: 0 14px; }
+button { white-space: nowrap; font: 500 15px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #fff; min-height: 44px; padding: 10px 18px; border-radius: 8px; border: 1px solid rgb(255 255 255 / .3); background: rgb(6 10 28 / .74); cursor: pointer; }
+button:hover { background: rgb(28 36 70 / .85); }
+#sound { background: #ffd77e; border-color: #ffd77e; color: #1c1304; font-weight: 600; }
+#sound:hover { background: #ffe5aa; }
+#sound[aria-pressed=true] { background: rgb(6 10 28 / .74); border-color: rgb(255 255 255 / .3); color: #fff; font-weight: 500; }
+#creditsOpen { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 4px; padding-inline: 8px; }
+:focus-visible { outline: 3px solid #ffe2a0; outline-offset: 3px; }
+dialog { margin: auto; width: min(460px, calc(100vw - 32px)); max-height: 80svh; overflow: auto; padding: 24px; border: 1px solid rgb(255 255 255 / .2); border-radius: 10px; background: #0b1230; color: #eef1fc; font-size: 16px; line-height: 1.6; user-select: text; -webkit-user-select: text; }
+dialog::backdrop { background: rgb(2 4 14 / .7); }
+dialog a { color: #ffd98c; text-underline-offset: 3px; }
+dialog button { margin-top: 18px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* inside the app: room for its close button above the year, and quiet while a card is read */
+@media (max-aspect-ratio: 1/1) { .embed #words { top: calc(env(safe-area-inset-top) + 64px); } }
+#words, #bar { transition: opacity .6s ease; }
+.reading #words, .reading #bar { opacity: 0; visibility: hidden; }
+@media (min-aspect-ratio: 1/1) { #year { --s: min(24vw, 33svh); } #clock { --c: min(8vw, 12.5svh); } #greet { font-size: min(7vw, 11.5svh); } }
+@media (max-width: 480px) { #bar { gap: 8px; padding: 0 8px; flex-wrap: nowrap; } button { font-size: 14px; padding: 10px 12px; } #creditsOpen { padding-inline: 4px; } }
+@media (max-width: 370px) { button { font-size: 13px; padding-inline: 9px; } }
+@media (max-height: 480px) { #words { top: 8px; } #below { margin-top: 6px; } #ms { margin-top: 4px; } .unit small { margin-top: 2px; } button { min-height: 40px; padding: 8px 14px; } #bar { bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  #clock { transform: none; } #clock .unit { transition: none; }
+  #reel b { transition: opacity 1.4s ease; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="mblur" x="0" y="-20%" width="100%" height="140%"><feGaussianBlur id="mb" stdDeviation="0 0"/></filter></svg>
+<div id="stage" aria-hidden="true">
+  <div id="photos"></div>
+  <div id="night" class="veil"></div>
+  <div id="grade" class="veil"></div>
+  <div id="dim" class="veil"></div>
+  <canvas id="soft" class="veil"></canvas>
+  <canvas id="sparks" class="veil"></canvas>
+  <canvas id="canvas"></canvas>
+</div>
+<main id="words">
+  <h1 class="sr" id="say">2026</h1>
+  <div id="year" aria-hidden="true"><span class="win"><b>2</b></span><span class="win"><b>0</b></span><span class="win"><b>2</b></span><span class="win"><span id="reel" style="display:block"><b>6</b><b>7</b></span></span></div>
+  <div id="below">
+    <div id="clock" role="timer" aria-label="Time left until 2027 in Nairobi">
+      <div id="units">
+        <div class="unit" id="uD" hidden><span class="digits"></span><small>days</small></div>
+        <div class="unit" id="uH"><span class="digits"></span><small>hours</small></div>
+        <div class="unit" id="uM"><span class="digits"></span><small>minutes</small></div>
+        <div class="unit" id="uS"><span class="digits"></span><small>seconds</small></div>
+      </div>
+      <div id="ms"></div>
+      <div id="now"></div>
+    </div>
+    <div id="greet" aria-live="polite"></div>
+  </div>
+</main>
+<div id="flash" class="veil"></div>
+<div id="bar">
+  <button id="sound" type="button" aria-pressed="false">Turn on sound</button>
+  <button id="preview" type="button">Preview midnight</button>
+  <button id="creditsOpen" type="button">Photo credits</button>
+</div>
+<dialog id="credits" aria-label="Photo credits">
+  <p>Photos from Wikimedia Commons, cropped and colour-graded: <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Nairobi_showing_KICC_Times_Tower_and_City_Hall.jpg">Arthur Buliva</a> (CC BY-SA 3.0); <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Britam_Tower_and_surrounding_buildings_at_blue_hour_from_Radisson_Blu_hotel,_Nairobi,_KE.jpg">Daniel Case</a> (CC BY-SA 4.0); Antony Trivet, <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:IMAGES-1551_05.jpg">two</a> <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Britam_Tower_Nairobi_Kenya_Night.jpg">photos</a> (CC BY-SA 4.0); <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Nairobi_Expressway_(52580494095).jpg">Ninara</a> (CC BY 2.0); <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:Nairobi_night_skyline_at_dusk_.jpg">Nbi101</a> (CC BY-SA 4.0).</p>
+  <button type="button" id="creditsClose">Close</button>
+</dialog>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const TARGET = Date.parse('2027-01-01T00:00:00+03:00');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a, b, k) => a + (b - a) * k;
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- the clock: always worked out afresh. left() is the ms until midnight in Nairobi, negative after it ---------- */
+let skew = 0; // when the app shows this page it says how far this device's clock is out
+let preview = null; // performance.now() at the preview's midnight
+const left = () => (preview === null ? TARGET - (Date.now() + skew) : preview - performance.now());
+
+/* ---------- the time where this is being watched: the scene is in daylight or at night with it ---------- */
+const hereNow = () => new Date(Date.now() + skew); // read in the device's own time zone
+// 0: day … 1: night. It gets dark up to 6:30 in the evening, and light from 6 in the morning
+function nightAt(d = hereNow()) {
+  const h = d.getHours() + d.getMinutes() / 60;
+  return h >= 12 ? smooth((h - 17.5) / 1) : 1 - smooth((h - 6) / .75);
+}
+let dark = 1;
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+const place = zone.includes('/') && !zone.startsWith('Etc/') ? zone.split('/').pop().replaceAll('_', ' ') : '';
+const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), timeFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+let lastMin = -1;
+function daylight(ms) {
+  const d = hereNow(), min = Math.floor(d / 60000), want = ms <= 60000 ? 1 : nightAt(d); // midnight in Nairobi is always at night
+  if (min !== lastMin) { lastMin = min; $('now').textContent = `${dayFmt.format(d)}, ${timeFmt.format(d)}${place ? ` in ${place}` : ''}`; }
+  if (Math.abs(want - dark) < .002 && dark !== want) dark = want;
+  if (want === dark && $('grade').dataset.at === String(want)) return;
+  dark = want; $('grade').dataset.at = String(want);
+  $('grade').style.opacity = mix(.62, 1, want);
+  for (const p of PHOTOS) if (p.day) p.img.style.filter = want >= 1 ? p.tone : p.day(want);
+}
+
+/* ---------- photos ---------- */
+const PHOTOS = [ // at: the landmark, in parts of the picture · tone: brings each to the same night
+  { f: 'Nairobi_showing_KICC_Times_Tower_and_City_Hall.jpg', at: [.44, .4], // (taken by day: at night it's lit by the moon)
+    tone: 'sepia(.8) hue-rotate(188deg) saturate(1.9) contrast(1.3) brightness(.46)', day: (n) => `sepia(${.8 * n}) hue-rotate(${188 * n}deg) saturate(${mix(1.05, 1.9, n)}) contrast(${mix(1, 1.3, n)}) brightness(${mix(1, .46, n)})` },
+  { f: 'Britam_Tower_and_surrounding_buildings_at_blue_hour_from_Radisson_Blu_hotel%2C_Nairobi%2C_KE.jpg', at: [.41, .5], tone: 'brightness(.72) saturate(.95) contrast(1.15)', day: (n) => `brightness(${mix(1.15, .72, n)}) saturate(1) contrast(${mix(1, 1.15, n)})` },
+  { f: 'IMAGES-1551_05.jpg', at: [.62, .75], tone: 'brightness(.82) saturate(.42) contrast(1.1) hue-rotate(-78deg)' },
+  { f: 'Nairobi_Expressway_%2852580494095%29.jpg', at: [.4, .5], tone: 'brightness(.72) saturate(.8)',
+    path: () => (W > H ? [1.46, 1.54, 5, 15, 6.5, 17] : [1.08, 1.16, 0, 3.5, 0, 6.5]) }, // keeps the NAIROBI sign clear of the words,
+  { f: 'Britam_Tower_Nairobi_Kenya_Night.jpg', at: [.49, .55], tone: 'brightness(.88) saturate(.85)' },
+  { f: 'Nairobi_night_skyline_at_dusk_.jpg', at: [.4, .525], tone: '' },
+];
+const HORIZON = .525; // in photo 6
+const MOVES = [[1.05, 1.16, 0, 0, -1.2, -.8], [1.17, 1.06, 1.4, .6, -1, 0], [1.08, 1.14, -2.4, 0, 2.2, 0], [1.05, 1.18, 0, .8, .6, -.6], [1.16, 1.05, 0, -1.6, 0, 1.2]];
+const box = $('photos');
+let W = 1, H = 1;
+PHOTOS.forEach((p) => {
+  const img = p.img = new Image();
+  img.alt = ''; img.decoding = 'async'; img.draggable = false;
+  img.style.filter = p.tone;
+  let tries = 0;
+  const get = () => {
+    img.fetchPriority = p === PHOTOS[0] || p === PHOTOS[5] ? 'high' : 'auto';
+    img.src = `https://commons.wikimedia.org/wiki/Special:FilePath/${p.f}?width=1920`;
+    img.decode().then(() => { p.ok = true; p.bad = false; frame(p); box.append(img); }, () => { p.bad = true; if (++tries < 6) setTimeout(() => { img.removeAttribute('src'); get(); }, 4000 * tries); });
+  };
+  get();
+});
+// crop so that the landmark stays in the middle, as far as the picture's edges allow
+function frame(p) {
+  const iw = p.img.naturalWidth, ih = p.img.naturalHeight;
+  if (!iw) return;
+  const s = Math.max(W / iw, H / ih);
+  const pos = [[iw, W, p.at[0]], [ih, H, p.at[1]]].map(([i, v, at]) => { const spare = i * s - v; return spare < 1 ? .5 : clamp((at * i * s - v / 2) / spare); });
+  p.top = -(ih * s - H) * pos[1]; p.high = ih * s;
+  const css = `${pos[0] * 100}% ${pos[1] * 100}%`;
+  p.img.style.objectPosition = css;
+  p.img.style.transformOrigin = `50% ${p === PHOTOS[5] ? ((p.top + p.high * HORIZON) / H) * 100 : 50}%`;
+}
+const horizon = () => (PHOTOS[5].ok ? clamp(PHOTOS[5].top + PHOTOS[5].high * HORIZON, H * .38, H * .72) : H * .56);
+let shown = -1, since = 0, layer = 1, steps = 0, fades = [], tidy = 0;
+function show(i, now) {
+  const p = PHOTOS[i], was = shown;
+  shown = i; since = now;
+  p.img.style.zIndex = ++layer; // it fades in over the one before, which stays until it's covered
+  if (layer > 90) { layer = 2; PHOTOS.forEach((q) => { q.img.style.zIndex = q === p ? 2 : 1; }); }
+  fades.forEach((f) => f.cancel()); fades = [];
+  if (was >= 0 && was !== i) PHOTOS.forEach((q, n) => { q.img.style.opacity = n === was ? 1 : 0; });
+  p.img.style.opacity = 1;
+  PHOTOS.forEach((q, n) => { const on = n === i || n === was; q.img.style.visibility = on ? 'visible' : 'hidden'; if (!on) { q.move?.cancel(); q.move = null; } });
+  clearTimeout(tidy); tidy = setTimeout(() => PHOTOS.forEach((q, n) => { if (n !== shown) { q.img.style.visibility = 'hidden'; q.move?.cancel(); q.move = null; } }), 2100);
+  if (was !== i) fades.push(p.img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: was < 0 ? 900 : 2000, easing: 'ease-in-out' }));
+  if (RM) return;
+  const m = i === 5 ? [1, 1.07, 0, 0, 0, 0] : p.path ? p.path() : MOVES[steps++ % MOVES.length];
+  const at = (k) => ({ transform: `scale(${m[k]}) translate(${m[2 + k * 2]}%, ${m[3 + k * 2]}%)` });
+  const o = { duration: i === 5 ? 150000 : 12500, fill: 'both', easing: i === 5 ? 'ease-out' : 'linear' };
+  p.move?.cancel(); p.move = p.img.animate([at(0), at(1)], o);
+}
+function slides(ms, now) {
+  if (ms <= 60000 && PHOTOS[5].ok) { if (shown !== 5) show(5, now); return; }
+  const all = [0, 1, 2, 3, 4].filter((i) => PHOTOS[i].ok), lightOnes = all.filter((i) => PHOTOS[i].day);
+  const ok = dark < .5 && lightOnes.length ? lightOnes : all; // by day, only the photos taken in the light
+  if (!ok.length) { if (PHOTOS[5].ok && shown < 0 && PHOTOS.slice(0, 5).every((p) => p.bad)) show(5, now); return; }
+  if (shown === -1) { if (PHOTOS[0].ok || PHOTOS[0].bad || now > 4000) show(ok[0], now); return; }
+  if (now - since < 10000 && !(shown === 5 && ms > 60000)) return;
+  const next = ok.find((i) => i > shown && shown < 5) ?? ok[0];
+  if (next !== undefined && next !== shown) show(next, now);
+}
+
+/* ---------- the year ---------- */
+const reel = $('reel'), yearEl = $('year'), blur = $('mb');
+const CREEP = .19; // how far the 6 has crept by the last second: far enough for the top of the 7
+function yearAt(ms) {
+  if (ms > 10000) return 0;
+  if (ms > 0) { // a little further on each second
+    const n = 10 - Math.ceil(ms / 1000), f = 1 - (ms / 1000 - Math.floor(ms / 1000 - 1e-9));
+    return (CREEP / 9.5) * (n + .5 * smooth((f % 1) * 4));
+  }
+  const s = -ms / 1000, T = .62;
+  if (s < T) { const x = s / T; return CREEP + (1 - CREEP) * x * x * (1.6 - .6 * x); }
+  return 1 + .1 * Math.exp(-6.5 * (s - T)) * Math.sin(17 * (s - T)); // past, back, and still
+}
+let lastY = -1;
+function year(ms) {
+  const y = yearAt(ms);
+  if (RM) {
+    const [six, seven] = reel.children;
+    seven.style.transform = 'translateY(-100%)';
+    six.style.opacity = ms > 0 ? 1 : 0; seven.style.opacity = ms > 0 ? 0 : 1;
+  } else if (Math.abs(y - lastY) > 1e-5) {
+    const v = lastY < 0 ? 0 : Math.abs(y - lastY);
+    reel.style.transform = `translate3d(0,${-y * 50}%,0)`;
+    const b = ms < 0 && v > .008 ? Math.min(1, v * 9) * yearEl.offsetHeight * .045 : 0;
+    if (b > .4) { blur.setAttribute('stdDeviation', `0 ${b.toFixed(1)}`); reel.style.filter = 'url(#mblur)'; } else if (reel.style.filter) reel.style.filter = '';
+    lastY = y;
+  }
+  yearEl.classList.toggle('gold', ms <= 0);
+  const say = ms > 0 ? '2026' : '2027';
+  if ($('say').textContent !== say) $('say').textContent = say;
+}
+
+/* ---------- the countdown ---------- */
+const cells = {};
+for (const id of ['uD', 'uH', 'uM', 'uS']) {
+  const d = $(id).querySelector('.digits');
+  cells[id] = [0, 1].map(() => { const c = document.createElement('span'); c.className = 'cell'; c.innerHTML = '<span><i></i></span>'; d.append(c); return { el: c.firstChild, v: '' }; });
+}
+function put(id, n) {
+  const s = String(n).padStart(2, '0');
+  cells[id].forEach((c, i) => {
+    if (c.v === s[i]) return;
+    const was = c.v; c.v = s[i];
+    c.roll?.cancel(); c.el.innerHTML = `<i>${s[i]}</i>`;
+    if (!was || RM || document.hidden) return;
+    c.el.innerHTML = `<i>${was}</i><i>${s[i]}</i>`;
+    c.roll = c.el.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-52.5%)', offset: .72 }, { transform: 'translateY(-50%)' }], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    const mine = c.roll;
+    mine.onfinish = () => { if (c.roll === mine) { c.el.innerHTML = `<i>${c.v}</i>`; mine.cancel(); } };
+  });
+}
+const clock = $('clock'), dim = $('dim'), msEl = $('ms');
+const fmt = new Intl.NumberFormat('en');
+let lastS = null;
+function countdown(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000)); // "1" is the last second; 00 is midnight
+  if (s !== lastS) {
+    const d = Math.floor(s / 86400);
+    $('uD').hidden = !d;
+    put('uD', d); put('uH', Math.floor(s / 3600) % 24); put('uM', Math.floor(s / 60) % 60); put('uS', s % 60);
+    clock.classList.toggle('red', s <= 30);
+    clock.classList.toggle('ten', s <= 10);
+    clock.style.setProperty('--grow', s <= 10 ? 1.1 + (10 - Math.max(1, s)) * .075 : 1);
+    if (lastS !== null && lastS - s === 1 && s <= 10 && s > 0) Sound.tick(s);
+    lastS = s;
+  }
+  msEl.textContent = `${fmt.format(Math.max(0, Math.ceil(ms)))} milliseconds`;
+  // a heartbeat on each second: two beats, stronger from ten; held still for the last moment
+  let beat = 0;
+  if (!RM && s <= 30 && ms > 260) {
+    const f = 1 - (ms % 1000) / 1000;
+    const hit = (x) => (x < 0 ? 0 : x < .07 ? x / .07 : Math.exp(-(x - .07) * 9));
+    beat = (hit(f) + .55 * hit(f - .24)) * (s > 10 ? .32 : mix(.45, 1, (10 - s) / 9));
+  }
+  const b = beat.toFixed(2);
+  if (clock.dataset.beat !== b) { clock.dataset.beat = b; clock.style.setProperty('--beat', b); }
+  const d = ms > 0 && ms <= 10000 ? (.5 * smooth(1 - ms / 10000)).toFixed(2) : 0;
+  if (dim.dataset.at !== String(d)) { dim.dataset.at = d; dim.style.opacity = d; }
+}
+
+/* ---------- canvas ---------- */
+const canvas = $('canvas'), main = canvas.getContext('2d'), soft = $('soft'), softG = soft.getContext('2d');
+let g = main; // what's being drawn on
+let DPR = 1, U = 1; // U: what sizes are measured in
+const slowDevice = (navigator.hardwareConcurrency || 4) <= 4 || Math.min(screen.width, screen.height) < 500;
+let Q = slowDevice ? .62 : 1; // how much is drawn; lowered if frames come late
+const sprite = (w, h, draw) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); draw(c.getContext('2d'), c.width, c.height); return c; };
+const glowOf = (rgb) => sprite(128, 128, (x) => { const r = x.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(.25, `rgba(${rgb},.42)`); r.addColorStop(.6, `rgba(${rgb},.1)`); r.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = r; x.fillRect(0, 0, 128, 128); });
+const puffOf = (rgb) => sprite(256, 256, (x) => { for (let i = 0; i < 26; i++) { const a = rnd(6.28), d = rnd(62), r = rnd(30, 62), px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d * .7; const q = x.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, `rgba(${rgb},.13)`); q.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = q; x.fillRect(0, 0, 256, 256); } });
+
+/* colours: each star starts white-hot, takes its colour, then dims like an ember */
+const COLORS = { gold: [255, 178, 74], red: [255, 58, 48], green: [86, 240, 120], blue: [84, 140, 255], violet: [190, 96, 255], white: [240, 240, 255], orange: [255, 122, 36], teal: [70, 230, 220], pink: [255, 104, 170] };
+const LEVELS = 12;
+const PAL = Object.fromEntries(Object.entries(COLORS).map(([k, c]) => [k, {
+  rgb: c.join(','), glow: glowOf(c.map((v) => Math.round(mix(v, 255, .25))).join(',')),
+  style: Array.from({ length: LEVELS }, (_, i) => { // 0: just lit … last: nearly out
+    const x = i / (LEVELS - 1), hot = clamp(1 - x / .22), cool = clamp((x - .55) / .45);
+    const o = c.map((v, n) => Math.round(mix(mix(v, 255, hot * .95 + .12 * (1 - x)), v * [.75, .42, .3][n], cool * .8)));
+    return [...o.map((v) => v / 255), mix(1, .1, Math.pow(x, 2.2))];
+  }),
+}]));
+const NAMES = Object.keys(PAL);
+
+/* sparks are drawn by the graphics chip: each a streak with a glowing head and a fading tail */
+const Sparks = (() => {
+  const c = $('sparks');
+  const gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: false });
+  const MAX = 6000, F = 10, data = new Float32Array(MAX * 4 * F); let n = 0, ok = false, uRes, drawn = false;
+  const VS = 'attribute vec2 p,q;attribute vec2 z;attribute vec4 c;uniform vec2 r;varying vec2 vq,vz;varying vec4 vc;void main(){vq=q;vz=z;vc=c;gl_Position=vec4(p.x/r.x*2.-1.,1.-p.y/r.y*2.,0.,1.);}';
+  const FS = 'precision highp float;varying vec2 vq,vz;varying vec4 vc;void main(){float x=max(max(-vq.x,vq.x-vz.x),0.);float d=length(vec2(x,vq.y));float tail=1.-clamp(vq.x/vz.x,0.,1.);float w=vz.y*(.45+.55*tail);float core=smoothstep(w+.6,w*.35,d)*tail;float halo=exp(-d*d/(w*w*7.))*.34*tail*tail;float head=exp(-dot(vq,vq)/(w*w*3.));vec3 col=vc.rgb*(core+halo)+mix(vc.rgb,vec3(1.),.45)*head*.8;gl_FragColor=vec4(col*vc.a,min(1.,(core+halo+head*.8)*vc.a));}';
+  function setup() {
+    const pr = gl.createProgram();
+    for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(pr, x); }
+    gl.linkProgram(pr); ok = !!gl.getProgramParameter(pr, gl.LINK_STATUS); if (!ok) return;
+    gl.useProgram(pr); uRes = gl.getUniformLocation(pr, 'r');
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+    const ix = new Uint16Array(MAX * 6); for (let i = 0; i < MAX; i++) ix.set([0, 1, 2, 2, 1, 3].map((v) => v + i * 4), i * 6);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+    let o = 0; for (const [a, k] of [['p', 2], ['q', 2], ['z', 2], ['c', 4]]) { const l = gl.getAttribLocation(pr, a); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, F * 4, o * 4); o += k; }
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0);
+  }
+  if (gl) { setup(); c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ok = false; }); c.addEventListener('webglcontextrestored', setup); }
+  return {
+    size(w, h) { c.width = w; c.height = h; drawn = true; },
+    // from the head x, y back to the tail; w: half its width; col: r, g, b, a
+    add(x, y, tx, ty, w, col) {
+      if (!ok) { g.strokeStyle = `rgba(${col.slice(0, 3).map((v) => Math.round(v * 255)).join(',')},${col[3]})`; g.lineWidth = w * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke(); return; }
+      if (n >= MAX) return;
+      const dx = tx - x, dy = ty - y, len = Math.max(.5, Math.hypot(dx, dy)), ux = dx / len, uy = dy / len, pad = w * 5 + 1;
+      let k = n++ * 4 * F;
+      for (let i = 0; i < 4; i++) {
+        const a = i < 2 ? -pad : len + pad, b = i & 1 ? pad : -pad;
+        data[k++] = x + ux * a - uy * b; data[k++] = y + uy * a + ux * b; data[k++] = a; data[k++] = b; data[k++] = len; data[k++] = w;
+        data[k++] = col[0]; data[k++] = col[1]; data[k++] = col[2]; data[k++] = col[3];
+      }
+    },
+    draw() {
+      if (!ok || (!n && !drawn)) { n = 0; return; }
+      drawn = n > 0;
+      gl.viewport(0, 0, c.width, c.height); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform2f(uRes, W, H);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, n * 4 * F)); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_SHORT, 0); n = 0;
+    },
+  };
+})();
+let stars = [], rockets = [], smokes = [], lights = [], later = [];
+const CAP = () => Math.round((RM ? 900 : 4200) * Q);
+const smokeGrey = puffOf('150,150,168'), hazeSprite = puffOf('190,170,170'), whiteGlow = glowOf('255,244,220');
+const star = (x, y, vx, vy, c, life, o) => { if (stars.length < CAP() * 1.25) stars.push(Object.assign({ x, y, vx, vy, c, life, age: 0, k: 1.75, w: 1.5, g: 1, px: x, py: y }, o)); };
+
+// a shell opening at x, y. size: its radius in U
+function burst(x, y, type, color, size, o = {}) {
+  const c = PAL[color], n = (base) => Math.max(10, Math.round(base * Math.sqrt(Q) * clamp(size / .2, .45, 1.6) * (RM ? .5 : 1)));
+  const R = size * U;
+  const ball = (count, r, col, life, opt = {}) => {
+    const k = opt.k || 1.75;
+    count = Math.round(count * clamp((CAP() - stars.length) / (CAP() * .3), .12, 1));
+    for (let i = 0; i < count; i++) { // even over a ball, seen from outside: thicker at its rim
+      const z = 1 - (2 * (i + .5)) / count, a = i * 2.39996 + rnd(.25), q = Math.sqrt(1 - z * z), v = r * k * rnd(.93, 1.06);
+      star(x, y, Math.cos(a) * q * v + (o.vx || 0), (z * .98) * v + (o.vy || 0), col, life * rnd(.78, 1.1), opt);
+    }
+  };
+  if (type === 'peony') { ball(n(190), R, c, 2.3); if (o.core) ball(n(60), R * .48, PAL[o.core], 1.9); }
+  else if (type === 'willow') ball(n(110), R * 1.12, PAL.gold, 4.3, { k: 1.25, g: 1.15, tail: 1, w: 1.4 });
+  else if (type === 'ring') {
+    const tilt = rnd(.25, .95), turn = rnd(3.14), m = n(72), v = R * 1.75;
+    for (let i = 0; i < m; i++) { const a = (i / m) * 6.283, ex = Math.cos(a) * v, ey = Math.sin(a) * v * tilt; star(x, y, ex * Math.cos(turn) - ey * Math.sin(turn), ex * Math.sin(turn) + ey * Math.cos(turn), c, rnd(1.8, 2.1), { w: 1.8 }); }
+    ball(n(34), R * .34, PAL[o.core || 'white'], 1.5);
+  } else if (type === 'crackle') ball(n(92), R * .95, c, 1.75, { crackle: 1 });
+  else if (type === 'multi') {
+    ball(n(54), R * .8, c, 1.5);
+    const m = 6, a0 = rnd(6.28);
+    for (let i = 0; i < m; i++) { const a = a0 + (i / m) * 6.283, d = R * rnd(.62, .8); later.push({ in: rnd(.62, .92), f: () => { burst(x + Math.cos(a) * d, y + Math.sin(a) * d + R * .1, 'peony', o.core || pick(NAMES), size * .36, { small: 1 }); } }); }
+  }
+  lights.push({ x, y, rgb: c.rgb, c, r: R, i: (o.small ? .28 : clamp(size / .24, .5, 1.25)) * (RM ? .35 : 1), age: 0 });
+  if (lights.length > 14) lights.shift();
+  if (!o.small || Math.random() < .3) for (let i = 0; i < (o.small ? 1 : 3); i++) { if (smokes.length > 34) smokes.shift(); smokes.push({ x: x + rnd(-.5, .5) * R, y: y + rnd(-.4, .5) * R, r: R * rnd(.55, .9), age: 0, life: rnd(8, 13), a: rnd(.35, .6), turn: rnd(6.28) }); }
+  // light first, sound after, as it is from a distance
+  if (!o.small || Math.random() < .5) Sound.boom(o.small ? .25 : clamp(size / .24, .4, 1.3), rnd(.32, .62) + (o.small ? .1 : 0), (x / W) * 2 - 1);
+  if (type === 'crackle') Sound.crackle(rnd(1.5, 1.8), (x / W) * 2 - 1);
+}
+// a rocket from the city to x, y, where it opens
+function launch(x, y, type, color, size, o = {}) {
+  const from = horizon() + H * rnd(.0, .05);
+  const sx = clamp(x + rnd(-.1, .1) * W, W * .04, W * .96);
+  rockets.push({ sx, sy: from, x, y, t: 0, T: (o.T || rnd(1.05, 1.5)) * (RM ? 1.3 : 1), wob: rnd(6.28), go: () => burst(x, y, type, color, size, o), px: sx, py: from });
+  if (!o.quiet) Sound.whistle((sx / W) * 2 - 1);
+}
+const skyY = (a, b) => mix(H * .1, horizon() - H * .1, rnd(a, b));
+const room = () => clamp((W / H) * 1.05, .62, 1); // shells are smaller in a narrow sky
+const DUO = [['red', 'gold'], ['blue', 'white'], ['green', 'violet'], ['violet', 'teal'], ['pink', 'white'], ['teal', 'gold'], ['orange', 'blue'], ['gold', 'red']];
+function shell(type, size = rnd(.15, .23), x = rnd(.1, .9), y = rnd(0, 1), o = {}) {
+  const [a, b] = pick(DUO);
+  launch(x * W, skyY(y, y), type, type === 'willow' ? 'gold' : type === 'crackle' ? pick(['gold', 'white', 'orange']) : a, size * room(), { core: b, ...o });
+}
+/* the show, in seconds from midnight: a big opening, a varied middle, the finale at a minute, then one now and then for good */
+const TYPES = ['peony', 'willow', 'ring', 'crackle', 'multi'];
+function program() {
+  const p = [];
+  const at = (t, ...a) => p.push({ t, a });
+  at(.12, 'willow', .34, .5, .35, { T: .95 }); // behind the year
+  at(1.25, 'peony', .25, .2, .5); at(1.4, 'peony', .25, .8, .5); at(2.3, 'multi', .25, .5, .2); at(3.1, 'crackle', .2, .32, .3); at(3.2, 'crackle', .2, .68, .3); at(4.1, 'peony', .27, .5, .6);
+  for (let i = 0; i < 5; i++) at(6 + i * .28, 'peony', .15, .14 + i * .18, .75 - Math.abs(i - 2) * .16); // across the sky
+  at(9.2, 'willow', .25, .3, .1); at(10, 'willow', .25, .7, .15);
+  at(13, 'ring', .2, .25, .4); at(13.5, 'ring', .22, .5, .2); at(14, 'ring', .2, .75, .4);
+  at(17, 'multi', .22, .35, .3); at(18.6, 'multi', .22, .66, .3);
+  for (let t = 21; t < 33; t += rnd(.9, 1.5)) at(t, pick(TYPES), rnd(.14, .23), rnd(.1, .9), rnd(0, .8));
+  for (let i = 0; i < 7; i++) at(34 + i * .22, 'crackle', .14, .12 + i * .127, i % 2 ? .3 : .7);
+  at(38.5, 'willow', .28, .5, .05); at(41, 'ring', .22, .3, .3); at(41.2, 'peony', .22, .7, .3);
+  for (let t = 43; t < 53; t += rnd(.6, 1.05)) at(t, pick(TYPES), rnd(.15, .24), rnd(.08, .92), rnd(0, .9));
+  for (let t = 55; t < 64; t += mix(.42, .2, (t - 55) / 9)) at(t, pick(['peony', 'peony', 'crackle', 'multi', 'ring']), rnd(.17, .27), rnd(.06, .94), rnd(0, .9), { quiet: Math.random() < .6 });
+  [.18, .5, .82, .34, .66].forEach((x, i) => at(64.4 + i * .16, 'willow', .32, x, .05 + (i % 2) * .25));
+  return p.sort((a, b) => a.t - b.t);
+}
+let plan = null, planAt = 0, planFrom = 0, nextOdd = 0;
+function fireworks(t) { // t: seconds of the show
+  if (!plan) { plan = program(); planAt = 0; nextOdd = 71; }
+  while (planAt < plan.length && plan[planAt].t <= t) { const e = plan[planAt++]; if (t - e.t < .4) shell(...e.a); }
+  if (t > nextOdd) { shell(pick(TYPES), rnd(.15, .26), rnd(.1, .9), rnd(0, .8)); if (Math.random() < .3) shell(pick(TYPES)); nextOdd = t + rnd(3, 7.5); }
+}
+
+/* ---------- the crowd ---------- */
+let people = [], bodies = [], rimC = null, rimH = 0;
+function makeCrowd() {
+  const h = Math.max(46, H * (H < 480 ? .13 : .115)); // the nearest row's head and shoulders
+  const kinds = 9, bw = 150, bh = 170;
+  bodies = Array.from({ length: kinds }, (_, k) => {
+    const hair = k % 5, shoulder = 52 + (k * 7) % 14, head = 23 + (k % 3) * 1.6;
+    const draw = (x, rim) => {
+      const path = () => {
+        x.beginPath(); // shoulders, neck, head
+        x.moveTo(75 - shoulder - 8, bh); x.bezierCurveTo(75 - shoulder - 4, 104, 75 - 34, 92, 75 - 11, 85); x.lineTo(75 - 9, 66); x.lineTo(75 + 9, 66); x.lineTo(75 + 11, 85); x.bezierCurveTo(75 + 34, 92, 75 + shoulder + 4, 104, 75 + shoulder + 8, bh); x.closePath(); x.fill();
+        x.beginPath(); x.ellipse(75, 47, head * .84, head * 1.08, 0, 0, 7); x.fill();
+        x.beginPath();
+        if (hair === 1) x.ellipse(75, 40, head * 1.24, head * 1.16, 0, 0, 7); // afro
+        else if (hair === 2) { x.ellipse(75, 38, head * .9, head * .9, 0, 0, 7); x.ellipse(75, 16, 10, 9, 0, 0, 7); } // a bun
+        else if (hair === 3) { x.ellipse(75, 37, head * .95, head * .85, 0, 0, 7); x.rect(75 - head * 1.3, 33, head * 2, 5); } // a cap
+        else if (hair === 4) { x.ellipse(75, 42, head * 1.02, head * 1.02, 0, 0, 7); x.roundRect(75 - head * 1.04, 42, head * 2.08, 44, 12); } // long hair
+        else x.ellipse(75, 43, head * .9, head * .98, 0, 0, 7);
+        x.fill();
+      };
+      x.fillStyle = rim ? '#fff' : '#04060f'; path();
+      if (rim) { x.globalCompositeOperation = 'destination-out'; for (const [d, a] of [[2, .3], [2.5, .35], [4, .45], [6, .6], [9, .8], [14, 1]]) { x.globalAlpha = a; x.translate(0, d); path(); x.fillRect(0, bh - 16, bw, 60); } } // only the upper edges catch the light
+    };
+    const dark = sprite(bw, bh, (x) => draw(x)), rim = sprite(bw, bh, (x) => draw(x, true));
+    const warm = sprite(bw, bh, (x) => { x.drawImage(rim, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = 'rgb(255,170,104)'; x.fillRect(0, 0, bw, bh); });
+    return { dark, rim, own: sprite(bw, bh, (x) => { x.drawImage(dark, 0, 0); x.globalAlpha = .27; x.drawImage(warm, 0, 0); }) };
+  });
+  people = [];
+  for (const [row, scale, lift, gap] of [[0, .56, .74, .5], [1, .76, .42, .56], [2, 1, 0, .66]]) {
+    const w = (h * scale * bw) / bh * 1.28, step = w * gap;
+    for (let x = -w * .3 + rnd(step); x < W + w * .3; x += step * rnd(.82, 1.2)) people.push({ x, row, w, h: (w * bh) / bw, y: H - h * .5 * scale - h * lift + rnd(-.09, .09) * h, k: Math.floor(rnd(kinds)), ph: rnd(6.28), sp: rnd(.5, 1.1), wants: Math.random(), up: 0, side: Math.random() < .5 ? -1 : 1, tilt: rnd(-.14, .14), flip: Math.random() < .5 });
+  }
+  rimH = Math.min(H, h * 3); rimC = sprite(W / 2, rimH / 2, () => {}); // (half size: it's only light)
+}
+const phoneShare = (ms) => (ms > 600000 ? .05 : ms > 60000 ? mix(.1, .05, ms / 600000) : ms > 0 ? mix(.62, .12, Math.pow(ms / 60000, .7)) : .7);
+const phoneSprite = sprite(160, 160, (x) => {
+  x.globalAlpha = .34; x.drawImage(glowOf('170,200,255'), 0, 0, 160, 160); x.globalAlpha = 1;
+  x.fillStyle = '#05070f'; x.beginPath(); x.roundRect(66, 55.5, 28, 49, 5); x.fill();
+  const s = x.createLinearGradient(0, 58, 0, 102); s.addColorStop(0, '#6f8ede'); s.addColorStop(.55, '#d7e2ff'); s.addColorStop(1, '#ffcf8a'); x.fillStyle = s; x.beginPath(); x.roundRect(68, 57.5, 24, 45, 3.5); x.fill();
+});
+function crowd(ms, time, dt, freeze) {
+  const share = phoneShare(ms) * mix(.4, 1, dark), top = H - rimH, energy = RM ? 0 : ms <= 0 && ms > -20000 ? 2.4 : ms <= 10000 ? 1.5 : 1;
+  const power = clamp(lights.reduce((s, l) => s + l.i * Math.exp(-l.age * 2.6), 0));
+  const rx = rimC.getContext('2d');
+  const lightOn = power > .04;
+  if (lightOn) { rx.globalCompositeOperation = 'source-over'; rx.setTransform(.5, 0, 0, .5, 0, 0); rx.clearRect(0, 0, W + 2, rimH + 2); }
+  for (let row = 0; row < 3; row++) {
+    for (const p of people) {
+      if (p.row !== row) continue;
+      if (!freeze) p.ph += dt * p.sp * (1 + energy * .4);
+      const dx = RM ? 0 : Math.sin(p.ph) * p.w * .022 * energy, dy = RM ? 0 : -Math.abs(Math.sin(p.ph * 1.7)) * p.w * .018 * (energy - .6);
+      const x = p.x + dx - p.w / 2, y = p.y + dy - p.h * .28;
+      p.up += ((p.wants < share ? 1 : 0) - p.up) * Math.min(1, dt * 1.6);
+      if (p.up > .02) { // an arm up, filming
+        const sx = p.x + dx + p.side * p.w * .36, sy = p.y + p.h * .3, hx = p.x + dx + p.side * p.w * .4, hy = mix(sy + p.h * .2, p.y - p.h * .4 + dy, smooth(p.up));
+        g.strokeStyle = '#03050d'; g.lineCap = 'round'; g.lineWidth = p.w * .1;
+        g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + p.side * p.w * .1, (sy + hy) / 2, hx, hy + p.h * .06); g.stroke();
+        const d = p.w * .84;
+        g.save(); g.translate(hx, hy); g.rotate(p.tilt + dx * .01); g.globalAlpha = Math.min(1, p.up * 1.2); g.drawImage(phoneSprite, -d / 2, -d / 2, d, d); g.globalAlpha = 1; g.restore();
+      }
+      const b = bodies[p.k];
+      g.drawImage(b.own, x, y, p.w, p.h);
+      if (lightOn) { rx.globalCompositeOperation = 'destination-out'; rx.drawImage(b.dark, x, y - top, p.w, p.h); rx.globalCompositeOperation = 'source-over'; rx.globalAlpha = [.55, .8, 1][row]; rx.drawImage(b.rim, x, y - top, p.w, p.h); rx.globalAlpha = 1; }
+    }
+    // a little night air between the rows
+    if (row < 2) { const a = g.createLinearGradient(0, H * .8, 0, H); a.addColorStop(0, 'rgba(24,26,56,0)'); a.addColorStop(1, 'rgba(20,20,44,.2)'); g.fillStyle = a; g.fillRect(0, H * .8, W, H * .2); }
+  }
+  if (lightOn) { // the burst's colour along heads and shoulders, strongest under it
+    rx.globalCompositeOperation = 'source-in';
+    const l = lights.reduce((a, b) => (b.i * Math.exp(-b.age * 2.6) > a.i * Math.exp(-a.age * 2.6) ? b : a));
+    const q = rx.createRadialGradient(l.x, 0, 0, l.x, 0, Math.max(W, H) * .8); q.addColorStop(0, `rgba(${l.rgb},1)`); q.addColorStop(1, `rgba(${l.rgb},.35)`);
+    rx.fillStyle = q; rx.fillRect(0, 0, W + 2, rimH + 2);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, power); g.drawImage(rimC, 0, top, W, rimH); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+}
+
+/* ---------- drawing a frame ---------- */
+const hazes = Array.from({ length: 6 }, (_, i) => ({ x: i / 6 + rnd(.1), y: rnd(-.06, .16), r: rnd(.5, .85), v: rnd(.006, .014), ph: rnd(6) }));
+const wind = .011;
+let nightNow = 0, veilWas = 0;
+function draw(ms, dt, time, freeze) {
+  main.setTransform(DPR, 0, 0, DPR, 0, 0); main.clearRect(0, 0, W, H);
+  g = softG; g.setTransform(soft.width / W, 0, 0, soft.height / H, 0, 0); g.clearRect(0, 0, W, H);
+  const hz = horizon();
+  const power = lights.reduce((s, l) => s + l.i * Math.exp(-l.age * 3), 0);
+  for (const h of hazes) {
+    if (!RM && !freeze) h.x += h.v * dt; if (h.x > 1.4) h.x = -.4;
+    const r = h.r * Math.max(W, H) * .7;
+    g.globalAlpha = .2 + .06 * Math.sin(time * .2 + h.ph) + Math.min(.12, power * .08);
+    g.drawImage(hazeSprite, h.x * W - r / 2, hz + h.y * H - r * .2, r, r * .4);
+  }
+  // smoke hangs, spreads, and is lit by whatever bursts next
+  smokes = smokes.filter((s) => (s.age += dt) < s.life);
+  for (const s of smokes) {
+    const k = s.age / s.life, r = s.r * (1 + k * 1.5);
+    s.x += wind * W * dt; s.y -= H * .002 * dt;
+    g.globalAlpha = s.a * smooth(Math.min(1, s.age / 1.2)) * (1 - k) * Math.min(1, .5 + power * .5);
+    g.save(); g.translate(s.x, s.y); g.rotate(s.turn + k * .5); g.drawImage(smokeGrey, -r, -r, r * 2, r * 2); g.restore();
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'lighter';
+  // each burst's light in the sky and over the roofs
+  lights = lights.filter((l) => (l.age += dt) < 2.2);
+  const share = 1 / Math.sqrt(Math.max(1, power)); // many at once don't wash the sky out
+  for (const l of lights) {
+    const a = l.i * Math.exp(-l.age * 3) * share, r = l.r * 5;
+    g.globalAlpha = Math.min(.4, a * .3); g.drawImage(l.c.glow, l.x - r, l.y - r, r * 2, r * 2);
+    g.globalAlpha = Math.min(.4, a * .26); g.drawImage(l.c.glow, l.x - W * .55, hz - H * .1, W * 1.1, H * .34);
+    if (l.age < .22 && !RM) { const f = l.r * 1.1 * (1 + l.age * 3); g.globalAlpha = (1 - l.age / .22) * Math.min(1, l.i); g.drawImage(whiteGlow, l.x - f, l.y - f, f * 2, f * 2); }
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g = main; g.globalCompositeOperation = 'lighter';
+  // rockets: fast at first, slowing to the top
+  rockets = rockets.filter((r) => {
+    r.t += dt / r.T;
+    const s = Math.min(1, r.t), e = 1 - Math.pow(1 - s, 2.1);
+    r.px = r.cx ?? r.sx; r.py = r.cy ?? r.sy;
+    r.cx = mix(r.sx, r.x, e) + Math.sin(r.wob + s * 9) * U * .0035 * (1 - s); r.cy = mix(r.sy, r.y, e);
+    const speed = 1 - s;
+    for (let i = 0, m = Math.random() < Q ? 2 : 1; i < m; i++) star(mix(r.px, r.cx, Math.random()), mix(r.py, r.cy, Math.random()), rnd(-.012, .012) * U, rnd(.01, .07) * U, PAL.gold, rnd(.25, .75), { w: .9, k: 2.4, dim: 3 });
+    g.strokeStyle = `rgba(255,226,170,${.35 + .6 * speed})`; g.lineWidth = U * .0032; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(r.cx, r.cy); g.lineTo(r.cx - (r.cx - r.px) * 2.2, r.cy - (r.cy - r.py) * 2.2 + 1); g.stroke();
+    const d = U * .022; g.globalAlpha = .8; g.drawImage(PAL.gold.glow, r.cx - d, r.cy - d, d * 2, d * 2); g.globalAlpha = 1;
+    if (r.t >= 1) { r.go(); return false; }
+    return true;
+  });
+  later = later.filter((l) => { l.in -= dt; if (l.in > 0) return true; l.f(); return false; });
+  const unit = Math.max(1, U / 620);
+  const G = .085 * U, born = [];
+  let n = 0;
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i];
+    s.age += dt;
+    const x = s.age / s.life;
+    if (x >= 1 || s.y > H) { if (s.crackle && x >= 1) born.push(s); continue; }
+    stars[n++] = s;
+    const drag = Math.exp(-s.k * dt);
+    s.vx = s.vx * drag + wind * W * dt * .5; s.vy = s.vy * drag + G * s.g * dt;
+    s.px = s.x; s.py = s.y; s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.tail && x > .06 && x < .85 && n < CAP() * .85 && Math.random() < .5 * Q + .06) born.push({ from: s });
+    if (x > .6 && Math.random() < (x - .6) * 1.3) continue; // guttering out
+    const level = Math.min(LEVELS - 1, Math.floor(x * LEVELS + (s.dim || 0) + Math.random() * .9));
+    const len = s.tail ? .11 : .085; // the streak the eye keeps
+    Sparks.add(s.x, s.y, s.x - s.vx * len, s.y - s.vy * len - .4, s.w * unit * .62, s.c.style[level]);
+  }
+  stars.length = n;
+  Sparks.draw();
+  for (const b of born) {
+    if (b.from) star(b.from.x, b.from.y, b.from.vx * .15 + rnd(-.008, .008) * U, b.from.vy * .15, PAL.gold, rnd(.45, 1.15), { w: .85, k: 2.2, dim: 2, g: .6 });
+    else for (let i = 0; i < 3; i++) { const a = rnd(6.28), v = rnd(.05, .13) * U; star(b.x, b.y, Math.cos(a) * v, Math.sin(a) * v, PAL.white, rnd(.08, .3), { w: 1.3, k: 4 }); }
+  }
+  g.globalCompositeOperation = 'source-over';
+  crowd(ms, time, dt, freeze);
+  if (shown !== 5) nightNow = 0;
+  else nightNow = mix(nightNow, .36, Math.min(1, dt * 1.5));
+  const veil = Math.max(0, nightNow - (ms <= 0 ? Math.min(.33, power * .27) : 0));
+  if (Math.abs(veil - veilWas) > .004) { $('night').style.opacity = veilWas = veil; }
+}
+
+/* ---------- sound: all of it made here ---------- */
+const Sound = (() => {
+  let ctx = null, out = null, noise = null, on = false, busy = 0, amb = null;
+  const src = (loop) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = !!loop; return s; };
+  const filt = (type, f, q = .7) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
+  const env = (t, peak, attack, decay) => { const x = ctx.createGain(); x.gain.setValueAtTime(.0001, t); x.gain.exponentialRampToValueAtTime(peak, t + attack); x.gain.exponentialRampToValueAtTime(.0001, t + attack + decay); return x; };
+  const pan = (p) => { if (!ctx.createStereoPanner) return ctx.createGain(); const x = ctx.createStereoPanner(); x.pan.value = clamp(p * .7, -1, 1); return x; };
+  const live = () => on && ctx && ctx.state === 'running' && !document.hidden;
+  function setup() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    out = ctx.createGain(); out.gain.value = 0;
+    const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 6; out.connect(c).connect(ctx.destination);
+    // the city: a low far-off hum, and many voices murmuring
+    amb = ctx.createGain(); amb.gain.value = 1; amb.connect(out);
+    const low = src(true), lg = ctx.createGain(); lg.gain.value = .11; low.connect(filt('lowpass', 170)).connect(lg).connect(amb); low.start();
+    for (const [f, v, rate] of [[420, .016, .13], [760, .011, .21], [1350, .005, .31]]) {
+      const s = src(true); s.playbackRate.value = .8 + rate; const m = ctx.createGain(); m.gain.value = v;
+      const l = ctx.createOscillator(), lv = ctx.createGain(); l.frequency.value = rate; lv.gain.value = v * .55; l.connect(lv).connect(m.gain); l.start();
+      s.connect(filt('bandpass', f, 2.2)).connect(m).connect(amb); s.start(0, rate * 5);
+    }
+  }
+  return {
+    get on() { return on; },
+    toggle() {
+      if (!ctx) { try { setup(); } catch { return false; } }
+      on = !on;
+      if (on) ctx.resume();
+      out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(on ? .9 : 0, ctx.currentTime, .15);
+      return on;
+    },
+    hush(h) { if (ctx && on) (h ? ctx.suspend() : ctx.resume()).catch(() => {}); },
+    tick(s) {
+      if (!live()) return;
+      const t = ctx.currentTime, v = mix(.5, .22, s / 10);
+      const n = src(), e = env(t, v * .7, .001, .035); n.connect(filt('bandpass', 2600, 3)).connect(e).connect(out); n.start(t, rnd(2)); n.stop(t + .08);
+      const o = ctx.createOscillator(), oe = env(t, v, .004, .16); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(55, t + .14); o.connect(oe).connect(out); o.start(t); o.stop(t + .25);
+    },
+    whistle(p) {
+      if (!live() || busy > 12) return;
+      const t = ctx.currentTime, d = rnd(.8, 1.15), to = pan(p); to.connect(out);
+      const n = src(), f = filt('bandpass', 900, 1.4), e = env(t, .05, .08, d); f.frequency.exponentialRampToValueAtTime(3200, t + d); n.connect(f).connect(e).connect(to); n.start(t, rnd(1)); n.stop(t + d + .15);
+      if (Math.random() < .45) { const o = ctx.createOscillator(), oe = env(t, .022, .1, d); const a = rnd(900, 1300); o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(a * 2.2, t + d * .6); o.frequency.exponentialRampToValueAtTime(a * 1.7, t + d); o.connect(oe).connect(to); o.start(t); o.stop(t + d + .15); }
+    },
+    boom(size, delay, p) {
+      if (!live() || busy > 16) return;
+      busy++;
+      const t = ctx.currentTime + delay, to = pan(p); to.connect(out);
+      const n = src(), f = filt('lowpass', 1500 * size + 300), e = env(t, .62 * size, .004, .55 + size * .75); f.frequency.setValueAtTime(1500 * size + 300, t); f.frequency.exponentialRampToValueAtTime(90, t + .7); n.connect(f).connect(e).connect(to); n.start(t, rnd(1)); n.stop(t + 1.8); n.onended = () => { busy--; to.disconnect(); };
+      const o = ctx.createOscillator(), oe = env(t, .75 * size, .005, .5 + size * .35); o.frequency.setValueAtTime(92, t); o.frequency.exponentialRampToValueAtTime(32, t + .5); o.connect(oe).connect(to); o.start(t); o.stop(t + 1.2);
+    },
+    crackle(delay, p) {
+      if (!live()) return;
+      const t = ctx.currentTime + delay + .35, to = pan(p); to.connect(out);
+      const s = src(true), f = filt('highpass', 2400), a = ctx.createGain(); a.gain.value = 0;
+      for (let i = 0; i < 46; i++) { const x = t + Math.pow(Math.random(), 1.4) * 1.1; a.gain.setValueAtTime(rnd(.05, .24), x); a.gain.setTargetAtTime(0, x + .002, .006); }
+      s.connect(f).connect(a).connect(to); s.start(t); s.stop(t + 1.4); s.onended = () => to.disconnect();
+    },
+    cheer() {
+      if (!live()) return;
+      const t = ctx.currentTime + .12, all = ctx.createGain(); all.connect(out);
+      all.gain.setValueAtTime(.0001, t); all.gain.exponentialRampToValueAtTime(1, t + .5); all.gain.setValueAtTime(1, t + 4.5); all.gain.exponentialRampToValueAtTime(.25, t + 11); all.gain.exponentialRampToValueAtTime(.0001, t + 18);
+      for (const [f, q, v] of [[620, 1.6, .14], [1150, 1.8, .12], [2500, 1.4, .05]]) { const s = src(true), m = ctx.createGain(); s.playbackRate.value = rnd(.85, 1.15); m.gain.value = v; const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rnd(2.2, 4.5); lg.gain.value = v * .4; l.connect(lg).connect(m.gain); s.connect(filt('bandpass', f, q)).connect(m).connect(all); s.start(t, rnd(2)); l.start(t); s.stop(t + 18.2); l.stop(t + 18.2); }
+      for (let i = 0; i < 14; i++) { // voices: "woo!"
+        const at = t + rnd(0, 4.5), d = rnd(.7, 1.8), base = rnd(190, 520), o = ctx.createOscillator(), e = env(at, rnd(.012, .03), .12, d), to = pan(rnd(-1, 1));
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(base, at); o.frequency.linearRampToValueAtTime(base * rnd(1.25, 1.6), at + d * .35); o.frequency.linearRampToValueAtTime(base * .9, at + d);
+        o.connect(filt('bandpass', rnd(600, 1000), 3)).connect(e).connect(to).connect(all); o.start(at); o.stop(at + d + .2);
+      }
+    },
+  };
+})();
+
+/* ---------- everything together ---------- */
+const root = document.documentElement;
+const inApp = parent !== window;
+if (inApp) root.classList.add('embed');
+const tell = (phase) => { root.dataset.phase = phase; if (inApp) parent.postMessage({ type: 'newyear', phase, preview: preview !== null }, location.origin); };
+let last = 0, prev = null, phase = '', showFrom = 0, slow = [], glowWas = 0;
+function reset() { // to before midnight, or a fresh start
+  stars = []; rockets = []; smokes = []; lights = []; later = []; plan = null; prev = null; lastS = null; lastY = -1; phase = '';
+  root.classList.remove('over', 'greeting'); $('greet').innerHTML = ''; $('flash').getAnimations().forEach((a) => a.cancel());
+}
+function step(now) {
+  const dt = Math.min(.05, (now - (last || now)) / 1000), gap = now - last;
+  last = now;
+  const ms = left();
+  if (prev === null || (prev > 0 && ms <= 0)) {
+    if (ms <= 0) {
+      const live = prev !== null && ms > -2500; // here as it happened
+      // opened later: straight to the show (at its own time in the first minute, else from its start)
+      showFrom = live || ms > -60000 ? 0 : -ms / 1000 - 1;
+      plan = null;
+      if (live) { if (!RM) $('flash').animate([{ opacity: 0 }, { opacity: .92, offset: .06 }, { opacity: 0 }], { duration: 750, easing: 'ease-out' }); Sound.cheer(); }
+    }
+  }
+  if (prev !== null && prev <= 0 && ms > 0) reset(); // the clock was put right: it isn't midnight yet
+  prev = ms;
+  daylight(ms);
+  slides(ms, now);
+  year(ms);
+  if (ms > -900) countdown(ms);
+  const t = -ms / 1000;
+  root.classList.toggle('over', t > .55);
+  if (t > 2.1 && !root.classList.contains('greeting')) { $('greet').innerHTML = '<span>Happy New Year</span><span class="sw" lang="sw">Heri ya Mwaka Mpya</span>'; void $('greet').offsetWidth; root.classList.add('greeting'); }
+  if (ms <= 0) fireworks(t - showFrom);
+  draw(ms, dt, now / 1000, ms > 0 && ms < 260);
+  if (inApp && root.classList.contains('reading')) { // the bursts light the card
+    const l = lights[lights.length - 1], glow = +Math.min(1, lights.reduce((a, b) => a + b.i * Math.exp(-b.age * 3), 0)).toFixed(2);
+    if (glow !== glowWas) { glowWas = glow; parent.postMessage({ type: 'newyear', glow, rgb: l ? l.rgb.replaceAll(',', ' ') : '255 214 150' }, location.origin); }
+  }
+  const ph = ms > 60000 ? 'wait' : ms > 30000 ? 'minute' : ms > 10000 ? 'red' : ms > 0 ? 'ten' : t < 2.1 ? 'midnight' : t < 9 ? 'greeting' : 'after';
+  if (ph !== phase) tell(phase = ph);
+  // frames coming late: fewer sparks, then a softer canvas
+  if (gap > 0 && gap < 400) slow.push(gap);
+  if (slow.length >= 50) { const mid = slow.sort((a, b) => a - b)[25]; slow = []; if (mid > 21 && Q > .4) { Q = Math.max(.4, Q * .82); if (DPR > 1) { DPR = Math.max(1, DPR * .85); canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); Sparks.size(canvas.width, canvas.height); } } }
+}
+function loop(now) { step(now); requestAnimationFrame(loop); }
+function size() {
+  W = innerWidth; H = innerHeight; U = Math.min(H, W * 1.5);
+  DPR = Math.min(slowDevice ? 1.25 : 1.6, devicePixelRatio || 1, Math.sqrt(3.2e6 / (W * H)));
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); Sparks.size(canvas.width, canvas.height);
+  soft.width = Math.ceil(W / 4); soft.height = Math.ceil(H / 4);
+  PHOTOS.forEach((p) => p.ok && frame(p));
+  makeCrowd();
+}
+addEventListener('resize', size);
+document.addEventListener('visibilitychange', () => { last = 0; slow = []; Sound.hush(document.hidden); });
+
+$('sound').onclick = () => { const on = Sound.toggle(); $('sound').textContent = on ? 'Turn off sound' : 'Turn on sound'; $('sound').setAttribute('aria-pressed', on); };
+$('preview').onclick = () => {
+  preview = preview === null ? performance.now() + 40000 : null;
+  $('preview').textContent = preview === null ? 'Preview midnight' : TARGET > Date.now() + skew ? 'Real countdown' : 'Back to 2027';
+  reset();
+};
+$('creditsOpen').onclick = () => $('credits').showModal();
+$('creditsClose').onclick = () => $('credits').close();
+$('credits').onclick = (e) => { if (e.target === $('credits')) $('credits').close(); };
+addEventListener('pointerdown', (e) => {
+  if (left() > 0 || e.target.closest('button, dialog, a')) return;
+  shell(pick(TYPES), rnd(.17, .25), clamp(e.clientX / W, .02, .98), 0, { T: 1 });
+  const r = rockets[rockets.length - 1], y = Math.min(e.clientY, horizon() - H * .06); // where it was tapped
+  r.y = y; r.x = e.clientX;
+  const [a, b] = pick(DUO), type = pick(TYPES), s = rnd(.17, .25) * room();
+  r.go = () => burst(r.x, r.y, type, a, s, { core: b });
+});
+// from the app: how far this device's clock is from the server's, and whether a card is being read
+let started = !inApp;
+const start = () => { if (!started) { started = true; requestAnimationFrame(loop); } };
+addEventListener('message', (e) => {
+  if (!inApp || e.source !== parent || e.origin !== location.origin || e.data?.type !== 'newyear-app') return;
+  if (Number.isFinite(e.data.skew)) { skew = e.data.skew; start(); }
+  root.classList.toggle('reading', !!e.data.reading);
+});
+if (inApp) addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('credits').open) parent.postMessage({ type: 'newyear', escape: true }, location.origin); });
+size();
+if (started) requestAnimationFrame(loop); else setTimeout(start, 4000); // in the app it waits for the server's time, but not for long
+})();
+</script>
+</body>
+</html>
