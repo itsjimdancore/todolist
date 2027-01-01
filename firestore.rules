@@ -354,9 +354,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles', 'memberEmails', 'leftEmails'])
           && leftOf(request.resource.data).toSet() == leftOf(resource.data).toSet().union([myEmail()].toSet())
           && validLeft(request.resource.data)
-          && resource.data.roles.diff(request.resource.data.roles).removedKeys() == [myEmail()].toSet()
-          && resource.data.roles.diff(request.resource.data.roles).addedKeys().size() == 0
-          && resource.data.roles.diff(request.resource.data.roles).changedKeys().size() == 0
+          && request.resource.data.roles.diff(resource.data.roles).removedKeys() == [myEmail()].toSet()
+          && request.resource.data.roles.diff(resource.data.roles).addedKeys().size() == 0
+          && request.resource.data.roles.diff(resource.data.roles).changedKeys().size() == 0
           && validRoles(request.resource.data))
       );
 

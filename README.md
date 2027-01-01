@@ -218,6 +218,8 @@ firestore.rules              Security rules = the permission system
 firebase.json                Firebase CLI settings (rules file, emulator ports)
 firestore.indexes.json       Indexes (none needed)
 tests/rules.test.mjs         Automated checks for every access level
+tests/awayCheck.test.mjs     Automated checks for when "My partner has been away" is sent
+.github/workflows/tests.yml  Runs both on GitHub with every push
 env.example                  Template for .env.local
 src/app/page.js              Entry: sign-in screen or the app
 src/app/layout.js            Page shell and fonts
@@ -253,6 +255,10 @@ src/lib/
    npm run test:rules
    ```
    The first run downloads the emulator. Every test should say `ok`.
+
+`npm run test:away` checks when "My partner has been away" is sent (after 48 hours, then every 6), with pretend data. It doesn't need Java.
+
+GitHub runs both with every push to `main` and every pull request (the **Actions** tab). A failure there doesn't stop Vercel deploying.
 
 You can also run the whole app against local emulators with fake accounts: set `NEXT_PUBLIC_USE_EMULATORS=true` in `.env.local`, run `npm run emulators` in one terminal and `npm run dev` in another. The emulator dashboard is at http://localhost:4000.
 

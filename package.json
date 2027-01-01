@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "emulators": "firebase emulators:start --project demo-todo",
+    "test:away": "node --test tests/awayCheck.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-todo \"node --test tests/rules.test.mjs\"",
     "deploy:rules": "firebase deploy --only firestore:rules"
   },
