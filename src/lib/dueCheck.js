@@ -9,7 +9,7 @@ const LIVE = process.env.NEXT_PUBLIC_BUILD_ID; // this version of the app (next.
 const PARTS = 5; // people looked after at the same time
 
 // The app's address, for the notification's link: a scheduled run isn't a visit, so it has none of its own
-const origin = () => {
+export const origin = () => {
   const own = (/localhost|127\.0\.0\.1/.test(process.env.NEXT_PUBLIC_APP_URL || '') ? '' : process.env.NEXT_PUBLIC_APP_URL) || process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
   return own ? (/^https?:/.test(own) ? own : `https://${own}`).replace(/\/+$/, '') : '';
 };

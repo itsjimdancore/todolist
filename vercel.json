@@ -1,11 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "src/app/api/away-check/route.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
     "src/app/api/due-check/route.js": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
+    "away-check": {
+      "schedule": "7 * * * *",
+      "function": "api/away-check"
+    },
     "due-check": {
       "schedule": "*/30 * * * *",
       "function": "api/due-check"
