@@ -7,9 +7,9 @@ import ListMenu from './ListMenu';
 import Loading from './Loading';
 import { RoundTree } from './TaskDetails';
 import { redoneListOf, unmarkRedone, updateTask } from '@/lib/data';
-import { dueLabel, isRanged, rangeLabel, todayKey } from '@/lib/dates';
+import { dueLabel, isOverdue, isRanged, rangeLabel } from '@/lib/dates';
 import AddTask from './AddTask';
-import { changeRound, currentWhen, roundsOf } from '@/lib/rounds';
+import { changeRound, currentWhen, nextDue, roundsOf } from '@/lib/rounds';
 import DuePicker from './DuePicker';
 import { friendlyError } from '@/lib/firebase';
 import { useToast } from './Toast';
@@ -51,7 +51,8 @@ export function Hl({ text = '', q }) {
   return <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 }
 
-// Every list I can open, as cards in a 3-column grid. On "All lists" the cards can be dragged into my own order.
+// Every list I can open, as cards in a 3-column grid. Lists with a due date come first, soonest first; on "All lists"
+// the others can be dragged into my own order.
 // top: shown above the cards on All lists (the Unplaced tasks)
 export default function Board({ lists, tasksByList, favorites, actions, onOpen, onNew, onReorder, top = null, user = null }) {
   const [tab, setTab] = useState('active');
@@ -75,17 +76,34 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
   // the tab counts what's still to do again
   const redoneCount = (redoneList ? (tasksByList[redoneList.id] || []).filter((t) => !t.archived && !t.done).length : 0) + marked.filter((e) => !e.t.done).length;
   const count = (k) => (k === 'redone' ? redoneCount : lists.filter(pick[k]).length);
-  // in my order, except that a finished list (it has tasks and every one is done) goes to the bottom,
-  // below the ones still in progress (finished ones keep my order among themselves)
+  // lists with a task still to do that has a due date come first, the soonest date on top; then the rest in my order;
+  // a finished list (it has tasks and every one is done) goes to the bottom (also in my order among themselves)
   const finished = (l) => {
     const open = (tasksByList[l.id] || []).filter((t) => !t.archived);
     return open.length > 0 && open.every((t) => t.done);
   };
   const inTab = lists.filter(pick[tab]);
-  const shown = [...inTab.filter((l) => !finished(l)), ...inTab.filter(finished)];
+  const dueOf = new Map(inTab.map((l) => [l.id, nextDue(tasksByList[l.id])]));
+  const groupOf = new Map(inTab.map((l) => [l.id, dueOf.get(l.id) ? 'due' : finished(l) ? 'finished' : 'open']));
+  const inGroup = (g) => inTab.filter((l) => groupOf.get(l.id) === g);
+  const shown = [
+    ...inGroup('due').sort((a, b) => dueOf.get(a.id).localeCompare(dueOf.get(b.id))), // the same day: my order
+    ...inGroup('open'),
+    ...inGroup('finished'),
+  ];
   const shownIds = shown.map((l) => l.id);
   const shownKey = shownIds.join();
-  const canDrag = !q && tab === 'active' && shown.length > 1;
+  // a list with a due date is placed by that date; the others can be dragged, each among its own group
+  const canMove = (id) => !q && tab === 'active' && groupOf.get(id) !== 'due' && inGroup(groupOf.get(id)).length > 1;
+  const canDrag = shownIds.some(canMove);
+
+  // Save a new order for the group this card is in. The other lists keep their places in my saved order, so a list
+  // that is only on top for its due date goes back to its own place once that task is done.
+  function saveOrder(id, ids) {
+    const g = groupOf.get(id);
+    const moved = inGroup(g).map((l) => l.id).sort((a, b) => ids.indexOf(a) - ids.indexOf(b));
+    onReorder(inTab.map((l) => (groupOf.get(l.id) === g ? moved.shift() : l.id)));
+  }
 
   // While dragging (and just after a drop) show the dragged order
   const byId = new Map(shown.map((l) => [l.id, l]));
@@ -115,7 +133,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
     if (e.clientY < 70) scroller.scrollBy(0, -14);
     else if (e.clientY > window.innerHeight - 70) scroller.scrollBy(0, 14);
     for (const [id, el] of cards.current) {
-      if (id === drag.id) continue;
+      if (id === drag.id || groupOf.get(id) !== groupOf.get(drag.id)) continue;
       const r = el.getBoundingClientRect();
       if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
         setDrag((d) => ({ ...d, ids: move(d.ids, d.id, d.ids.indexOf(id)) }));
@@ -127,7 +145,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
   function endDrag() {
     if (!drag?.id) return;
     if (drag.ids.join() === shownKey) return setDrag(null);
-    onReorder(drag.ids);
+    saveOrder(drag.id, drag.ids);
     setDrag({ id: null, ids: drag.ids });
   }
 
@@ -137,9 +155,9 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
     if (!step) return;
     e.preventDefault();
     const to = shownIds.indexOf(id) + step;
-    if (to < 0 || to >= shownIds.length) return;
+    if (groupOf.get(shownIds[to]) !== groupOf.get(id)) return; // the end of its group
     keyMoved.current = id;
-    onReorder(move(shownIds, id, to));
+    saveOrder(id, move(shownIds, id, to));
   }
 
   const grip = (id) => ({
@@ -156,7 +174,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
         <div className="bar-left">
           <h1>My List</h1>
           <div className="meta">
-            Every list you own or that&apos;s shared with you{canDrag && ' · drag ⠿ to arrange them'}
+            Every list you own or that&apos;s shared with you, soonest due date first{canDrag && ' · drag ⠿ to arrange the rest'}
           </div>
         </div>
         <div className="bar-right">
@@ -206,7 +224,7 @@ export default function Board({ lists, tasksByList, favorites, actions, onOpen, 
         <div className={drag?.id ? 'board is-dragging' : 'board'}>
           {visible.map((l) => (
             <BoardCard key={l.id} list={l} tasks={tasksByList[l.id]} favorite={favorites.has(l.id)} actions={actions} onOpen={onOpen} onAdd={user ? setAdding : null}
-              dragging={drag?.id === l.id} grip={canDrag ? grip(l.id) : null}
+              dragging={drag?.id === l.id} grip={canMove(l.id) ? grip(l.id) : null}
               cardRef={(el) => (el ? cards.current.set(l.id, el) : cards.current.delete(l.id))} />
           ))}
           {/* New list comes after my lists */}
@@ -324,8 +342,15 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, onAdd = null
   // tasks grouped into this list from another one: each can be ungrouped (sent back) right here
   const grouped = list.archived || !canWrite(list.role) ? [] : open.filter((t) => t.fromListId);
   const people = [{ email: list.ownerEmail, displayName: list.ownerName }, ...(list.memberEmails || []).map((email) => ({ email }))];
-  // phones: the soonest date among the tasks still to do (in red once it has passed)
-  const next = open.filter((t) => !t.done && t.due).map((t) => t.due).sort()[0] || null;
+  // the soonest date among the tasks still to do (in red once it has passed; a task over several days, once its last day has)
+  const next = nextDue(open);
+  const late = open.some((t) => currentWhen(t).due === next && isOverdue(t));
+  const nextPill = next && (
+    <span className={late ? 'bcard-next late' : 'bcard-next'} title="Next due date">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+      {dueLabel(next)}
+    </span>
+  );
   const canAdd = !!onAdd && canWrite(list.role) && !list.archived;
   const canShare = list.role === 'owner' && !list.archived && !!actions.share;
 
@@ -365,6 +390,7 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, onAdd = null
         {list.role === 'owner' ? 'Owned by you' : `By ${shownName(list.ownerName, list.ownerEmail) || list.ownerEmail}`}
         {list.role !== 'owner' && <span className={`pill ${list.role}`}>{roleLabel(list.role)}</span>}
         {list.archived && <span className="pill read">Archived</span>}
+        {nextPill}
       </div>
 
       <div className="progress" aria-label={`${done} of ${open.length} done`}>
@@ -421,12 +447,7 @@ function BoardCard({ list, tasks = null, favorite, actions, onOpen, onAdd = null
           {people.slice(0, 3).map((p) => <Avatar key={p.email} person={p} size={24} />)}
           {people.length > 3 && <span className="av bcard-ppl-more">+{people.length - 3}</span>}
         </span>
-        {next && (
-          <span className={next < todayKey() ? 'bcard-next late' : 'bcard-next'} title="Next date">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-            {dueLabel(next)}
-          </span>
-        )}
+        {nextPill}
         {list.role !== 'owner' && <span className={`pill ${list.role}`}>{roleLabel(list.role)}</span>}
         {list.archived && <span className="pill read">Archived</span>}
         <span className="bcard-acts">

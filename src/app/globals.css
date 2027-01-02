@@ -1422,6 +1422,13 @@ mark { padding: 0 1px; border-radius: 3px; background: rgb(79 194 176 / .28); co
 .bcard-title { flex: 1; min-width: 0; border: none; background: transparent; text-align: left; padding: 0; font-family: var(--display);
   font-size: 18px; font-weight: 700; color: var(--fg); overflow-wrap: anywhere; cursor: pointer; }
 .bcard-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+/* a list's next due date: beside whose it is on a card, on the last line of a phone row */
+.bcard-next { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 24px; padding: 0 9px; border-radius: 999px;
+  background: var(--sunk); color: var(--fg); white-space: nowrap; }
+.bcard-next svg { color: var(--accent); }
+.bcard-next.late { background: var(--danger-soft); color: var(--danger); }
+.bcard-next.late svg { color: var(--danger); }
+.bcard-meta .bcard-next { margin-left: auto; }
 .progress { height: 6px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s; }
 .bcard-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; flex: 1; font-size: 13.5px; }
@@ -5864,11 +5871,6 @@ button.pd-feed-r:hover .pd-feed-t { color: var(--fg); }
   .bcard-ppl .av { border: 2px solid var(--surface); margin-left: -7px; font-weight: 700; }
   .bcard-ppl .av:first-child { margin-left: 0; }
   .bcard-ppl-more { width: 24px; height: 24px; font-size: 10px; background: var(--sunk); color: var(--muted); }
-  .bcard-next { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 24px; padding: 0 9px; border-radius: 999px;
-    background: var(--sunk); color: var(--fg); white-space: nowrap; }
-  .bcard-next svg { color: var(--accent); }
-  .bcard-next.late { background: var(--danger-soft); color: var(--danger); }
-  .bcard-next.late svg { color: var(--danger); }
   .bcard-acts { display: flex; gap: 6px; flex: none; margin-left: auto; padding-right: 6px; }
   .bcard-act { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 12px;
     background: var(--bg); color: var(--fg); }

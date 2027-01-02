@@ -36,3 +36,10 @@ export function currentWhen(t) {
   const dated = roundsOf(t).filter((r) => r.due);
   return dated.length ? dated[dated.length - 1] : t;
 }
+
+// A list's next date: the soonest due date among its tasks still to do (one already past counts too), or null
+export const nextDue = (tasks) => (tasks || [])
+  .filter((t) => !t.archived && !t.done)
+  .map((t) => currentWhen(t).due)
+  .filter(Boolean)
+  .sort()[0] || null;
